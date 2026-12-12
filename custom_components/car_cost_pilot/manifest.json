@@ -1,0 +1,12 @@
+{
+  "domain": "car_cost_pilot",
+  "name": "Car Cost Pilot",
+  "codeowners": ["@atat257"],
+  "config_flow": true,
+  "documentation": "https://github.com/atat257/car_cost_pilot",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/atat257/car_cost_pilot/issues",
+  "single_config_entry": true,
+  "version": "0.1.0"
+}
