@@ -275,7 +275,7 @@ def test_p2_summen_aus_gerundeten_kategoriewerten():
                 datum="2030-03-15",
                 leistung_von=None,
                 leistung_bis=None,
-                status="bezahlt",
+                status="gebucht",
             )
         ],
     )

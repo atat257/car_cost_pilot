@@ -203,16 +203,19 @@ describe("Zustände", () => {
 describe("Hinweise zu den Kosten", () => {
   const mit = (code) => vergleich([kennzahlen("f1", { hinweise: [{ code, bezug_id: null }] })]);
 
-  it("„Ohne Stromkosten“ nur mit stromverbrauch_nicht_berechnet", async () => {
-    expect(text((await kachel({ vergleichAntwort: mit("stromverbrauch_nicht_berechnet") })).el)).toContain("Ohne Stromkosten");
+  it("fehlende Ladungen werden nur mit ladungen_fehlen genannt", async () => {
+    const satz = "Noch keine Ladevorgänge erfasst, Stromkosten fehlen";
+    const mitHinweis = await kachel({ vergleichAntwort: mit("ladungen_fehlen") });
+    expect(text(mitHinweis.el)).toContain(satz);
+    expect(text(mitHinweis.el)).not.toContain("Ohne Stromkosten");
     aufraeumen();
-    expect(text((await kachel()).el)).not.toContain("Ohne Stromkosten");
+    expect(text((await kachel()).el)).not.toContain(satz);
   });
 
   it("„Ohne Wertverlust, aktueller Wert fehlt“ nur mit restwert_fehlt", async () => {
     expect(text((await kachel({ vergleichAntwort: mit("restwert_fehlt") })).el)).toContain("Ohne Wertverlust, aktueller Wert fehlt");
     aufraeumen();
-    const andere = await kachel({ vergleichAntwort: mit("stromverbrauch_nicht_berechnet") });
+    const andere = await kachel({ vergleichAntwort: mit("ladungen_fehlen") });
     expect(text(andere.el)).not.toContain("Ohne Wertverlust");
   });
 });

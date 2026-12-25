@@ -123,8 +123,13 @@ async def test_kennzahlen_format(umgebung):
         "km",
         "kosten",
         "verbrauch",
+        "strom",
+        "mix",
         "hinweise",
     }
+    # Verbrenner: keine Strom- und keine Mischwerte
+    assert ergebnis["strom"] is None
+    assert ergebnis["mix"] is None
     assert ergebnis["fahrzeug_id"] == umgebung.ids["a"]
     assert ergebnis["besitz_id"] == umgebung.ids["besitz_a"]
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", ergebnis["stichtag"])

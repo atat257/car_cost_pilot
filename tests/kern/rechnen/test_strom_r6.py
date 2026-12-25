@@ -76,7 +76,7 @@ def rechne(
         MEZ,
         ladungen=list(ladungen),
     )
-    return kennzahlen.berechne(daten, stichtag, heute=HEUTE)
+    return kennzahlen.kennzahlen(daten, HEUTE, stichtag=stichtag)
 
 
 def sechs(wert) -> Decimal:
@@ -316,10 +316,10 @@ def test_p5_nur_eine_volltankung():
 def test_p5_heimladeerstattung_senkt_energiekosten():
     ohne = mix(mixladungen())
     erstattung = posten_zeile(
-        kategorie="einnahme_energie", betrag_cent=1500, datum="2030-01-25"
+        kategorie="einnahme_energie", betrag_cent=-1500, datum="2030-01-25"
     )
     mit = mix(mixladungen(), posten=[erstattung])
-    assert mit.kosten.je_km.energie < ohne.kosten.je_km.energie
+    assert mit.kosten.je_km["energie"] < ohne.kosten.je_km["energie"]
     assert mit.mix == ohne.mix
 
 

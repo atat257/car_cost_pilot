@@ -216,7 +216,7 @@ describe("Was ein Kilometer kostet", () => {
   });
 
   it.each([
-    ["stromverbrauch_nicht_berechnet", "Ohne Stromkosten"],
+    ["ladungen_fehlen", "Noch keine Ladevorgänge erfasst, Stromkosten fehlen"],
     ["restwert_fehlt", "Ohne Wertverlust, aktueller Wert fehlt"],
   ])("Hinweis %s zeigt „%s“ und fehlt sonst", async (code, satz) => {
     const mit = await detail({ k: kennzahlen("f1", { hinweise: [{ code, bezug_id: null }] }) });

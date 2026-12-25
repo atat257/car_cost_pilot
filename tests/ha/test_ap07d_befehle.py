@@ -47,8 +47,14 @@ def _zahl(wert):
     return None if wert is None else pytest.approx(float(wert), abs=1e-5)
 
 
+def _setzen(verbindung, eintrag_id, spalte, wert) -> None:
+    verbindung.execute(
+        f"UPDATE ladung SET {spalte} = ? WHERE id = ?", (wert, eintrag_id)
+    )
+
+
 async def _referenz(umgebung, fz) -> list[str]:
-    return [
+    ids = [
         await _laden(umgebung, fz, "2025-02-01", 10200, soc_nach=80),
         await _laden(
             umgebung,
@@ -56,11 +62,10 @@ async def _referenz(umgebung, fz) -> list[str]:
             "2025-02-10",
             10400,
             wh_gemessen=30_000,
-            wh_abgerechnet=34_000,
             soc_nach=80,
             anzeige_ab_laden="18.0",
         ),
-        await _laden(umgebung, fz, "2025-02-20", 10600, wh_gemessen=0, soc_nach=80),
+        await _laden(umgebung, fz, "2025-02-20", 10600, soc_nach=80),
         await _laden(umgebung, fz, "2025-03-01", 10800, wh_gemessen=34_000),
         await _laden(
             umgebung,
@@ -72,6 +77,10 @@ async def _referenz(umgebung, fz) -> list[str]:
             anzeige_ab_laden="18.0",
         ),
     ]
+    # Abgerechnete Menge und 0 Wh kommen nicht über den Erfassungsbefehl
+    await umgebung.db(_setzen, ids[1], "wh_abgerechnet", 34_000)
+    await umgebung.db(_setzen, ids[2], "wh_gemessen", 0)
+    return ids
 
 
 # ----------------------------------------------------------------- Ladungsliste
@@ -268,7 +277,8 @@ async def test_p13_loeschen_und_wiederherstellen(umgebung):
     voll = await strom()
     assert voll["anzeige_km"] == 700
     assert float(voll["anzeige_kwh_100km"]) == _zahl((16 * 200 + 17 * 500) / 700)
-    for kennung_, strecke in ((wert, 500), (reset, 700)):
+    # Ohne den ersten Wert deckt der zweite ab dem Zählerstart 10400 nur 300 km
+    for kennung_, strecke in ((wert, 300), (reset, 700)):
         await umgebung.db(papierkorb.loeschen, "ladung", kennung_, kontext())
         ohne = await strom()
         assert ohne["anzeige_km"] == strecke
