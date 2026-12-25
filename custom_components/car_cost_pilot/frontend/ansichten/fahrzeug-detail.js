@@ -182,7 +182,7 @@ export class FahrzeugDetail extends DialogeBasis {
         ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
         ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis()}</section>` : nothing}
-        ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch()}</section>` : nothing}
+        ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
         ${fin && kauf ? html`<section class="karte ganz">${this._wert(f, k)}</section>` : nothing}
         <section class="karte ganz">${this._daten_block(f, k)}</section>
       </div>
@@ -219,7 +219,9 @@ export class FahrzeugDetail extends DialogeBasis {
       const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
       zeilen.push(this._kz(t.km_vereinbart, km(f.besitz.vereinbarte_laufleistung_km, this.sprache), `km ${bezug}`.trim()));
     }
-    return html`<dl class="kennzahlen">${zeilen}</dl>`;
+    const kmUngueltig = k.hinweise.some((h) => h.code === "ladung_km_ungueltig");
+    return html`<dl class="kennzahlen">${zeilen}</dl>
+      ${kmUngueltig ? html`<p class="hinweis">${t.ladung_km_ungueltig}</p>` : nothing}`;
   }
 
   /** Bordcomputer beim Elektrofahrzeug: Mittel der abgedeckten Abschnitte und Abweichung zur Ladung. */
@@ -347,21 +349,26 @@ export class FahrzeugDetail extends DialogeBasis {
 
   _strompreis() {
     const titel = this.t.strompreis;
-    return this._bereich(titel, "ladungen", (w) => this._jeLadung(w, titel, (x) => (x.cent_je_kwh == null ? null : x.cent_je_kwh / 100), "€/kWh", 3));
+    return this._bereich(titel, "ladungen", (w) => {
+      const punkte = [...w.eintraege]
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+        .filter((x) => x.cent_je_kwh != null)
+        .map((x) => ({ tag: String(x.start).slice(0, 10), wert: x.cent_je_kwh / 100 }));
+      return this._linie(titel, punkte, "€/kWh", 3);
+    });
   }
 
-  _stromverbrauch() {
+  /** Verbrauch je Teilstück aus den Kennzahlen; Datum der beendenden Ladung über ende_id. */
+  _stromverbrauch(k) {
     const titel = this.t.verbrauch;
-    return this._bereich(titel, "ladungen", (w) => this._jeLadung(w, titel, (x) => (x.ausgeschlossen ? null : x.kwh_100km), "kWh/100 km", 1));
-  }
-
-  _jeLadung(w, titel, wert, einheit, stellen) {
-    const punkte = [...w.eintraege]
-      .sort((a, b) => String(a.start).localeCompare(String(b.start)))
-      .map((x) => ({ tag: String(x.start).slice(0, 10), wert: wert(x) }))
-      .filter((p) => p.wert != null)
-      .map((p) => ({ tag: p.tag, wert: Number(p.wert) }));
-    return this._linie(titel, punkte, einheit, stellen);
+    return this._bereich(titel, "ladungen", (w) => {
+      const tage = new Map(w.eintraege.map((x) => [x.id, String(x.start).slice(0, 10)]));
+      const punkte = (k?.strom.segmente ?? [])
+        .filter((s) => !s.ausgeschlossen && tage.has(s.ende_id))
+        .map((s) => ({ tag: tage.get(s.ende_id), wert: Number(s.kwh_100km) }))
+        .sort((a, b) => a.tag.localeCompare(b.tag));
+      return this._linie(titel, punkte, "kWh/100 km", 1);
+    });
   }
 
   /** Verbrauch je Segment aus den Kennzahlen: berechnet und, wenn überall vorhanden, Bordcomputer; Datum über ende_id. */

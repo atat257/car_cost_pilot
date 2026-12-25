@@ -325,6 +325,7 @@ export default {
   "en_preis_je_einheit": "Price per unit",
   "naeherung": "Approximation",
   "ladungen_fehlen": "No charging sessions recorded yet, electricity costs are missing",
+  "ladung_km_ungueltig": "The odometer reading of one charging session does not fit. Its section does not count towards consumption.",
   "energiekosten": "Energy costs",
   "strompreis": "Electricity price",
   "bordcomputer_vergleich": "over {km} km, {abweichung} compared with charging, includes charging losses",

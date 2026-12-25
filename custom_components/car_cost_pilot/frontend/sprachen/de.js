@@ -325,6 +325,7 @@ export default {
   "en_preis_je_einheit": "Preis je Einheit",
   "naeherung": "Näherung",
   "ladungen_fehlen": "Noch keine Ladevorgänge erfasst, Stromkosten fehlen",
+  "ladung_km_ungueltig": "Bei einem Ladevorgang passt der Kilometerstand nicht. Sein Teilstück zählt nicht im Verbrauch.",
   "energiekosten": "Energiekosten",
   "strompreis": "Strompreis",
   "bordcomputer_vergleich": "auf {km} km, {abweichung} gegenüber der Ladung, enthält Ladeverluste",
