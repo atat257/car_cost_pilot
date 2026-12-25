@@ -148,8 +148,10 @@ async def test_p3_zuruecksetzen_fuehrt_auf_stand_4(hass, hass_ws_client):
 
     await hass.async_add_executor_job(stand_4)
     umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
-    assert await roh(hass, "PRAGMA user_version") == [(5,)]
-    assert list(pfad.parent.glob("*vor_v5.db"))
+    assert await roh(hass, "PRAGMA user_version") == [
+        (migrationen.SCHRITTE[-1].version,)
+    ]
+    assert list(pfad.parent.glob(f"*vor_v{migrationen.SCHRITTE[-1].version}.db"))
 
     await aktion(umgebung, "migration_zuruecksetzen")
     await hass.async_block_till_done(wait_background_tasks=True)

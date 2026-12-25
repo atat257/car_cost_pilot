@@ -296,7 +296,8 @@ async def test_p4_adblue_legt_genau_einen_kostenposten_an(umgebung, werte):
     assert posten["kategorie"] == "wartung"
     assert posten["unterart"] == "AdBlue"
     assert posten["bezeichnung"] == "AdBlue"
-    assert posten["material"] == "10,20 L"
+    assert not posten["material"]
+    assert [p["material"] for p in posten["positionen"]] == ["10,20 L"]
     assert posten["betrag_cent"] == 1_850
     assert posten["datum"] == "2025-07-01"
     assert posten["km"] == 40_000

@@ -373,7 +373,7 @@ KOPF_FALSCH = {
     "version": {"version": 2},
     "version_als_text": {"version": "1"},
     "schema_version_aelter": {"schema_version": 1},
-    "schema_version_neuer": {"schema_version": 6},
+    "schema_version_neuer": {"schema_version": 7},
     "schema_version_drei": {"schema_version": 3},
     "tabellen_als_liste": {"tabellen": []},
 }
@@ -385,7 +385,7 @@ async def test_kopf_der_datei(leer, fall):
     await _abgelehnt(umgebung, client, _beispiel() | KOPF_FALSCH[fall])
 
 
-@pytest.mark.parametrize("stand", [4, 5])
+@pytest.mark.parametrize("stand", [4, 5, 6])
 async def test_p3_import_nimmt_schema_4_und_5(leer, stand):
     """Fehlende neue Spalten älterer Dateien bleiben leer."""
     umgebung, client = leer

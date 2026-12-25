@@ -38,6 +38,7 @@ from .test_migration_fuellstand import (
 
 SCHEMA_V4 = Path(__file__).with_name("schema_ap07c_v4.sql")
 BIS_V4 = [s for s in SCHRITTE if s.version <= 4]
+BIS_V5 = [s for s in SCHRITTE if s.version <= 5]
 NEUE_SPALTEN = ["original_betrag_cent", "kurs_eur", "land", "anzeige_verbrauch"]
 STAFFEL = "80000000-0000-4000-8000-000000000001"
 
@@ -177,7 +178,7 @@ def verbindung(request, tmp_path):
     datei = tmp_path / "car_cost_pilot.db"
     if request.param == "migriert":
         _voller_bestand(datei)
-    migrieren(datei, uhr=FesteUhr())
+    migrieren(datei, schritte=BIS_V5, uhr=FesteUhr())
     assert user_version(datei) == 5
     v = sqlite3.connect(datei)
     v.execute("PRAGMA foreign_keys = ON")
@@ -203,7 +204,7 @@ def test_p3_werte_bleiben_gleich_und_neue_spalten_sind_leer(pfad_v4):
     leer = [t for t, (_, zeilen) in vorher.items() if not zeilen]
     assert not leer
 
-    assert migrieren(pfad_v4, uhr=FesteUhr()) == 5
+    assert migrieren(pfad_v4, schritte=BIS_V5, uhr=FesteUhr()) == 5
 
     for tabelle, (spalten, zeilen) in vorher.items():
         neu = roh(pfad_v4, f"SELECT {', '.join(spalten)} FROM {tabelle} ORDER BY 1")
@@ -222,8 +223,8 @@ def test_p3_werte_bleiben_gleich_und_neue_spalten_sind_leer(pfad_v4):
 
 def test_p3_frisch_gleich_migriert(tmp_path, pfad_v4):
     frisch = tmp_path / "frisch.db"
-    migrieren(frisch, uhr=FesteUhr())
-    migrieren(pfad_v4, uhr=FesteUhr())
+    migrieren(frisch, schritte=BIS_V5, uhr=FesteUhr())
+    migrieren(pfad_v4, schritte=BIS_V5, uhr=FesteUhr())
     assert user_version(frisch) == 5
     _inhalt_gleich(frisch, pfad_v4)
     objekte = (
@@ -234,7 +235,7 @@ def test_p3_frisch_gleich_migriert(tmp_path, pfad_v4):
 
 
 def test_p3_sicherungskopie_vor_v5(pfad_v4):
-    migrieren(pfad_v4, uhr=FesteUhr())
+    migrieren(pfad_v4, schritte=BIS_V5, uhr=FesteUhr())
     kopie = pfad_v4.with_name("car_cost_pilot.vor_v5.db")
     assert kopie.is_file()
     assert user_version(kopie) == 4
@@ -256,9 +257,9 @@ def test_p3_fehler_im_schritt_fuenf_rollt_alles_zurueck(pfad_v4):
 
 
 def test_p3_zweiter_lauf_aendert_nichts(pfad_v4):
-    assert migrieren(pfad_v4, uhr=FesteUhr()) == 5
+    assert migrieren(pfad_v4, schritte=BIS_V5, uhr=FesteUhr()) == 5
     inhalt = pfad_v4.read_bytes()
-    assert migrieren(pfad_v4, uhr=FesteUhr()) == 5
+    assert migrieren(pfad_v4, schritte=BIS_V5, uhr=FesteUhr()) == 5
     assert pfad_v4.read_bytes() == inhalt
 
 

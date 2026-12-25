@@ -275,7 +275,8 @@ def test_hinweis_codes_feste_liste():
         "segment_km_ungueltig",
         "tankung_vor_referenz",
         "nachzahlung_nicht_berechnet",
-        "stromverbrauch_nicht_berechnet",
+        "ladungen_fehlen",
+        "ladung_km_ungueltig",
         "tankvolumen_fehlt",
     }
 

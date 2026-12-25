@@ -776,6 +776,10 @@ async def _posten_von(umgebung, fahrzeug_id: str) -> list[dict]:
     return [await umgebung.lesen("kostenposten", i) for i in await umgebung.db(lesen)]
 
 
+def _materialien(posten: dict) -> list[str]:
+    return [p["material"] for p in posten["positionen"]]
+
+
 async def _tankungen_von(umgebung, fahrzeug_id: str) -> list[str]:
     def lesen(v):
         return [
@@ -800,7 +804,8 @@ async def test_a6_tankung_mit_adblue_legt_beide_datensaetze_an(umgebung):
     assert ab["kategorie"] == "wartung"
     assert ab["unterart"] == "AdBlue"
     assert ab["bezeichnung"] == "AdBlue"
-    assert ab["material"] == "10,20 L"
+    assert not ab["material"]
+    assert _materialien(ab) == ["10,20 L"]
     assert ab["betrag_cent"] == 1_850
     assert ab["datum"] == "2025-07-01"
     assert ab["km"] == 40000
@@ -823,7 +828,8 @@ async def test_a6_betrag_null_ist_gueltig_und_beide_sind_danach_unabhaengig(umge
     )
     (ab,) = await _posten_von(umgebung, fz)
     assert ab["betrag_cent"] == 0
-    assert ab["material"] == "5,00 L"
+    assert not ab["material"]
+    assert _materialien(ab) == ["5,00 L"]
     (tankung_id,) = await _tankungen_von(umgebung, fz)
     await umgebung.ok("tankung_loeschen", eintrag_id=tankung_id)
     (danach,) = await _posten_von(umgebung, fz)

@@ -53,6 +53,10 @@ def ladung_zeile(tag: str, km: int, betrag: int = 1_000, **abweichungen) -> dict
         "tags": [],
         "merker": [],
         "kommentar": None,
+        "land": None,
+        "anzeige_verbrauch": None,
+        "anzeige_reset_km": None,
+        "anzeige_ab_laden": None,
         **META,
     }
     zeile.update(abweichungen)
