@@ -222,11 +222,12 @@ describe("Fahrzeuge mit Tank", () => {
     expect(text(el)).toContain("kWh");
   });
 
-  it("Energie mit nur einem Elektrofahrzeug zeigt die Ansicht mit dem Hinweis zu den Stromkosten", async () => {
+  it("Energie mit nur einem Elektrofahrzeug zeigt die Ansicht ohne Hinweis zu fehlenden Stromkosten", async () => {
     const { el } = await rahmen({ route: adr("tankungen"), fahrzeuge: [benziner(2, ELEKTRO)] });
     await ruhe(8);
     expect(text(el)).not.toContain("Kein Fahrzeug zum Tanken.");
-    expect(text(el)).toContain("Stromkosten zählen noch nicht in den Kosten je Kilometer");
+    expect(text(el)).toContain("Neuer Ladevorgang");
+    expect(text(el)).not.toContain("Stromkosten zählen noch nicht");
   });
 
   it("Kosten bietet das Elektrofahrzeug an", async () => {
