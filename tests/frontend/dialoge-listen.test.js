@@ -163,7 +163,7 @@ describe("Kostenposten: Liste und Einzelansicht (C4)", () => {
 
   it("ein Klick auf die Zeile öffnet den Dialog Kostenposten mit allen Werten und der Bezeichnung als Titel", async () => {
     const { el } = await kosten({ zeilen: [zeile] });
-    await klick(el, "Inspektion");
+    await oeffneEintrag(el);
     const d = dialoge(el)[0];
     expect(d).toBeTruthy();
     expect(d.titel ?? d.getAttribute("titel")).toContain("Inspektion");
@@ -178,14 +178,14 @@ describe("Kostenposten: Liste und Einzelansicht (C4)", () => {
     ["nur Finanzdetails", RECHTE.finanz, false, false],
   ])("Bearbeiten und Löschen bei %s: %s/%s", async (_n, rechte, bearbeiten, loeschen) => {
     const { el } = await kosten({ zeilen: [zeile], rechte });
-    await klick(el, "Inspektion");
+    await oeffneEintrag(el);
     expect(hatTaste(el, "Bearbeiten")).toBe(bearbeiten);
     expect(hatTaste(el, "Löschen")).toBe(loeschen);
   });
 
   it("Löschen fragt an Ort und Stelle In den Papierkorb?", async () => {
     const { el, aufrufe } = await kosten({ zeilen: [zeile], rechte: RECHTE.admin });
-    await klick(el, "Inspektion");
+    await oeffneEintrag(el);
     await klick(el, "Löschen");
     expect(text(el)).toContain("In den Papierkorb?");
     expect(aufrufeVon(aufrufe, "kostenposten_loeschen")).toHaveLength(0);
@@ -399,7 +399,7 @@ describe("Maskierung (Pflichtprüfung 10)", () => {
     });
     expect(suche(el, "img")).toHaveLength(0);
     expect(text(el)).toContain("<img src=x");
-    await klick(el, BOESE);
+    await oeffneEintrag(el);
     expect(suche(el, "img")).toHaveLength(0);
     expect(window.__x).toBeUndefined();
   });

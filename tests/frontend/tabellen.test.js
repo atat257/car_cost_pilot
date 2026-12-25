@@ -1,4 +1,4 @@
-// „Als Tabelle“: Kosten je Kalenderjahr mit Jahren in Spalten, ein gemeinsamer Aufruf für Band und Diagramme.
+// „Als Tabelle“: Kosten je Kalenderjahr mit Jahren in Spalten, ein gemeinsamer Aufruf für alle Diagramme.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aufraeumen, ruhe, suche, text } from "./hilfen.js";
 import { vorbereiten } from "./hilfen-ap7b.js";
@@ -103,12 +103,13 @@ describe("Kosten je Kalenderjahr als Tabelle", () => {
 });
 
 describe("„Als Tabelle“ ist überall derselbe Aufruf", () => {
-  it("test_p6_band_und_diagramme_nutzen_dieselbe_form", async () => {
+  it("test_p6_diagramme_nutzen_dieselbe_form_das_band_hat_keinen_aufruf", async () => {
     const { el } = await detail();
     await ruhe(10);
-    const traeger = [...suche(el, "ccp-kostenband"), ...suche(el, "ccp-diagramm")];
+    const traeger = suche(el, "ccp-diagramm");
     expect(suche(el, "ccp-kostenband").length).toBeGreaterThan(0);
-    expect(suche(el, "ccp-diagramm").length).toBeGreaterThan(1);
+    for (const band of suche(el, "ccp-kostenband")) expect(alsTabelleKnoepfe(band)).toHaveLength(0);
+    expect(traeger.length).toBeGreaterThan(1);
     const formen = new Set();
     for (const t of traeger) {
       const knoepfe = alsTabelleKnoepfe(t);
