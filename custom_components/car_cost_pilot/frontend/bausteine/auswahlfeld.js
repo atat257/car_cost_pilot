@@ -38,6 +38,7 @@ class CcpAuswahlfeld extends LitElement {
     fehlertext: { attribute: false },
     pflicht: { attribute: false },
     optional: { attribute: false },
+    kompakt: { type: Boolean, reflect: true },
     _text: { state: true },
     _offen: { state: true },
     _aktiv: { state: true },
@@ -72,6 +73,11 @@ class CcpAuswahlfeld extends LitElement {
     .pfeil .symbol { width: 18px; height: 18px; transform: rotate(90deg); }
     .zeile { min-height: 16px; margin-top: 4px; font-size: 12px; line-height: 16px; }
     .fehler { color: var(--ccp-fehler); }
+    /* Für Werkzeugleisten: so hoch wie die Schaltflächen daneben, Beschriftung nur für Screenreader. */
+    :host([kompakt]) label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :host([kompakt]) .box { flex-wrap: nowrap; height: var(--ccp-hoehe); min-height: var(--ccp-hoehe); padding-block: 0; }
+    :host([kompakt]) input { height: 100%; font-size: 14px; }
+    :host([kompakt]) .pfeil { height: 100%; }
   `;
 
   constructor() {
@@ -226,6 +232,8 @@ class CcpAuswahlfeld extends LitElement {
       const gleich = normal(this._text);
       const eintrag = this._alle().find((e) => normal(e.text) === gleich);
       if (eintrag) this._waehle(eintrag);
+      // In der Werkzeugleiste gilt ohne Meldung wieder der letzte Wert.
+      else if (this.kompakt) this._text = undefined;
       else this._fehler = true;
     }
   }
@@ -301,10 +309,12 @@ class CcpAuswahlfeld extends LitElement {
             ${this._liste(t, treffer)}
           </div>`
         : nothing}
-      <div class="zeile">
-        ${this._fehler ? html`<div class="fehler" id="${this._kennung}-liste-fehler" role="alert">${t("bitte_aus_liste")}</div>` : nothing}
-        ${this.fehlertext ? html`<div class="fehler" id="${this._kennung}-fehler">${this.fehlertext}</div>` : nothing}
-      </div>
+      ${this.kompakt
+        ? nothing
+        : html`<div class="zeile">
+            ${this._fehler ? html`<div class="fehler" id="${this._kennung}-liste-fehler" role="alert">${t("bitte_aus_liste")}</div>` : nothing}
+            ${this.fehlertext ? html`<div class="fehler" id="${this._kennung}-fehler">${this.fehlertext}</div>` : nothing}
+          </div>`}
     `;
   }
 }

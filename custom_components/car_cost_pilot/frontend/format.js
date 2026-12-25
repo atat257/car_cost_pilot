@@ -10,6 +10,11 @@ export function zahl(wert, sprache) {
   return new Intl.NumberFormat(sprache).format(wert);
 }
 
+/** Abweichung mit Vorzeichen und einer Nachkommastelle. */
+export function abweichungstext(wert, sprache) {
+  return new Intl.NumberFormat(sprache, { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(Number(wert));
+}
+
 /** Zahl mit festen Nachkommastellen (min bis max); leer, wenn kein Wert vorliegt. */
 export function dezimal(wert, min, max, sprache) {
   if (wert === null || wert === undefined || wert === "") return "";

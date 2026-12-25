@@ -4,7 +4,7 @@ import { LitElement, css, html, keyed, nothing } from "../vendor/lit/lit-all.min
 import { auswahl, formularstile, grundstile, knoepfe } from "../stile.js";
 import { symbol } from "../symbole.js";
 import { texte } from "../texte.js";
-import { betrag, heute } from "../format.js";
+import { heute } from "../format.js";
 import { betragZuCent, kilometer } from "../eingabe.js";
 import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from "../formular.js";
 import "./auswahlfeld.js";
@@ -656,6 +656,7 @@ export class KostenFormular extends LitElement {
             label: t.betrag,
             wert: p.betrag,
             modus: "text",
+            einheit: "€",
             pflicht: true,
             fehler: fehlertext(`pc${i}`),
             bei: (v) => this._setzePosition(i, "betrag", v),
@@ -676,15 +677,17 @@ export class KostenFormular extends LitElement {
         fehler: fehlertext("datum"),
         bei: (v) => this._setze("datum", v),
       })}
-      ${schluesselfeld({
-        id: "kategorie",
-        label: t.kategorie,
-        wert: w.kategorie,
-        optionen: this._kategorien(),
-        pflicht: true,
-        fehler: fehlertext("kategorie"),
-        bei: (v) => this._setzeKategorie(v),
-      })}
+      <div class=${this.schmal ? "ganz" : ""}>
+        ${schluesselfeld({
+          id: "kategorie",
+          label: t.kategorie,
+          wert: w.kategorie,
+          optionen: this._kategorien(),
+          pflicht: true,
+          fehler: fehlertext("kategorie"),
+          bei: (v) => this._setzeKategorie(v),
+        })}
+      </div>
       ${this._zeitraumHinweis ? html`<p class="hinweis ganz" role="status">${t.hinweis_zeitraum_entfernt}</p>` : nothing}
       ${unterarten.length
         ? keyed(
@@ -715,6 +718,7 @@ export class KostenFormular extends LitElement {
             label: t.betrag,
             wert: w.betrag,
             modus: "decimal",
+            einheit: "€",
             pflicht: true,
             fehler: fehlertext("betrag"),
             bei: (v) => this._setze("betrag", v),
@@ -776,7 +780,7 @@ export class KostenFormular extends LitElement {
                 nurLesen: true,
                 berechnet: true,
                 fehler: fehlertext("betrag"),
-                hinweis: betrag(summe, this.sprache),
+                einheit: "€",
                 bei: () => {},
               })
             : nothing}

@@ -193,6 +193,7 @@ export class Offen extends DialogeBasis {
         label: t.betrag,
         wert: f.betrag,
         modus: "decimal",
+        einheit: "€",
         pflicht: true,
         fehler: f.fehler.betrag ?? "",
         bei: (v) => this._setze("betrag", v),

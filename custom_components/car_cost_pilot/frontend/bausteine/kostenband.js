@@ -1,10 +1,9 @@
-// „Was ein Kilometer kostet“: Balken, Liste der Anteile und Tabelle, je Kilometer oder als Summe.
+// „Was ein Kilometer kostet“: Balken, Liste der Anteile, je Kilometer oder als Summe.
 import { LitElement, css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { betrag, dezimal } from "../format.js";
 import { auswahl, detail, grundstile, knoepfe } from "../stile.js";
 import { texte } from "../texte.js";
-import { alsTabelle, kategorieName } from "./diagramm.js";
-import "./dialog.js";
+import { kategorieName } from "./diagramm.js";
 import { umschaltgruppe } from "./wahl.js";
 
 // Von diesen Zeilen erscheint höchstens die zur Besitzart passende.
@@ -20,7 +19,6 @@ export class Kostenband extends LitElement {
     hinweise: { attribute: false },
     _mit: { state: true },
     _jeKm: { state: true },
-    _tabelle: { state: true },
   };
 
   static styles = [
@@ -44,10 +42,6 @@ export class Kostenband extends LitElement {
       :host([schmal]) .spur { grid-column: 1 / -1; grid-row: 2; }
       li.summe { border-top: 1px solid var(--ccp-rand); border-radius: 0; font-weight: 600; }
       .trenner { margin: 8px 0 0; padding: 8px 4px 0; border-top: 1px solid var(--ccp-rand); font-size: 12px; color: var(--ccp-leise); }
-      table { width: 100%; border-collapse: collapse; }
-      th, td { padding: 4px 8px 4px 0; text-align: left; }
-      .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-      th .einheit { display: block; font-weight: 400; color: var(--ccp-leise); }
     `,
   ];
 
@@ -55,7 +49,6 @@ export class Kostenband extends LitElement {
     super();
     this._mit = true;
     this._jeKm = true;
-    this._tabelle = false;
   }
 
   _zeilen(t, mit) {
@@ -112,7 +105,6 @@ export class Kostenband extends LitElement {
             bei: (w) => (this._jeKm = w === "km"),
             beschriftung: t.was_km_kostet,
           })}
-          ${alsTabelle(t.als_tabelle, () => (this._tabelle = true))}
         </div>
       </div>
       ${kauf
@@ -136,34 +128,7 @@ export class Kostenband extends LitElement {
       <ul>
         <li class="summe"><span>${t.gesamt}</span><span class="spur"></span><span class="zahl">${gesamt} ${einheit}</span><span></span></li>
       </ul>
-      ${this.hinweise.map((h) => html`<p class="hinweis">${h}</p>`)}
-      ${this._tabelle ? this._tabellenDialog(t, [...ausgaben, ...einnahmen], anteil, einheit, gesamt) : nothing}</div>`;
-  }
-
-  _tabellenDialog(t, zeilen, anteil, einheit, gesamt) {
-    return html`<ccp-dialog
-      .titel=${t.tabelle_titel.replace("{name}", t.was_km_kostet)}
-      .sprache=${this.sprache}
-      ?schmal=${this.schmal}
-      breit
-      @ccp-schliessen=${() => (this._tabelle = false)}
-    >
-      <table>
-        <thead>
-          <tr><th>${t.kategorie}</th><th class="r">${t.betrag}<span class="einheit">${einheit}</span></th><th class="r">${t.anteil}</th></tr>
-        </thead>
-        <tbody>
-          ${zeilen.map(
-            (z) => html`<tr>
-              <td>${z.name}</td>
-              <td class="r">${this._wert(z.cent)}</td>
-              <td class="r">${z.schluessel.startsWith("einnahme") ? "" : anteil(z.cent)}</td>
-            </tr>`,
-          )}
-          <tr><th>${t.gesamt}</th><th class="r">${gesamt}</th><th></th></tr>
-        </tbody>
-      </table>
-    </ccp-dialog>`;
+      ${this.hinweise.map((h) => html`<p class="hinweis">${h}</p>`)}</div>`;
   }
 }
 
