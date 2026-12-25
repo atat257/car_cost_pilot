@@ -199,7 +199,6 @@ export default {
   "quelle_art.haendlerangebot": "Dealer offer",
   "cent_je_km": "cents per kilometre",
   "zusammensetzung": "Composition of the costs",
-  "ohne_stromkosten": "Without electricity costs",
   "ohne_wertverlust_fehlt": "Without depreciation, current value missing",
   "in_besitz": "Owned for",
   "besitzdauer": "Ownership period",

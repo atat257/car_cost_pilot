@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 
-from . import kosten, verbrauch
+from . import kosten, strom, verbrauch
 from .km import Kilometerverlauf, km_monotonie
 from .typen import (
     Besitz,
@@ -22,7 +22,12 @@ from .typen import (
     Kategoriewert,
     Kennzahlen,
     Kostenposten,
+    Ladung,
+    Ladungszeile,
     Messpunkt,
+    Mischwerte,
+    Segment,
+    Stromwerte,
     SummeAktiv,
     SummeAlle,
     Tankung,
@@ -66,10 +71,14 @@ class _Auswertung:
             (p for p in daten.kostenposten if zugeordnet(p.datum)),
             key=lambda p: (p.datum, p.id),
         )
+        self.ladungen = strom.sortiert(
+            [lv for lv in daten.ladungen if zugeordnet(lv.datum)]
+        )
         self.kilometer = Kilometerverlauf(
             besitz.beginn,
             besitz.km_beginn,
             [Messpunkt(t.datum, t.km, t.id) for t in self.tankungen]
+            + [Messpunkt(lv.datum, lv.km, lv.id) for lv in self.ladungen]
             + [Messpunkt(p.datum, p.km, p.id) for p in self.posten if p.km is not None],
         )
         self.kurve = None
@@ -83,6 +92,11 @@ class _Auswertung:
         if beendet(self.besitz, stichtag):
             return self.tankungen
         return [t for t in self.tankungen if t.datum <= stichtag]
+
+    def zaehlende_ladungen(self, stichtag: date) -> list[Ladung]:
+        if beendet(self.besitz, stichtag):
+            return self.ladungen
+        return [lv for lv in self.ladungen if lv.datum <= stichtag]
 
     def gebuchte_posten(self, stichtag: date) -> list[Kostenposten]:
         alle = beendet(self.besitz, stichtag)
@@ -98,6 +112,7 @@ class _Auswertung:
             self.zaehlende_tankungen(stichtag),
             stichtag,
             beendet(self.besitz, stichtag),
+            self.zaehlende_ladungen(stichtag),
         )
 
     def wertverlust(self, stichtag: date) -> Wertverlustwerte:
@@ -111,6 +126,29 @@ class _Auswertung:
             self.fahrzeug.tankvolumen_ml,
         )
 
+    def strom(
+        self, stichtag: date, segmente: Sequence[Segment]
+    ) -> tuple[Stromwerte | None, Mischwerte | None, list[Hinweis]]:
+        """Stromwerte, Mischwerte und Meldungen aus den Ladungen."""
+        fahrzeug = self.fahrzeug
+        if fahrzeug.antrieb not in ("elektro", "phev"):
+            return None, None, []
+        ladungen = [lv for lv in self.ladungen if lv.datum <= stichtag]
+        meldungen = [] if ladungen else [Hinweis("ladungen_fehlen")]
+        if fahrzeug.antrieb == "elektro":
+            werte, weitere = strom.stromwerte(
+                ladungen,
+                fahrzeug.akku_netto_wh,
+                fahrzeug.min_strecke_extremwerte_km,
+                self.besitz.km_beginn,
+            )
+            return werte, None, meldungen + weitere
+        preis = strom.preis_je_kwh(ladungen)
+        mix = strom.mischwerte(
+            ladungen, self.tankungen, segmente, fahrzeug.akku_netto_wh
+        )
+        return Stromwerte([], None, False, None, None, preis), mix, meldungen
+
     def kennzahlen(self, stichtag: date) -> Kennzahlen:
         besitz = self.besitz
         ist_beendet = beendet(besitz, stichtag)
@@ -123,14 +161,18 @@ class _Auswertung:
 
         meldungen += km_monotonie(self.kilometer.bis(stichtag))
         meldungen += kosten.hinweise(
-            self.gebuchte_posten(stichtag), self.zaehlende_tankungen(stichtag)
+            self.gebuchte_posten(stichtag),
+            [
+                *self.zaehlende_tankungen(stichtag),
+                *self.zaehlende_ladungen(stichtag),
+            ],
         )
         if self.kurve is not None:
             meldungen += self.kurve.hinweise(stichtag, ist_beendet)
         if besitz.art == "leasing_miete" and besitz.km_modell is not None:
             meldungen.append(Hinweis("nachzahlung_nicht_berechnet"))
-        if self.fahrzeug.antrieb in ("elektro", "phev"):
-            meldungen.append(Hinweis("stromverbrauch_nicht_berechnet"))
+        stromwerte, mix, weitere = self.strom(stichtag, verbrauchswerte.segmente)
+        meldungen += weitere
 
         return Kennzahlen(
             fahrzeug_id=self.fahrzeug.id,
@@ -147,6 +189,8 @@ class _Auswertung:
                 km.gefahren,
             ),
             verbrauch=verbrauchswerte,
+            strom=stromwerte,
+            mix=mix,
             hinweise=sorted(set(meldungen), key=lambda h: (h.code, h.bezug_id or "")),
         )
 
@@ -212,6 +256,43 @@ def tankungsliste(daten: Fahrzeugdaten, heute: date) -> list[Tankungszeile]:
             )
         )
         vorher = t.km
+    return zeilen
+
+
+def ladungsliste(daten: Fahrzeugdaten, heute: date) -> list[Ladungszeile]:
+    """Ladungen des maßgeblichen Besitzes mit Werten je Zeile."""
+    auswertung, stichtag = _massgeblich(daten, heute)
+    werte, _, _ = auswertung.strom(stichtag, [])
+    je_ende = {} if werte is None else {s.ende_id: s for s in werte.segmente}
+
+    zeilen = []
+    vorige = None
+    ladungen = [lv for lv in auswertung.ladungen if lv.datum <= stichtag]
+    for nummer, lv in enumerate(ladungen, start=1):
+        segment = je_ende.get(lv.id)
+        abweichung = None
+        if (
+            segment is not None
+            and segment.kwh_100km is not None
+            and segment.start_id == vorige.id
+        ):
+            abweichung = strom.abweichung_ab_laden(
+                vorige, lv, auswertung.fahrzeug.akku_netto_wh
+            )
+        vorher = auswertung.besitz.km_beginn if vorige is None else vorige.km
+        zeilen.append(
+            Ladungszeile(
+                nummer=nummer,
+                ladung_id=lv.id,
+                gefahren=lv.km - vorher,
+                wh=lv.wh,
+                cent_je_kwh=strom.preis_je_kwh([lv]),
+                kwh_100km=None if segment is None else segment.kwh_100km,
+                abweichung=abweichung,
+                ausgeschlossen=None if segment is None else segment.ausgeschlossen,
+            )
+        )
+        vorige = lv
     return zeilen
 
 

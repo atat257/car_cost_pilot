@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from ..kern.daten import (
     berechtigung,
@@ -20,6 +20,8 @@ STANDARD_LAND = "DE"
 STANDARD_WAEHRUNG = "EUR"
 _EINNAHMEN = ("einnahme", "einnahme_energie")
 _LADUNG_PFLICHT = ("fahrzeug_id", "start", "km", "wh_gemessen", "betrag_cent")
+# Die Uhr des Geräts darf der des Servers etwas vorausgehen.
+_UHREN_SPIELRAUM = timedelta(minutes=10)
 
 
 def vorhanden(a: Anfrage, tabelle: str, eintrag_id: str) -> dict:
@@ -380,7 +382,13 @@ def _adblue_posten(a: Anfrage, werte: dict, adblue: dict) -> dict:
         "kategorie": "wartung",
         "unterart": "AdBlue" if "AdBlue" in unterarten else None,
         "bezeichnung": "AdBlue",
-        "material": f"{ml // 1000},{ml % 1000 // 10:02d} L",
+        "positionen": [
+            {
+                "bezeichnung": "AdBlue",
+                "material": f"{ml // 1000},{ml % 1000 // 10:02d} L",
+                "betrag_cent": adblue["betrag_cent"],
+            }
+        ],
         "betrag_cent": adblue["betrag_cent"],
         "datum": datum.isoformat(),
         "km": werte.get("km"),
@@ -447,6 +455,16 @@ def _ladestand_pruefen(ladung: dict, werte: dict) -> None:
         )
 
 
+def _reset_pruefen(ladung: dict) -> None:
+    reset, km = ladung.get("anzeige_reset_km"), ladung.get("km")
+    if reset is not None and km is not None and reset > km:
+        raise pruefungen.UngueltigeDaten(
+            "Ungültiger Wert in Spalte anzeige_reset_km.",
+            "anzeige_reset_km",
+            "reset_km",
+        )
+
+
 def _ladung_speichern() -> Befehl:
     def ausfuehren(a: Anfrage, daten: dict) -> dict:
         werte = dict(daten["werte"])
@@ -469,10 +487,12 @@ def _ladung_speichern() -> Befehl:
                 raise pruefungen.ungueltig("fahrzeug_id")
         if (
             "start" in werte
-            and datetime.fromisoformat(werte["start"]) > a.kontext.zeitpunkt
+            and datetime.fromisoformat(werte["start"])
+            > a.kontext.zeitpunkt + _UHREN_SPIELRAUM
         ):
             raise pruefungen.ungueltig("start")
         _ladestand_pruefen((vorher or {}) | werte, werte)
+        _reset_pruefen((vorher or {}) | werte)
         if vorher is None:
             werte["herkunft"] = "manuell"
             pruefen_aenderung(a, "ladung", "anlegen", None, werte)

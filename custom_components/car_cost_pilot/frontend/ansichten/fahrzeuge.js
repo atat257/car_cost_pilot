@@ -196,8 +196,7 @@ export class Fahrzeuge extends AnsichtBasis {
   _hinweise(k) {
     const t = this.t;
     const codes = k.hinweise.map((h) => h.code);
-    return html`${codes.includes("stromverbrauch_nicht_berechnet") ? html`<small>${t.ohne_stromkosten}</small>` : nothing}
-    ${codes.includes("restwert_fehlt") ? html`<small>${t.ohne_wertverlust_fehlt}</small>` : nothing}`;
+    return html`${codes.includes("restwert_fehlt") ? html`<small>${t.ohne_wertverlust_fehlt}</small>` : nothing}`;
   }
 }
 

@@ -199,7 +199,6 @@ export default {
   "quelle_art.haendlerangebot": "Händlerangebot",
   "cent_je_km": "Cent je Kilometer",
   "zusammensetzung": "Zusammensetzung der Kosten",
-  "ohne_stromkosten": "Ohne Stromkosten",
   "ohne_wertverlust_fehlt": "Ohne Wertverlust, aktueller Wert fehlt",
   "in_besitz": "In Besitz",
   "besitzdauer": "Besitzdauer",

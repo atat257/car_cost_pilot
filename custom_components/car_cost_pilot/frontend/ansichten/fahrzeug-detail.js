@@ -207,7 +207,7 @@ export class FahrzeugDetail extends DialogeBasis {
   _kmKosten(f, k) {
     const t = this.t;
     const hinweise = k.hinweise
-      .map((h) => ({ stromverbrauch_nicht_berechnet: t.ohne_stromkosten, restwert_fehlt: t.ohne_wertverlust_fehlt, nachzahlung_nicht_berechnet: t.en_ohne_nachzahlung })[h.code])
+      .map((h) => ({ restwert_fehlt: t.ohne_wertverlust_fehlt, nachzahlung_nicht_berechnet: t.en_ohne_nachzahlung })[h.code])
       .filter(Boolean);
     return html`<ccp-kostenband
       .sprache=${this.sprache}

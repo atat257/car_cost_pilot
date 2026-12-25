@@ -12,6 +12,7 @@ from .typen import (
     Kategoriewert,
     Kostenposten,
     Kostenwerte,
+    Ladung,
     Tankung,
     Wertverlustwerte,
 )
@@ -29,7 +30,7 @@ UNTERHALT = (
     "einnahme",
 )
 EINNAHMEN = ("einnahme", "einnahme_energie")
-KATEGORIEN = (*UNTERHALT, "einnahme_energie", "tanken")
+KATEGORIEN = (*UNTERHALT, "einnahme_energie", "tanken", "laden")
 
 
 def angerechnet(posten: Kostenposten, stichtag: date, beendet: bool) -> int | Fraction:
@@ -46,6 +47,7 @@ def kategorien(
     tankungen: Iterable[Tankung],
     stichtag: date,
     beendet: bool,
+    ladungen: Iterable[Ladung] = (),
 ) -> dict[str, Kategoriewert]:
     """Gezahlte und angerechnete Summen der zählenden Belege."""
     gezahlt = dict.fromkeys(KATEGORIEN, 0)
@@ -56,6 +58,9 @@ def kategorien(
     for t in tankungen:
         gezahlt["tanken"] += t.betrag_cent
         anteile["tanken"] += t.betrag_cent
+    for lv in ladungen:
+        gezahlt["laden"] += lv.betrag_cent
+        anteile["laden"] += lv.betrag_cent
     return {
         name: Kategoriewert(gezahlt[name], cent(anteile[name])) for name in KATEGORIEN
     }
@@ -64,8 +69,8 @@ def kategorien(
 def bloecke(werte: dict[str, Kategoriewert], wertverlust: int | None) -> dict[str, int]:
     """Blocksummen aus den gerundeten Kategoriewerten."""
     ohne = sum(werte[name].angerechnet_cent for name in UNTERHALT)
-    energie = (
-        werte["tanken"].angerechnet_cent + werte["einnahme_energie"].angerechnet_cent
+    energie = sum(
+        werte[name].angerechnet_cent for name in ("tanken", "laden", "einnahme_energie")
     )
     unterhalt = ohne + (wertverlust or 0)
     return {
@@ -114,7 +119,7 @@ def kostenwerte(
 
 
 def hinweise(
-    posten: Iterable[Kostenposten], tankungen: Iterable[Tankung]
+    posten: Iterable[Kostenposten], belege: Iterable[Tankung | Ladung]
 ) -> list[Hinweis]:
     """Positive Einnahmen und abweichende Fremdwährungsbeträge melden."""
     meldungen = [
@@ -124,7 +129,7 @@ def hinweise(
     ]
     meldungen += [
         Hinweis("fremdwaehrung_abweichung", t.id)
-        for t in tankungen
+        for t in belege
         if t.original_betrag_cent is not None
         and t.kurs_eur is not None
         and abs(t.betrag_cent - eur_cent(t.original_betrag_cent, t.kurs_eur)) > 1
