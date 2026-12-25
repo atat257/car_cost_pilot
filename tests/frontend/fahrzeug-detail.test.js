@@ -1163,7 +1163,7 @@ describe("Stromwerte in der Detailansicht", () => {
     },
   };
   const teilstueck = (von, bis, kwh, ausgeschlossen) => ({ start_id: von, ende_id: bis, km: 200, wh: 36800, kwh_100km: kwh, ausgeschlossen });
-  const mitSegmenten = () => elektroKennzahlen({ segmente: [teilstueck("l1", "l2", 18.4, false), teilstueck("l2", "l3", 55, true), teilstueck("l3", "l4", 18.4, false)] });
+  const mitSegmenten = () => elektroKennzahlen({ segmente: [teilstueck("l1", "l2", 18.4, null), teilstueck("l2", "l3", 55, "energie_nicht_positiv"), teilstueck("l3", "l4", 18.4, null)] });
   const beschriftungen = (el) => suche(el, "svg").map((s) => s.getAttribute("aria-label") ?? "");
 
   it("test_p7_Elektro: „Strompreis“ und „Verbrauch“, ohne ausgeschlossene Teilstücke", async () => {
