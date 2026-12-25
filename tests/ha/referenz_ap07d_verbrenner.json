@@ -1,0 +1,6491 @@
+{
+ "Altwagen": {
+  "kalenderjahre": {
+   "eintraege": [
+    {
+     "bis": "2023-12-31",
+     "energie_cent": 81257,
+     "gesamt_cent": 229686,
+     "gesamt_ohne_wertverlust_cent": 121353,
+     "jahr": 2023,
+     "je_km": "29.458253",
+     "je_monat": "22846.626225",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 7400,
+       "gezahlt_cent": 7400
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 81257,
+       "gezahlt_cent": 81257
+      },
+      "versicherung": {
+       "angerechnet_cent": 32696,
+       "gezahlt_cent": 39000
+      },
+      "wartung": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      }
+     },
+     "km": 7797,
+     "liter_ml": 448319,
+     "real_l_100km": "5.822181",
+     "tage": 306,
+     "unterhalt_cent": 148429,
+     "unterhalt_ohne_wertverlust_cent": 40096,
+     "von": "2023-03-01",
+     "wertverlust_cent": 108333
+    },
+    {
+     "bis": "2024-12-14",
+     "energie_cent": 81975,
+     "gesamt_cent": 314546,
+     "gesamt_ohne_wertverlust_cent": 152879,
+     "jahr": 2024,
+     "je_km": "40.802439",
+     "je_monat": "27432.647206",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 7400,
+       "gezahlt_cent": 7400
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 81975,
+       "gezahlt_cent": 81975
+      },
+      "versicherung": {
+       "angerechnet_cent": 38704,
+       "gezahlt_cent": 32400
+      },
+      "wartung": {
+       "angerechnet_cent": 24800,
+       "gezahlt_cent": 24800
+      }
+     },
+     "km": 7709,
+     "liter_ml": 451566,
+     "real_l_100km": "5.804936",
+     "tage": 349,
+     "unterhalt_cent": 232571,
+     "unterhalt_ohne_wertverlust_cent": 70904,
+     "von": "2024-01-01",
+     "wertverlust_cent": 161667
+    }
+   ]
+  },
+  "kennzahlen": {
+   "beendet": true,
+   "besitz_id": "ec4a49d0-3162-50ee-9768-e4aa95c55b35",
+   "fahrzeug_id": "175a0d1c-93cc-56e2-9249-f874fbb6a73f",
+   "hinweise": [],
+   "km": {
+    "fahrleistung_jahr": "9061.706400",
+    "fahrleistung_monat": "755.142200",
+    "fahrleistung_tag": "24.809600",
+    "gefahren": 15506,
+    "km_aktuell": 86506,
+    "km_beginn": 71000,
+    "prognose_ende": null
+   },
+   "kosten": {
+    "energie_cent": 163232,
+    "gesamt_cent": 544232,
+    "gesamt_ohne_wertverlust_cent": 274232,
+    "je_jahr": {
+     "energie": "91023.645802",
+     "gesamt": "303482.042748",
+     "gesamt_ohne_wertverlust": "152920.974046",
+     "unterhalt": "212458.396947",
+     "unterhalt_ohne_wertverlust": "61897.328244"
+    },
+    "je_km": {
+     "energie": "10.527022",
+     "gesamt": "35.098156",
+     "gesamt_ohne_wertverlust": "17.685541",
+     "unterhalt": "24.571134",
+     "unterhalt_ohne_wertverlust": "7.158519"
+    },
+    "je_monat": {
+     "energie": "7585.303817",
+     "gesamt": "25290.170229",
+     "gesamt_ohne_wertverlust": "12743.414504",
+     "unterhalt": "17704.866412",
+     "unterhalt_ohne_wertverlust": "5158.110687"
+    },
+    "je_tag": {
+     "energie": "249.209160",
+     "gesamt": "830.888550",
+     "gesamt_ohne_wertverlust": "418.674809",
+     "unterhalt": "581.679389",
+     "unterhalt_ohne_wertverlust": "169.465649"
+    },
+    "kategorien": {
+     "behoerde": {
+      "angerechnet_cent": 14800,
+      "gezahlt_cent": 14800
+     },
+     "dienstwagen": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "einnahme": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "einnahme_energie": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "leasing_miete": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "pflege": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "sonstiges": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "tanken": {
+      "angerechnet_cent": 163232,
+      "gezahlt_cent": 163232
+     },
+     "versicherung": {
+      "angerechnet_cent": 71400,
+      "gezahlt_cent": 71400
+     },
+     "wartung": {
+      "angerechnet_cent": 24800,
+      "gezahlt_cent": 24800
+     }
+    },
+    "offen_anzahl": 0,
+    "offen_summe_cent": 0,
+    "unterhalt_cent": 381000,
+    "unterhalt_ohne_wertverlust_cent": 111000,
+    "wertverlust": {
+     "restwert_cent": 620000,
+     "schaetzung": false,
+     "wertverlust_cent": 270000
+    }
+   },
+   "stichtag": "2024-12-14",
+   "verbrauch": {
+    "abweichung_l_100km": null,
+    "abweichung_prozent": null,
+    "anzeige_l_100km": null,
+    "max_segment": {
+     "anzeige": null,
+     "betrag_cent": 5788,
+     "ende_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05",
+     "gemerkt": false,
+     "km": 528,
+     "l_100km": "6.089962",
+     "menge_ml": 32155,
+     "start_id": "bbc33216-6974-5f46-a202-3423adcd3537"
+    },
+    "min_segment": {
+     "anzeige": null,
+     "betrag_cent": 5062,
+     "ende_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69",
+     "gemerkt": false,
+     "km": 519,
+     "l_100km": "5.510019",
+     "menge_ml": 28597,
+     "start_id": "30d94e39-5912-5d55-909f-441c3bae9939"
+    },
+    "preis_je_liter_cent": "181.392067",
+    "real_l_100km": "5.813241",
+    "segmente": [
+     {
+      "anzeige": null,
+      "betrag_cent": 5890,
+      "ende_id": "1c1b84aa-f17a-5ec5-8b75-88e064459223",
+      "gemerkt": false,
+      "km": 537,
+      "l_100km": "5.993296",
+      "menge_ml": 32184,
+      "start_id": "dcb8b713-0061-5b2d-9bff-6b067e86b98a"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5926,
+      "ende_id": "506f4805-3110-5a38-b527-581483e9db8f",
+      "gemerkt": false,
+      "km": 574,
+      "l_100km": "5.800000",
+      "menge_ml": 33292,
+      "start_id": "1c1b84aa-f17a-5ec5-8b75-88e064459223"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6338,
+      "ende_id": "bbc33216-6974-5f46-a202-3423adcd3537",
+      "gemerkt": false,
+      "km": 611,
+      "l_100km": "5.606710",
+      "menge_ml": 34257,
+      "start_id": "506f4805-3110-5a38-b527-581483e9db8f"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5788,
+      "ende_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05",
+      "gemerkt": false,
+      "km": 528,
+      "l_100km": "6.089962",
+      "menge_ml": 32155,
+      "start_id": "bbc33216-6974-5f46-a202-3423adcd3537"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6230,
+      "ende_id": "306b8b2d-ba25-57f7-a33f-539baefb4778",
+      "gemerkt": false,
+      "km": 565,
+      "l_100km": "5.896637",
+      "menge_ml": 33316,
+      "start_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6249,
+      "ende_id": "30d94e39-5912-5d55-909f-441c3bae9939",
+      "gemerkt": false,
+      "km": 602,
+      "l_100km": "5.703322",
+      "menge_ml": 34334,
+      "start_id": "306b8b2d-ba25-57f7-a33f-539baefb4778"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5062,
+      "ende_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69",
+      "gemerkt": false,
+      "km": 519,
+      "l_100km": "5.510019",
+      "menge_ml": 28597,
+      "start_id": "30d94e39-5912-5d55-909f-441c3bae9939"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6131,
+      "ende_id": "42a5e696-8ab2-5f4c-9e4a-6bb6024c2f9d",
+      "gemerkt": false,
+      "km": 556,
+      "l_100km": "5.993345",
+      "menge_ml": 33323,
+      "start_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6157,
+      "ende_id": "8eb43f5f-dc64-591a-b53b-0b8bbcf51990",
+      "gemerkt": false,
+      "km": 593,
+      "l_100km": "5.800000",
+      "menge_ml": 34394,
+      "start_id": "42a5e696-8ab2-5f4c-9e4a-6bb6024c2f9d"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5318,
+      "ende_id": "1dcf5a6c-a796-59f1-921c-e6b5f076fa14",
+      "gemerkt": false,
+      "km": 510,
+      "l_100km": "5.606667",
+      "menge_ml": 28594,
+      "start_id": "8eb43f5f-dc64-591a-b53b-0b8bbcf51990"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6029,
+      "ende_id": "7ced6d2b-165a-5efc-aaeb-99b5df2b7546",
+      "gemerkt": false,
+      "km": 547,
+      "l_100km": "6.089945",
+      "menge_ml": 33312,
+      "start_id": "1dcf5a6c-a796-59f1-921c-e6b5f076fa14"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6061,
+      "ende_id": "45631b85-2ddf-59ec-8987-426d026b07d7",
+      "gemerkt": false,
+      "km": 584,
+      "l_100km": "5.896747",
+      "menge_ml": 34437,
+      "start_id": "7ced6d2b-165a-5efc-aaeb-99b5df2b7546"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5229,
+      "ende_id": "19d3c611-0759-5647-bad4-2684762dfeea",
+      "gemerkt": false,
+      "km": 501,
+      "l_100km": "5.703393",
+      "menge_ml": 28574,
+      "start_id": "45631b85-2ddf-59ec-8987-426d026b07d7"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5277,
+      "ende_id": "8e8b3515-0c85-588d-a97d-c56b573a5c0b",
+      "gemerkt": false,
+      "km": 538,
+      "l_100km": "5.510037",
+      "menge_ml": 29644,
+      "start_id": "19d3c611-0759-5647-bad4-2684762dfeea"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6375,
+      "ende_id": "b93cdec9-275d-5f8f-aad9-2dca0310c08c",
+      "gemerkt": false,
+      "km": 575,
+      "l_100km": "5.993391",
+      "menge_ml": 34462,
+      "start_id": "8e8b3515-0c85-588d-a97d-c56b573a5c0b"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6389,
+      "ende_id": "6c010cdf-7a6d-5c63-9aeb-fe6be84a6ff5",
+      "gemerkt": false,
+      "km": 612,
+      "l_100km": "5.800000",
+      "menge_ml": 35496,
+      "start_id": "b93cdec9-275d-5f8f-aad9-2dca0310c08c"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5546,
+      "ende_id": "ff4434ea-5813-57f6-bec1-55110f0c7ba7",
+      "gemerkt": false,
+      "km": 529,
+      "l_100km": "5.606616",
+      "menge_ml": 29659,
+      "start_id": "6c010cdf-7a6d-5c63-9aeb-fe6be84a6ff5"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6273,
+      "ende_id": "05a2df39-401d-5c6e-bd3e-e1b0521a0b77",
+      "gemerkt": false,
+      "km": 566,
+      "l_100km": "6.089929",
+      "menge_ml": 34469,
+      "start_id": "ff4434ea-5813-57f6-bec1-55110f0c7ba7"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6294,
+      "ende_id": "5ad3d373-108f-5a4f-a25f-873ba88a5360",
+      "gemerkt": false,
+      "km": 603,
+      "l_100km": "5.896683",
+      "menge_ml": 35557,
+      "start_id": "05a2df39-401d-5c6e-bd3e-e1b0521a0b77"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5457,
+      "ende_id": "6f67183b-bad0-5791-8944-1658af93dcf8",
+      "gemerkt": false,
+      "km": 520,
+      "l_100km": "5.703269",
+      "menge_ml": 29657,
+      "start_id": "5ad3d373-108f-5a4f-a25f-873ba88a5360"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5494,
+      "ende_id": "f1162ae9-1a6d-502f-8022-af061b1251be",
+      "gemerkt": false,
+      "km": 557,
+      "l_100km": "5.510054",
+      "menge_ml": 30691,
+      "start_id": "6f67183b-bad0-5791-8944-1658af93dcf8"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6622,
+      "ende_id": "99ed4da5-1792-537d-94cd-7776a83c2983",
+      "gemerkt": false,
+      "km": 594,
+      "l_100km": "5.993266",
+      "menge_ml": 35600,
+      "start_id": "f1162ae9-1a6d-502f-8022-af061b1251be"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5364,
+      "ende_id": "41299c4c-34c8-5ab8-afb3-d8a1f8800b24",
+      "gemerkt": false,
+      "km": 511,
+      "l_100km": "5.800000",
+      "menge_ml": 29638,
+      "start_id": "99ed4da5-1792-537d-94cd-7776a83c2983"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5408,
+      "ende_id": "38ce1f9e-8567-589b-b1dc-85eb7cfe9aa9",
+      "gemerkt": false,
+      "km": 548,
+      "l_100km": "5.606752",
+      "menge_ml": 30725,
+      "start_id": "41299c4c-34c8-5ab8-afb3-d8a1f8800b24"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 6520,
+      "ende_id": "6a69af71-f396-591a-bdda-adf9b788b592",
+      "gemerkt": false,
+      "km": 585,
+      "l_100km": "6.089915",
+      "menge_ml": 35626,
+      "start_id": "38ce1f9e-8567-589b-b1dc-85eb7cfe9aa9"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5269,
+      "ende_id": "bd7e26a4-d1b2-54e7-b99a-47351da7bc4d",
+      "gemerkt": false,
+      "km": 502,
+      "l_100km": "5.896614",
+      "menge_ml": 29601,
+      "start_id": "6a69af71-f396-591a-bdda-adf9b788b592"
+     },
+     {
+      "anzeige": null,
+      "betrag_cent": 5687,
+      "ende_id": "07abfc1b-48bb-56a0-ac3f-a801923e6afc",
+      "gemerkt": false,
+      "km": 539,
+      "l_100km": "5.703340",
+      "menge_ml": 30741,
+      "start_id": "bd7e26a4-d1b2-54e7-b99a-47351da7bc4d"
+     }
+    ],
+    "vergleich_real_l_100km": null,
+    "zwischenstuecke": [
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1c1b84aa-f17a-5ec5-8b75-88e064459223",
+      "km": 537,
+      "l_100km": "5.993296",
+      "liter_ml": 32184,
+      "start_id": "dcb8b713-0061-5b2d-9bff-6b067e86b98a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "506f4805-3110-5a38-b527-581483e9db8f",
+      "km": 574,
+      "l_100km": "5.800000",
+      "liter_ml": 33292,
+      "start_id": "1c1b84aa-f17a-5ec5-8b75-88e064459223"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "bbc33216-6974-5f46-a202-3423adcd3537",
+      "km": 611,
+      "l_100km": "5.606710",
+      "liter_ml": 34257,
+      "start_id": "506f4805-3110-5a38-b527-581483e9db8f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05",
+      "km": 528,
+      "l_100km": "6.089962",
+      "liter_ml": 32155,
+      "start_id": "bbc33216-6974-5f46-a202-3423adcd3537"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "306b8b2d-ba25-57f7-a33f-539baefb4778",
+      "km": 565,
+      "l_100km": "5.896637",
+      "liter_ml": 33316,
+      "start_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "30d94e39-5912-5d55-909f-441c3bae9939",
+      "km": 602,
+      "l_100km": "5.703322",
+      "liter_ml": 34334,
+      "start_id": "306b8b2d-ba25-57f7-a33f-539baefb4778"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69",
+      "km": 519,
+      "l_100km": "5.510019",
+      "liter_ml": 28597,
+      "start_id": "30d94e39-5912-5d55-909f-441c3bae9939"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "42a5e696-8ab2-5f4c-9e4a-6bb6024c2f9d",
+      "km": 556,
+      "l_100km": "5.993345",
+      "liter_ml": 33323,
+      "start_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8eb43f5f-dc64-591a-b53b-0b8bbcf51990",
+      "km": 593,
+      "l_100km": "5.800000",
+      "liter_ml": 34394,
+      "start_id": "42a5e696-8ab2-5f4c-9e4a-6bb6024c2f9d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1dcf5a6c-a796-59f1-921c-e6b5f076fa14",
+      "km": 510,
+      "l_100km": "5.606667",
+      "liter_ml": 28594,
+      "start_id": "8eb43f5f-dc64-591a-b53b-0b8bbcf51990"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "7ced6d2b-165a-5efc-aaeb-99b5df2b7546",
+      "km": 547,
+      "l_100km": "6.089945",
+      "liter_ml": 33312,
+      "start_id": "1dcf5a6c-a796-59f1-921c-e6b5f076fa14"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "45631b85-2ddf-59ec-8987-426d026b07d7",
+      "km": 584,
+      "l_100km": "5.896747",
+      "liter_ml": 34437,
+      "start_id": "7ced6d2b-165a-5efc-aaeb-99b5df2b7546"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "19d3c611-0759-5647-bad4-2684762dfeea",
+      "km": 501,
+      "l_100km": "5.703393",
+      "liter_ml": 28574,
+      "start_id": "45631b85-2ddf-59ec-8987-426d026b07d7"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8e8b3515-0c85-588d-a97d-c56b573a5c0b",
+      "km": 538,
+      "l_100km": "5.510037",
+      "liter_ml": 29644,
+      "start_id": "19d3c611-0759-5647-bad4-2684762dfeea"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "b93cdec9-275d-5f8f-aad9-2dca0310c08c",
+      "km": 575,
+      "l_100km": "5.993391",
+      "liter_ml": 34462,
+      "start_id": "8e8b3515-0c85-588d-a97d-c56b573a5c0b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6c010cdf-7a6d-5c63-9aeb-fe6be84a6ff5",
+      "km": 612,
+      "l_100km": "5.800000",
+      "liter_ml": 35496,
+      "start_id": "b93cdec9-275d-5f8f-aad9-2dca0310c08c"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "ff4434ea-5813-57f6-bec1-55110f0c7ba7",
+      "km": 529,
+      "l_100km": "5.606616",
+      "liter_ml": 29659,
+      "start_id": "6c010cdf-7a6d-5c63-9aeb-fe6be84a6ff5"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "05a2df39-401d-5c6e-bd3e-e1b0521a0b77",
+      "km": 566,
+      "l_100km": "6.089929",
+      "liter_ml": 34469,
+      "start_id": "ff4434ea-5813-57f6-bec1-55110f0c7ba7"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "5ad3d373-108f-5a4f-a25f-873ba88a5360",
+      "km": 603,
+      "l_100km": "5.896683",
+      "liter_ml": 35557,
+      "start_id": "05a2df39-401d-5c6e-bd3e-e1b0521a0b77"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6f67183b-bad0-5791-8944-1658af93dcf8",
+      "km": 520,
+      "l_100km": "5.703269",
+      "liter_ml": 29657,
+      "start_id": "5ad3d373-108f-5a4f-a25f-873ba88a5360"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "f1162ae9-1a6d-502f-8022-af061b1251be",
+      "km": 557,
+      "l_100km": "5.510054",
+      "liter_ml": 30691,
+      "start_id": "6f67183b-bad0-5791-8944-1658af93dcf8"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "99ed4da5-1792-537d-94cd-7776a83c2983",
+      "km": 594,
+      "l_100km": "5.993266",
+      "liter_ml": 35600,
+      "start_id": "f1162ae9-1a6d-502f-8022-af061b1251be"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "41299c4c-34c8-5ab8-afb3-d8a1f8800b24",
+      "km": 511,
+      "l_100km": "5.800000",
+      "liter_ml": 29638,
+      "start_id": "99ed4da5-1792-537d-94cd-7776a83c2983"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "38ce1f9e-8567-589b-b1dc-85eb7cfe9aa9",
+      "km": 548,
+      "l_100km": "5.606752",
+      "liter_ml": 30725,
+      "start_id": "41299c4c-34c8-5ab8-afb3-d8a1f8800b24"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6a69af71-f396-591a-bdda-adf9b788b592",
+      "km": 585,
+      "l_100km": "6.089915",
+      "liter_ml": 35626,
+      "start_id": "38ce1f9e-8567-589b-b1dc-85eb7cfe9aa9"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "bd7e26a4-d1b2-54e7-b99a-47351da7bc4d",
+      "km": 502,
+      "l_100km": "5.896614",
+      "liter_ml": 29601,
+      "start_id": "6a69af71-f396-591a-bdda-adf9b788b592"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "07abfc1b-48bb-56a0-ac3f-a801923e6afc",
+      "km": 539,
+      "l_100km": "5.703340",
+      "liter_ml": 30741,
+      "start_id": "bd7e26a4-d1b2-54e7-b99a-47351da7bc4d"
+     }
+    ]
+   },
+   "zeit": {
+    "besitzmonate": [
+     21,
+     14
+    ],
+    "besitztage": 655
+   }
+  },
+  "tankungsliste": {
+   "eintraege": [
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "176.007260",
+     "gefahren": 500,
+     "l_100km": null,
+     "nummer": 1,
+     "tankung_id": "dcb8b713-0061-5b2d-9bff-6b067e86b98a"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "183.010191",
+     "gefahren": 537,
+     "l_100km": "5.993296",
+     "nummer": 2,
+     "tankung_id": "1c1b84aa-f17a-5ec5-8b75-88e064459223"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "178.000721",
+     "gefahren": 574,
+     "l_100km": "5.800000",
+     "nummer": 3,
+     "tankung_id": "506f4805-3110-5a38-b527-581483e9db8f"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "185.013282",
+     "gefahren": 611,
+     "l_100km": "5.606710",
+     "nummer": 4,
+     "tankung_id": "bbc33216-6974-5f46-a202-3423adcd3537"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "180.003110",
+     "gefahren": 528,
+     "l_100km": "6.089962",
+     "nummer": 5,
+     "tankung_id": "b6a877ad-7195-5ea3-b40c-be76e1f62a05"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "186.997239",
+     "gefahren": 565,
+     "l_100km": "5.896637",
+     "nummer": 6,
+     "tankung_id": "306b8b2d-ba25-57f7-a33f-539baefb4778"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "182.006175",
+     "gefahren": 602,
+     "l_100km": "5.703322",
+     "nummer": 7,
+     "tankung_id": "30d94e39-5912-5d55-909f-441c3bae9939"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.011575",
+     "gefahren": 519,
+     "l_100km": "5.510019",
+     "nummer": 8,
+     "tankung_id": "a7b76c92-6848-50ed-b7fe-a2be0d393d69"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "183.987036",
+     "gefahren": 556,
+     "l_100km": "5.993345",
+     "nummer": 9,
+     "tankung_id": "42a5e696-8ab2-5f4c-9e4a-6bb6024c2f9d"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.013781",
+     "gefahren": 593,
+     "l_100km": "5.800000",
+     "nummer": 10,
+     "tankung_id": "8eb43f5f-dc64-591a-b53b-0b8bbcf51990"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "185.983073",
+     "gefahren": 510,
+     "l_100km": "5.606667",
+     "nummer": 11,
+     "tankung_id": "1dcf5a6c-a796-59f1-921c-e6b5f076fa14"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "180.985831",
+     "gefahren": 547,
+     "l_100km": "6.089945",
+     "nummer": 12,
+     "tankung_id": "7ced6d2b-165a-5efc-aaeb-99b5df2b7546"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "176.002555",
+     "gefahren": 584,
+     "l_100km": "5.896747",
+     "nummer": 13,
+     "tankung_id": "45631b85-2ddf-59ec-8987-426d026b07d7"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "182.998530",
+     "gefahren": 501,
+     "l_100km": "5.703393",
+     "nummer": 14,
+     "tankung_id": "19d3c611-0759-5647-bad4-2684762dfeea"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "178.012414",
+     "gefahren": 538,
+     "l_100km": "5.510037",
+     "nummer": 15,
+     "tankung_id": "8e8b3515-0c85-588d-a97d-c56b573a5c0b"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "184.986362",
+     "gefahren": 575,
+     "l_100km": "5.993391",
+     "nummer": 16,
+     "tankung_id": "b93cdec9-275d-5f8f-aad9-2dca0310c08c"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.992112",
+     "gefahren": 612,
+     "l_100km": "5.800000",
+     "nummer": 17,
+     "tankung_id": "6c010cdf-7a6d-5c63-9aeb-fe6be84a6ff5"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "186.992144",
+     "gefahren": 529,
+     "l_100km": "5.606616",
+     "nummer": 18,
+     "tankung_id": "ff4434ea-5813-57f6-bec1-55110f0c7ba7"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "181.989614",
+     "gefahren": 566,
+     "l_100km": "6.089929",
+     "nummer": 19,
+     "tankung_id": "05a2df39-401d-5c6e-bd3e-e1b0521a0b77"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.011559",
+     "gefahren": 603,
+     "l_100km": "5.896683",
+     "nummer": 20,
+     "tankung_id": "5ad3d373-108f-5a4f-a25f-873ba88a5360"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "184.003777",
+     "gefahren": 520,
+     "l_100km": "5.703269",
+     "nummer": 21,
+     "tankung_id": "6f67183b-bad0-5791-8944-1658af93dcf8"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.010133",
+     "gefahren": 557,
+     "l_100km": "5.510054",
+     "nummer": 22,
+     "tankung_id": "f1162ae9-1a6d-502f-8022-af061b1251be"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "186.011236",
+     "gefahren": 594,
+     "l_100km": "5.993266",
+     "nummer": 23,
+     "tankung_id": "99ed4da5-1792-537d-94cd-7776a83c2983"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "180.983872",
+     "gefahren": 511,
+     "l_100km": "5.800000",
+     "nummer": 24,
+     "tankung_id": "41299c4c-34c8-5ab8-afb3-d8a1f8800b24"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "176.013019",
+     "gefahren": 548,
+     "l_100km": "5.606752",
+     "nummer": 25,
+     "tankung_id": "38ce1f9e-8567-589b-b1dc-85eb7cfe9aa9"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "183.012407",
+     "gefahren": 585,
+     "l_100km": "6.089915",
+     "nummer": 26,
+     "tankung_id": "6a69af71-f396-591a-bdda-adf9b788b592"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "178.000743",
+     "gefahren": 502,
+     "l_100km": "5.896614",
+     "nummer": 27,
+     "tankung_id": "bd7e26a4-d1b2-54e7-b99a-47351da7bc4d"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "184.997235",
+     "gefahren": 539,
+     "l_100km": "5.703340",
+     "nummer": 28,
+     "tankung_id": "07abfc1b-48bb-56a0-ac3f-a801923e6afc"
+    }
+   ]
+  },
+  "verlauf": {
+   "eintraege": [
+    {
+     "datum": "2023-05-31",
+     "gefahren": 2222,
+     "gesamt_cent": 72555,
+     "gesamt_ohne_wertverlust_cent": 40233,
+     "je_km": "32.653015",
+     "je_km_ohne_wertverlust": "18.106661"
+    },
+    {
+     "datum": "2023-06-30",
+     "gefahren": 3315,
+     "gesamt_cent": 98435,
+     "gesamt_ohne_wertverlust_cent": 55457,
+     "je_km": "29.693816",
+     "je_km_ohne_wertverlust": "16.729110"
+    },
+    {
+     "datum": "2023-07-31",
+     "gefahren": 3917,
+     "gesamt_cent": 119007,
+     "gesamt_ohne_wertverlust_cent": 65018,
+     "je_km": "30.382180",
+     "je_km_ohne_wertverlust": "16.598928"
+    },
+    {
+     "datum": "2023-08-31",
+     "gefahren": 4436,
+     "gesamt_cent": 138392,
+     "gesamt_ohne_wertverlust_cent": 73392,
+     "je_km": "31.197475",
+     "je_km_ohne_wertverlust": "16.544635"
+    },
+    {
+     "datum": "2023-09-30",
+     "gefahren": 5585,
+     "gesamt_cent": 164542,
+     "gesamt_ohne_wertverlust_cent": 88886,
+     "je_km": "29.461415",
+     "je_km_ohne_wertverlust": "15.915130"
+    },
+    {
+     "datum": "2023-10-31",
+     "gefahren": 6095,
+     "gesamt_cent": 184183,
+     "gesamt_ohne_wertverlust_cent": 97516,
+     "je_km": "30.218704",
+     "je_km_ohne_wertverlust": "15.999344"
+    },
+    {
+     "datum": "2023-11-30",
+     "gefahren": 6642,
+     "gesamt_cent": 204073,
+     "gesamt_ohne_wertverlust_cent": 106751,
+     "je_km": "30.724631",
+     "je_km_ohne_wertverlust": "16.072117"
+    },
+    {
+     "datum": "2023-12-31",
+     "gefahren": 7727,
+     "gesamt_cent": 229686,
+     "gesamt_ohne_wertverlust_cent": 121353,
+     "je_km": "29.725120",
+     "je_km_ohne_wertverlust": "15.705060"
+    },
+    {
+     "datum": "2024-01-31",
+     "gefahren": 8265,
+     "gesamt_cent": 249286,
+     "gesamt_ohne_wertverlust_cent": 129942,
+     "je_km": "30.161645",
+     "je_km_ohne_wertverlust": "15.721960"
+    },
+    {
+     "datum": "2024-02-29",
+     "gefahren": 8840,
+     "gesamt_cent": 268954,
+     "gesamt_ohne_wertverlust_cent": 139309,
+     "je_km": "30.424661",
+     "je_km_ohne_wertverlust": "15.758937"
+    },
+    {
+     "datum": "2024-03-31",
+     "gefahren": 9981,
+     "gesamt_cent": 306709,
+     "gesamt_ohne_wertverlust_cent": 162126,
+     "je_km": "30.729286",
+     "je_km_ohne_wertverlust": "16.243463"
+    },
+    {
+     "datum": "2024-04-30",
+     "gefahren": 10547,
+     "gesamt_cent": 355736,
+     "gesamt_ohne_wertverlust_cent": 196569,
+     "je_km": "33.728643",
+     "je_km_ohne_wertverlust": "18.637432"
+    },
+    {
+     "datum": "2024-05-31",
+     "gefahren": 11150,
+     "gesamt_cent": 380581,
+     "gesamt_ohne_wertverlust_cent": 206345,
+     "je_km": "34.132825",
+     "je_km_ohne_wertverlust": "18.506278"
+    },
+    {
+     "datum": "2024-06-30",
+     "gefahren": 12227,
+     "gesamt_cent": 409485,
+     "gesamt_ohne_wertverlust_cent": 220666,
+     "je_km": "33.490227",
+     "je_km_ohne_wertverlust": "18.047436"
+    },
+    {
+     "datum": "2024-07-31",
+     "gefahren": 12821,
+     "gesamt_cent": 434659,
+     "gesamt_ohne_wertverlust_cent": 230770,
+     "je_km": "33.902114",
+     "je_km_ohne_wertverlust": "17.999376"
+    },
+    {
+     "datum": "2024-08-31",
+     "gefahren": 13332,
+     "gesamt_cent": 458574,
+     "gesamt_ohne_wertverlust_cent": 239616,
+     "je_km": "34.396490",
+     "je_km_ohne_wertverlust": "17.972997"
+    },
+    {
+     "datum": "2024-09-30",
+     "gefahren": 14465,
+     "gesamt_cent": 488456,
+     "gesamt_ohne_wertverlust_cent": 254914,
+     "je_km": "33.768130",
+     "je_km_ohne_wertverlust": "17.622814"
+    },
+    {
+     "datum": "2024-10-31",
+     "gefahren": 14967,
+     "gesamt_cent": 512277,
+     "gesamt_ohne_wertverlust_cent": 263666,
+     "je_km": "34.227100",
+     "je_km_ohne_wertverlust": "17.616490"
+    },
+    {
+     "datum": "2024-11-30",
+     "gefahren": 15506,
+     "gesamt_cent": 535916,
+     "gesamt_ohne_wertverlust_cent": 272722,
+     "je_km": "34.561847",
+     "je_km_ohne_wertverlust": "17.588159"
+    },
+    {
+     "datum": "2024-12-14",
+     "gefahren": 15506,
+     "gesamt_cent": 544232,
+     "gesamt_ohne_wertverlust_cent": 274232,
+     "je_km": "35.098156",
+     "je_km_ohne_wertverlust": "17.685541"
+    }
+   ]
+  }
+ },
+ "Erdgaskombi": {
+  "kalenderjahre": {
+   "eintraege": [
+    {
+     "bis": "2025-12-31",
+     "energie_cent": 45362,
+     "gesamt_cent": 395858,
+     "gesamt_ohne_wertverlust_cent": 165858,
+     "jahr": 2025,
+     "je_km": "48.482303",
+     "je_monat": "33656.223115",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 25737,
+       "gezahlt_cent": 27600
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3900,
+       "gezahlt_cent": 3900
+      },
+      "sonstiges": {
+       "angerechnet_cent": 4200,
+       "gezahlt_cent": 4200
+      },
+      "tanken": {
+       "angerechnet_cent": 45362,
+       "gezahlt_cent": 45362
+      },
+      "versicherung": {
+       "angerechnet_cent": 46159,
+       "gezahlt_cent": 48000
+      },
+      "wartung": {
+       "angerechnet_cent": 40500,
+       "gezahlt_cent": 40500
+      }
+     },
+     "km": 8165,
+     "liter_ml": 351101,
+     "real_l_100km": "4.305509",
+     "tage": 358,
+     "unterhalt_cent": 350496,
+     "unterhalt_ohne_wertverlust_cent": 120496,
+     "von": "2025-01-08",
+     "wertverlust_cent": 230000
+    },
+    {
+     "bis": "2026-12-25",
+     "energie_cent": 40971,
+     "gesamt_cent": 325010,
+     "gesamt_ohne_wertverlust_cent": 157980,
+     "jahr": 2026,
+     "je_km": "43.819604",
+     "je_monat": "27555.687674",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 1863,
+       "gezahlt_cent": 0
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": -6000,
+       "gezahlt_cent": -6000
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3100,
+       "gezahlt_cent": 3100
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 40971,
+       "gezahlt_cent": 40971
+      },
+      "versicherung": {
+       "angerechnet_cent": 50046,
+       "gezahlt_cent": 51000
+      },
+      "wartung": {
+       "angerechnet_cent": 68000,
+       "gezahlt_cent": 68000
+      }
+     },
+     "km": 7417,
+     "liter_ml": 318657,
+     "real_l_100km": "4.296306",
+     "tage": 359,
+     "unterhalt_cent": 284039,
+     "unterhalt_ohne_wertverlust_cent": 117009,
+     "von": "2026-01-01",
+     "wertverlust_cent": 167030
+    }
+   ]
+  },
+  "kennzahlen": {
+   "beendet": false,
+   "besitz_id": "906adb7f-2d49-5bf7-9b26-4e3492668eea",
+   "fahrzeug_id": "294704d7-8a98-53c7-bc78-2f9297171500",
+   "hinweise": [],
+   "km": {
+    "fahrleistung_jahr": "8369.596324",
+    "fahrleistung_monat": "697.466360",
+    "fahrleistung_tag": "22.914706",
+    "gefahren": 15582,
+    "km_aktuell": 63582,
+    "km_beginn": 48000,
+    "prognose_ende": null
+   },
+   "kosten": {
+    "energie_cent": 86333,
+    "gesamt_cent": 720868,
+    "gesamt_ohne_wertverlust_cent": 323838,
+    "je_jahr": {
+     "energie": "43979.258368",
+     "gesamt": "367220.414226",
+     "gesamt_ohne_wertverlust": "164967.684100",
+     "unterhalt": "323241.155858",
+     "unterhalt_ohne_wertverlust": "120988.425732"
+    },
+    "je_km": {
+     "energie": "5.540560",
+     "gesamt": "46.262867",
+     "gesamt_ohne_wertverlust": "20.782826",
+     "unterhalt": "40.722308",
+     "unterhalt_ohne_wertverlust": "15.242267"
+    },
+    "je_monat": {
+     "energie": "3664.938197",
+     "gesamt": "30601.701185",
+     "gesamt_ohne_wertverlust": "13747.307008",
+     "unterhalt": "26936.762988",
+     "unterhalt_ohne_wertverlust": "10082.368811"
+    },
+    "je_tag": {
+     "energie": "120.408647",
+     "gesamt": "1005.394700",
+     "gesamt_ohne_wertverlust": "451.656904",
+     "unterhalt": "884.986053",
+     "unterhalt_ohne_wertverlust": "331.248257"
+    },
+    "kategorien": {
+     "behoerde": {
+      "angerechnet_cent": 27600,
+      "gezahlt_cent": 27600
+     },
+     "dienstwagen": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "einnahme": {
+      "angerechnet_cent": -6000,
+      "gezahlt_cent": -6000
+     },
+     "einnahme_energie": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "leasing_miete": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "pflege": {
+      "angerechnet_cent": 7000,
+      "gezahlt_cent": 7000
+     },
+     "sonstiges": {
+      "angerechnet_cent": 4200,
+      "gezahlt_cent": 4200
+     },
+     "tanken": {
+      "angerechnet_cent": 86333,
+      "gezahlt_cent": 86333
+     },
+     "versicherung": {
+      "angerechnet_cent": 96205,
+      "gezahlt_cent": 99000
+     },
+     "wartung": {
+      "angerechnet_cent": 108500,
+      "gezahlt_cent": 108500
+     }
+    },
+    "offen_anzahl": 1,
+    "offen_summe_cent": 13600,
+    "unterhalt_cent": 634535,
+    "unterhalt_ohne_wertverlust_cent": 237505,
+    "wertverlust": {
+     "restwert_cent": 1362970,
+     "schaetzung": true,
+     "wertverlust_cent": 397030
+    }
+   },
+   "stichtag": "2026-12-25",
+   "verbrauch": {
+    "abweichung_l_100km": "0.205896",
+    "abweichung_prozent": "4.787107",
+    "anzeige_l_100km": "4.506953",
+    "max_segment": {
+     "anzeige": "4.7",
+     "betrag_cent": 1647,
+     "ende_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523",
+     "gemerkt": false,
+     "km": 290,
+     "l_100km": "4.472069",
+     "menge_ml": 12969,
+     "start_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c"
+    },
+    "min_segment": {
+     "anzeige": "4.3",
+     "betrag_cent": 1455,
+     "ende_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac",
+     "gemerkt": false,
+     "km": 269,
+     "l_100km": "4.127881",
+     "menge_ml": 11104,
+     "start_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3"
+    },
+    "preis_je_liter_cent": "128.901782",
+    "real_l_100km": "4.301057",
+    "segmente": [
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1592,
+      "ende_id": "2ae2a7e1-c39e-5b8a-9974-0be45d8a6d79",
+      "gemerkt": false,
+      "km": 287,
+      "l_100km": "4.300000",
+      "menge_ml": 12341,
+      "start_id": "87b13271-b0ee-5f98-806e-d00dcd93c463"
+     },
+     {
+      "anzeige": "4.7",
+      "betrag_cent": 1971,
+      "ende_id": "48caa892-212d-5811-b484-13f18c421f88",
+      "gemerkt": false,
+      "km": 324,
+      "l_100km": "4.471914",
+      "menge_ml": 14489,
+      "start_id": "2ae2a7e1-c39e-5b8a-9974-0be45d8a6d79"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1967,
+      "ende_id": "696c7f01-6f99-5ca7-98df-bfedc3104e46",
+      "gemerkt": false,
+      "km": 361,
+      "l_100km": "4.257064",
+      "menge_ml": 15368,
+      "start_id": "48caa892-212d-5811-b484-13f18c421f88"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1543,
+      "ende_id": "9b629357-2bb9-5a84-9215-4b3b8903e1f5",
+      "gemerkt": false,
+      "km": 258,
+      "l_100km": "4.429070",
+      "menge_ml": 11427,
+      "start_id": "696c7f01-6f99-5ca7-98df-bfedc3104e46"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1579,
+      "ende_id": "e1a0a98d-f751-5de8-8d46-f730e04bf4ed",
+      "gemerkt": false,
+      "km": 295,
+      "l_100km": "4.213898",
+      "menge_ml": 12431,
+      "start_id": "9b629357-2bb9-5a84-9215-4b3b8903e1f5"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1951,
+      "ende_id": "da7e6e17-1de0-5863-a89a-7a829db2248f",
+      "gemerkt": false,
+      "km": 332,
+      "l_100km": "4.386145",
+      "menge_ml": 14562,
+      "start_id": "e1a0a98d-f751-5de8-8d46-f730e04bf4ed"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1939,
+      "ende_id": "2e2e1e5b-1265-5854-86ab-1f0b5ae1572f",
+      "gemerkt": false,
+      "km": 369,
+      "l_100km": "4.171003",
+      "menge_ml": 15391,
+      "start_id": "da7e6e17-1de0-5863-a89a-7a829db2248f"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1536,
+      "ende_id": "67c16b8d-22db-5801-a20e-b173059950a6",
+      "gemerkt": false,
+      "km": 266,
+      "l_100km": "4.342857",
+      "menge_ml": 11552,
+      "start_id": "2e2e1e5b-1265-5854-86ab-1f0b5ae1572f"
+     },
+     {
+      "anzeige": "4.3",
+      "betrag_cent": 1564,
+      "ende_id": "c3154e32-1671-54ea-bd2e-fc29a9b112a3",
+      "gemerkt": false,
+      "km": 303,
+      "l_100km": "4.128053",
+      "menge_ml": 12508,
+      "start_id": "67c16b8d-22db-5801-a20e-b173059950a6"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1930,
+      "ende_id": "f79180c7-3466-5841-a720-87d515b667e0",
+      "gemerkt": false,
+      "km": 340,
+      "l_100km": "4.300000",
+      "menge_ml": 14620,
+      "start_id": "c3154e32-1671-54ea-bd2e-fc29a9b112a3"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 3636,
+      "ende_id": "49ba5c6b-2546-5a4e-bfa7-bc7074deb8db",
+      "gemerkt": false,
+      "km": 651,
+      "l_100km": "4.381413",
+      "menge_ml": 28523,
+      "start_id": "f79180c7-3466-5841-a720-87d515b667e0"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1694,
+      "ende_id": "10e119f7-e34e-534b-8884-f3a5bb3dce6e",
+      "gemerkt": false,
+      "km": 311,
+      "l_100km": "4.428939",
+      "menge_ml": 13774,
+      "start_id": "49ba5c6b-2546-5a4e-bfa7-bc7074deb8db"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1906,
+      "ende_id": "c201e7a1-855b-5773-9387-a80fe3223180",
+      "gemerkt": false,
+      "km": 348,
+      "l_100km": "4.214080",
+      "menge_ml": 14665,
+      "start_id": "10e119f7-e34e-534b-8884-f3a5bb3dce6e"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 2060,
+      "ende_id": "27ffeea4-86b0-5d3f-9fef-3ec3edd11e69",
+      "gemerkt": false,
+      "km": 385,
+      "l_100km": "4.385974",
+      "menge_ml": 16886,
+      "start_id": "c201e7a1-855b-5773-9387-a80fe3223180"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1517,
+      "ende_id": "d0a5fb31-677b-55ba-91f8-61a243e5b2dd",
+      "gemerkt": false,
+      "km": 282,
+      "l_100km": "4.170922",
+      "menge_ml": 11762,
+      "start_id": "27ffeea4-86b0-5d3f-9fef-3ec3edd11e69"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1884,
+      "ende_id": "b600e868-5d85-5196-a05a-3119c7d19ca6",
+      "gemerkt": false,
+      "km": 319,
+      "l_100km": "4.342947",
+      "menge_ml": 13854,
+      "start_id": "d0a5fb31-677b-55ba-91f8-61a243e5b2dd"
+     },
+     {
+      "anzeige": "4.3",
+      "betrag_cent": 1881,
+      "ende_id": "f6d8d24c-3cf5-57ef-a9c1-d0689d1f725a",
+      "gemerkt": false,
+      "km": 356,
+      "l_100km": "4.128090",
+      "menge_ml": 14696,
+      "start_id": "b600e868-5d85-5196-a05a-3119c7d19ca6"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1469,
+      "ende_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c",
+      "gemerkt": false,
+      "km": 253,
+      "l_100km": "4.300000",
+      "menge_ml": 10879,
+      "start_id": "f6d8d24c-3cf5-57ef-a9c1-d0689d1f725a"
+     },
+     {
+      "anzeige": "4.7",
+      "betrag_cent": 1647,
+      "ende_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523",
+      "gemerkt": false,
+      "km": 290,
+      "l_100km": "4.472069",
+      "menge_ml": 12969,
+      "start_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1865,
+      "ende_id": "643e2f2e-e463-5032-99ad-9ce199072f32",
+      "gemerkt": false,
+      "km": 327,
+      "l_100km": "4.256881",
+      "menge_ml": 13920,
+      "start_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 2031,
+      "ende_id": "35764f4a-bbfc-531e-b09f-3815db35198b",
+      "gemerkt": false,
+      "km": 364,
+      "l_100km": "4.429121",
+      "menge_ml": 16122,
+      "start_id": "643e2f2e-e463-5032-99ad-9ce199072f32"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1463,
+      "ende_id": "53a337d6-4531-5ee4-9f1a-7ff61f752549",
+      "gemerkt": false,
+      "km": 261,
+      "l_100km": "4.214176",
+      "menge_ml": 10999,
+      "start_id": "35764f4a-bbfc-531e-b09f-3815db35198b"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1634,
+      "ende_id": "f7bbc11d-26bb-5fbd-ba44-3b83b59a3d63",
+      "gemerkt": false,
+      "km": 298,
+      "l_100km": "4.385906",
+      "menge_ml": 13070,
+      "start_id": "53a337d6-4531-5ee4-9f1a-7ff61f752549"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1844,
+      "ende_id": "5a2b28e3-14e1-5129-95dd-ccaeb4090d3e",
+      "gemerkt": false,
+      "km": 335,
+      "l_100km": "4.171045",
+      "menge_ml": 13973,
+      "start_id": "f7bbc11d-26bb-5fbd-ba44-3b83b59a3d63"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 2003,
+      "ende_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3",
+      "gemerkt": false,
+      "km": 372,
+      "l_100km": "4.343011",
+      "menge_ml": 16156,
+      "start_id": "5a2b28e3-14e1-5129-95dd-ccaeb4090d3e"
+     },
+     {
+      "anzeige": "4.3",
+      "betrag_cent": 1455,
+      "ende_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac",
+      "gemerkt": false,
+      "km": 269,
+      "l_100km": "4.127881",
+      "menge_ml": 11104,
+      "start_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3"
+     },
+     {
+      "anzeige": "4.7",
+      "betrag_cent": 3627,
+      "ende_id": "11585dfa-d42b-508a-83ff-74ff5b7d8c56",
+      "gemerkt": false,
+      "km": 649,
+      "l_100km": "4.390909",
+      "menge_ml": 28497,
+      "start_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1974,
+      "ende_id": "9f7af33f-a288-5a63-a607-e6a3133f6baa",
+      "gemerkt": false,
+      "km": 380,
+      "l_100km": "4.257105",
+      "menge_ml": 16177,
+      "start_id": "11585dfa-d42b-508a-83ff-74ff5b7d8c56"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1583,
+      "ende_id": "8a3ff4be-e67d-547f-b92f-e2cf6dae629b",
+      "gemerkt": false,
+      "km": 277,
+      "l_100km": "4.428881",
+      "menge_ml": 12268,
+      "start_id": "9f7af33f-a288-5a63-a607-e6a3133f6baa"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1800,
+      "ende_id": "6b50c89b-bdd7-56b4-820f-15d99587a341",
+      "gemerkt": false,
+      "km": 314,
+      "l_100km": "4.214013",
+      "menge_ml": 13232,
+      "start_id": "8a3ff4be-e67d-547f-b92f-e2cf6dae629b"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1971,
+      "ende_id": "265ce3d8-c848-5010-9cd6-7e3f897613d3",
+      "gemerkt": false,
+      "km": 351,
+      "l_100km": "4.386040",
+      "menge_ml": 15395,
+      "start_id": "6b50c89b-bdd7-56b4-820f-15d99587a341"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 2185,
+      "ende_id": "555aca23-a417-5af3-8641-1bc0df133c7f",
+      "gemerkt": false,
+      "km": 388,
+      "l_100km": "4.170876",
+      "menge_ml": 16183,
+      "start_id": "265ce3d8-c848-5010-9cd6-7e3f897613d3"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1572,
+      "ende_id": "a6859c05-f968-5b66-8be2-9f925fa9c32b",
+      "gemerkt": false,
+      "km": 285,
+      "l_100km": "4.343158",
+      "menge_ml": 12378,
+      "start_id": "555aca23-a417-5af3-8641-1bc0df133c7f"
+     },
+     {
+      "anzeige": "4.3",
+      "betrag_cent": 1781,
+      "ende_id": "d1eb18c0-5cd5-561e-af16-65df1a93a888",
+      "gemerkt": false,
+      "km": 322,
+      "l_100km": "4.127950",
+      "menge_ml": 13292,
+      "start_id": "a6859c05-f968-5b66-8be2-9f925fa9c32b"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1945,
+      "ende_id": "d3a01b73-a6fe-5bb3-83fd-bc7e5f4fd907",
+      "gemerkt": false,
+      "km": 359,
+      "l_100km": "4.300000",
+      "menge_ml": 15437,
+      "start_id": "d1eb18c0-5cd5-561e-af16-65df1a93a888"
+     },
+     {
+      "anzeige": "4.7",
+      "betrag_cent": 1523,
+      "ende_id": "34ebf0e3-f1c3-501b-aa95-da13d33ff59d",
+      "gemerkt": false,
+      "km": 256,
+      "l_100km": "4.471875",
+      "menge_ml": 11448,
+      "start_id": "d3a01b73-a6fe-5bb3-83fd-bc7e5f4fd907"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1559,
+      "ende_id": "bec8b5e4-6840-5880-8cc3-05ddeac8b597",
+      "gemerkt": false,
+      "km": 293,
+      "l_100km": "4.256997",
+      "menge_ml": 12473,
+      "start_id": "34ebf0e3-f1c3-501b-aa95-da13d33ff59d"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1929,
+      "ende_id": "0186dbec-c4f7-536a-bd44-dd6f748271f7",
+      "gemerkt": false,
+      "km": 330,
+      "l_100km": "4.429091",
+      "menge_ml": 14616,
+      "start_id": "bec8b5e4-6840-5880-8cc3-05ddeac8b597"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1918,
+      "ende_id": "2810491a-f676-5715-bed1-241177fa3414",
+      "gemerkt": false,
+      "km": 367,
+      "l_100km": "4.213896",
+      "menge_ml": 15465,
+      "start_id": "0186dbec-c4f7-536a-bd44-dd6f748271f7"
+     },
+     {
+      "anzeige": "4.6",
+      "betrag_cent": 1517,
+      "ende_id": "48b075d8-f111-57c2-858b-b47ea48e14bf",
+      "gemerkt": false,
+      "km": 264,
+      "l_100km": "4.385985",
+      "menge_ml": 11579,
+      "start_id": "2810491a-f676-5715-bed1-241177fa3414"
+     },
+     {
+      "anzeige": "4.4",
+      "betrag_cent": 1544,
+      "ende_id": "2d8f008f-30f8-59a5-a936-b011c0ed2d1b",
+      "gemerkt": false,
+      "km": 301,
+      "l_100km": "4.171096",
+      "menge_ml": 12555,
+      "start_id": "48b075d8-f111-57c2-858b-b47ea48e14bf"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1908,
+      "ende_id": "bffed695-5b1f-598f-bc79-650c0e6b2344",
+      "gemerkt": false,
+      "km": 338,
+      "l_100km": "4.342899",
+      "menge_ml": 14679,
+      "start_id": "2d8f008f-30f8-59a5-a936-b011c0ed2d1b"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 3413,
+      "ende_id": "b8ba8f8c-49b1-54fa-b902-b22e612a4c0b",
+      "gemerkt": false,
+      "km": 647,
+      "l_100km": "4.200309",
+      "menge_ml": 27176,
+      "start_id": "bffed695-5b1f-598f-bc79-650c0e6b2344"
+     },
+     {
+      "anzeige": "4.7",
+      "betrag_cent": 1879,
+      "ende_id": "e6164137-ecea-5cdf-9bbc-540bf973f962",
+      "gemerkt": false,
+      "km": 309,
+      "l_100km": "4.471845",
+      "menge_ml": 13818,
+      "start_id": "b8ba8f8c-49b1-54fa-b902-b22e612a4c0b"
+     },
+     {
+      "anzeige": "4.5",
+      "betrag_cent": 1885,
+      "ende_id": "2ffcaddf-e586-5d4d-8462-def7ca227aad",
+      "gemerkt": false,
+      "km": 346,
+      "l_100km": "4.256936",
+      "menge_ml": 14729,
+      "start_id": "e6164137-ecea-5cdf-9bbc-540bf973f962"
+     }
+    ],
+    "vergleich_real_l_100km": "4.301057",
+    "zwischenstuecke": [
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "2ae2a7e1-c39e-5b8a-9974-0be45d8a6d79",
+      "km": 287,
+      "l_100km": "4.300000",
+      "liter_ml": 12341,
+      "start_id": "87b13271-b0ee-5f98-806e-d00dcd93c463"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "48caa892-212d-5811-b484-13f18c421f88",
+      "km": 324,
+      "l_100km": "4.471914",
+      "liter_ml": 14489,
+      "start_id": "2ae2a7e1-c39e-5b8a-9974-0be45d8a6d79"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "696c7f01-6f99-5ca7-98df-bfedc3104e46",
+      "km": 361,
+      "l_100km": "4.257064",
+      "liter_ml": 15368,
+      "start_id": "48caa892-212d-5811-b484-13f18c421f88"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "9b629357-2bb9-5a84-9215-4b3b8903e1f5",
+      "km": 258,
+      "l_100km": "4.429070",
+      "liter_ml": 11427,
+      "start_id": "696c7f01-6f99-5ca7-98df-bfedc3104e46"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "e1a0a98d-f751-5de8-8d46-f730e04bf4ed",
+      "km": 295,
+      "l_100km": "4.213898",
+      "liter_ml": 12431,
+      "start_id": "9b629357-2bb9-5a84-9215-4b3b8903e1f5"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "da7e6e17-1de0-5863-a89a-7a829db2248f",
+      "km": 332,
+      "l_100km": "4.386145",
+      "liter_ml": 14562,
+      "start_id": "e1a0a98d-f751-5de8-8d46-f730e04bf4ed"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "2e2e1e5b-1265-5854-86ab-1f0b5ae1572f",
+      "km": 369,
+      "l_100km": "4.171003",
+      "liter_ml": 15391,
+      "start_id": "da7e6e17-1de0-5863-a89a-7a829db2248f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "67c16b8d-22db-5801-a20e-b173059950a6",
+      "km": 266,
+      "l_100km": "4.342857",
+      "liter_ml": 11552,
+      "start_id": "2e2e1e5b-1265-5854-86ab-1f0b5ae1572f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "c3154e32-1671-54ea-bd2e-fc29a9b112a3",
+      "km": 303,
+      "l_100km": "4.128053",
+      "liter_ml": 12508,
+      "start_id": "67c16b8d-22db-5801-a20e-b173059950a6"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "f79180c7-3466-5841-a720-87d515b667e0",
+      "km": 340,
+      "l_100km": "4.300000",
+      "liter_ml": 14620,
+      "start_id": "c3154e32-1671-54ea-bd2e-fc29a9b112a3"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "d9a95e7a-9327-5963-9aeb-7774c27b197c",
+      "km": 377,
+      "l_100km": "4.472149",
+      "liter_ml": 16860,
+      "start_id": "f79180c7-3466-5841-a720-87d515b667e0"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "49ba5c6b-2546-5a4e-bfa7-bc7074deb8db",
+      "km": 274,
+      "l_100km": "4.256569",
+      "liter_ml": 11663,
+      "start_id": "d9a95e7a-9327-5963-9aeb-7774c27b197c"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "10e119f7-e34e-534b-8884-f3a5bb3dce6e",
+      "km": 311,
+      "l_100km": "4.428939",
+      "liter_ml": 13774,
+      "start_id": "49ba5c6b-2546-5a4e-bfa7-bc7074deb8db"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "c201e7a1-855b-5773-9387-a80fe3223180",
+      "km": 348,
+      "l_100km": "4.214080",
+      "liter_ml": 14665,
+      "start_id": "10e119f7-e34e-534b-8884-f3a5bb3dce6e"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "27ffeea4-86b0-5d3f-9fef-3ec3edd11e69",
+      "km": 385,
+      "l_100km": "4.385974",
+      "liter_ml": 16886,
+      "start_id": "c201e7a1-855b-5773-9387-a80fe3223180"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "d0a5fb31-677b-55ba-91f8-61a243e5b2dd",
+      "km": 282,
+      "l_100km": "4.170922",
+      "liter_ml": 11762,
+      "start_id": "27ffeea4-86b0-5d3f-9fef-3ec3edd11e69"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "b600e868-5d85-5196-a05a-3119c7d19ca6",
+      "km": 319,
+      "l_100km": "4.342947",
+      "liter_ml": 13854,
+      "start_id": "d0a5fb31-677b-55ba-91f8-61a243e5b2dd"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "f6d8d24c-3cf5-57ef-a9c1-d0689d1f725a",
+      "km": 356,
+      "l_100km": "4.128090",
+      "liter_ml": 14696,
+      "start_id": "b600e868-5d85-5196-a05a-3119c7d19ca6"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c",
+      "km": 253,
+      "l_100km": "4.300000",
+      "liter_ml": 10879,
+      "start_id": "f6d8d24c-3cf5-57ef-a9c1-d0689d1f725a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523",
+      "km": 290,
+      "l_100km": "4.472069",
+      "liter_ml": 12969,
+      "start_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "643e2f2e-e463-5032-99ad-9ce199072f32",
+      "km": 327,
+      "l_100km": "4.256881",
+      "liter_ml": 13920,
+      "start_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "35764f4a-bbfc-531e-b09f-3815db35198b",
+      "km": 364,
+      "l_100km": "4.429121",
+      "liter_ml": 16122,
+      "start_id": "643e2f2e-e463-5032-99ad-9ce199072f32"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "53a337d6-4531-5ee4-9f1a-7ff61f752549",
+      "km": 261,
+      "l_100km": "4.214176",
+      "liter_ml": 10999,
+      "start_id": "35764f4a-bbfc-531e-b09f-3815db35198b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "f7bbc11d-26bb-5fbd-ba44-3b83b59a3d63",
+      "km": 298,
+      "l_100km": "4.385906",
+      "liter_ml": 13070,
+      "start_id": "53a337d6-4531-5ee4-9f1a-7ff61f752549"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "5a2b28e3-14e1-5129-95dd-ccaeb4090d3e",
+      "km": 335,
+      "l_100km": "4.171045",
+      "liter_ml": 13973,
+      "start_id": "f7bbc11d-26bb-5fbd-ba44-3b83b59a3d63"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3",
+      "km": 372,
+      "l_100km": "4.343011",
+      "liter_ml": 16156,
+      "start_id": "5a2b28e3-14e1-5129-95dd-ccaeb4090d3e"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac",
+      "km": 269,
+      "l_100km": "4.127881",
+      "liter_ml": 11104,
+      "start_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "b1bff072-71b9-52ff-b755-89afb525f8a9",
+      "km": 306,
+      "l_100km": "4.331373",
+      "liter_ml": 13254,
+      "start_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "11585dfa-d42b-508a-83ff-74ff5b7d8c56",
+      "km": 343,
+      "l_100km": "4.444023",
+      "liter_ml": 15243,
+      "start_id": "b1bff072-71b9-52ff-b755-89afb525f8a9"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "9f7af33f-a288-5a63-a607-e6a3133f6baa",
+      "km": 380,
+      "l_100km": "4.257105",
+      "liter_ml": 16177,
+      "start_id": "11585dfa-d42b-508a-83ff-74ff5b7d8c56"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8a3ff4be-e67d-547f-b92f-e2cf6dae629b",
+      "km": 277,
+      "l_100km": "4.428881",
+      "liter_ml": 12268,
+      "start_id": "9f7af33f-a288-5a63-a607-e6a3133f6baa"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6b50c89b-bdd7-56b4-820f-15d99587a341",
+      "km": 314,
+      "l_100km": "4.214013",
+      "liter_ml": 13232,
+      "start_id": "8a3ff4be-e67d-547f-b92f-e2cf6dae629b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "265ce3d8-c848-5010-9cd6-7e3f897613d3",
+      "km": 351,
+      "l_100km": "4.386040",
+      "liter_ml": 15395,
+      "start_id": "6b50c89b-bdd7-56b4-820f-15d99587a341"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "555aca23-a417-5af3-8641-1bc0df133c7f",
+      "km": 388,
+      "l_100km": "4.170876",
+      "liter_ml": 16183,
+      "start_id": "265ce3d8-c848-5010-9cd6-7e3f897613d3"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a6859c05-f968-5b66-8be2-9f925fa9c32b",
+      "km": 285,
+      "l_100km": "4.343158",
+      "liter_ml": 12378,
+      "start_id": "555aca23-a417-5af3-8641-1bc0df133c7f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "d1eb18c0-5cd5-561e-af16-65df1a93a888",
+      "km": 322,
+      "l_100km": "4.127950",
+      "liter_ml": 13292,
+      "start_id": "a6859c05-f968-5b66-8be2-9f925fa9c32b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "d3a01b73-a6fe-5bb3-83fd-bc7e5f4fd907",
+      "km": 359,
+      "l_100km": "4.300000",
+      "liter_ml": 15437,
+      "start_id": "d1eb18c0-5cd5-561e-af16-65df1a93a888"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "34ebf0e3-f1c3-501b-aa95-da13d33ff59d",
+      "km": 256,
+      "l_100km": "4.471875",
+      "liter_ml": 11448,
+      "start_id": "d3a01b73-a6fe-5bb3-83fd-bc7e5f4fd907"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "bec8b5e4-6840-5880-8cc3-05ddeac8b597",
+      "km": 293,
+      "l_100km": "4.256997",
+      "liter_ml": 12473,
+      "start_id": "34ebf0e3-f1c3-501b-aa95-da13d33ff59d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "0186dbec-c4f7-536a-bd44-dd6f748271f7",
+      "km": 330,
+      "l_100km": "4.429091",
+      "liter_ml": 14616,
+      "start_id": "bec8b5e4-6840-5880-8cc3-05ddeac8b597"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "2810491a-f676-5715-bed1-241177fa3414",
+      "km": 367,
+      "l_100km": "4.213896",
+      "liter_ml": 15465,
+      "start_id": "0186dbec-c4f7-536a-bd44-dd6f748271f7"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "48b075d8-f111-57c2-858b-b47ea48e14bf",
+      "km": 264,
+      "l_100km": "4.385985",
+      "liter_ml": 11579,
+      "start_id": "2810491a-f676-5715-bed1-241177fa3414"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "2d8f008f-30f8-59a5-a936-b011c0ed2d1b",
+      "km": 301,
+      "l_100km": "4.171096",
+      "liter_ml": 12555,
+      "start_id": "48b075d8-f111-57c2-858b-b47ea48e14bf"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "bffed695-5b1f-598f-bc79-650c0e6b2344",
+      "km": 338,
+      "l_100km": "4.342899",
+      "liter_ml": 14679,
+      "start_id": "2d8f008f-30f8-59a5-a936-b011c0ed2d1b"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "2d5c7390-a157-56b5-8980-7eb151bd2e01",
+      "km": 375,
+      "l_100km": "4.122133",
+      "liter_ml": 15458,
+      "start_id": "bffed695-5b1f-598f-bc79-650c0e6b2344"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "b8ba8f8c-49b1-54fa-b902-b22e612a4c0b",
+      "km": 272,
+      "l_100km": "4.308088",
+      "liter_ml": 11718,
+      "start_id": "2d5c7390-a157-56b5-8980-7eb151bd2e01"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "e6164137-ecea-5cdf-9bbc-540bf973f962",
+      "km": 309,
+      "l_100km": "4.471845",
+      "liter_ml": 13818,
+      "start_id": "b8ba8f8c-49b1-54fa-b902-b22e612a4c0b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "2ffcaddf-e586-5d4d-8462-def7ca227aad",
+      "km": 346,
+      "l_100km": "4.256936",
+      "liter_ml": 14729,
+      "start_id": "e6164137-ecea-5cdf-9bbc-540bf973f962"
+     }
+    ]
+   },
+   "zeit": {
+    "besitzmonate": [
+     23,
+     18
+    ],
+    "besitztage": 717
+   }
+  },
+  "tankungsliste": {
+   "eintraege": [
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "121.996124",
+     "gefahren": 250,
+     "l_100km": null,
+     "nummer": 1,
+     "tankung_id": "87b13271-b0ee-5f98-806e-d00dcd93c463"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "129.000891",
+     "gefahren": 287,
+     "l_100km": "4.300000",
+     "nummer": 2,
+     "tankung_id": "2ae2a7e1-c39e-5b8a-9974-0be45d8a6d79"
+    },
+    {
+     "abweichung": "0.228086",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "136.034233",
+     "gefahren": 324,
+     "l_100km": "4.471914",
+     "nummer": 3,
+     "tankung_id": "48caa892-212d-5811-b484-13f18c421f88"
+    },
+    {
+     "abweichung": "0.242936",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "127.993233",
+     "gefahren": 361,
+     "l_100km": "4.257064",
+     "nummer": 4,
+     "tankung_id": "696c7f01-6f99-5ca7-98df-bfedc3104e46"
+    },
+    {
+     "abweichung": "0.170930",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "135.031067",
+     "gefahren": 258,
+     "l_100km": "4.429070",
+     "nummer": 5,
+     "tankung_id": "9b629357-2bb9-5a84-9215-4b3b8903e1f5"
+    },
+    {
+     "abweichung": "0.186102",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "127.021157",
+     "gefahren": 295,
+     "l_100km": "4.213898",
+     "nummer": 6,
+     "tankung_id": "e1a0a98d-f751-5de8-8d46-f730e04bf4ed"
+    },
+    {
+     "abweichung": "0.213855",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "133.978849",
+     "gefahren": 332,
+     "l_100km": "4.386145",
+     "nummer": 7,
+     "tankung_id": "da7e6e17-1de0-5863-a89a-7a829db2248f"
+    },
+    {
+     "abweichung": "0.228997",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "125.982717",
+     "gefahren": 369,
+     "l_100km": "4.171003",
+     "nummer": 8,
+     "tankung_id": "2e2e1e5b-1265-5854-86ab-1f0b5ae1572f"
+    },
+    {
+     "abweichung": "0.157143",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "132.963989",
+     "gefahren": 266,
+     "l_100km": "4.342857",
+     "nummer": 9,
+     "tankung_id": "67c16b8d-22db-5801-a20e-b173059950a6"
+    },
+    {
+     "abweichung": "0.171947",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "125.039974",
+     "gefahren": 303,
+     "l_100km": "4.128053",
+     "nummer": 10,
+     "tankung_id": "c3154e32-1671-54ea-bd2e-fc29a9b112a3"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "132.010944",
+     "gefahren": 340,
+     "l_100km": "4.300000",
+     "nummer": 11,
+     "tankung_id": "f79180c7-3466-5841-a720-87d515b667e0"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "124.005583",
+     "gefahren": 377,
+     "l_100km": "4.472149",
+     "nummer": 12,
+     "tankung_id": "d9a95e7a-9327-5963-9aeb-7774c27b197c"
+    },
+    {
+     "abweichung": "0.118587",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "130.980061",
+     "gefahren": 274,
+     "l_100km": "4.381413",
+     "nummer": 13,
+     "tankung_id": "49ba5c6b-2546-5a4e-bfa7-bc7074deb8db"
+    },
+    {
+     "abweichung": "0.171061",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "122.985335",
+     "gefahren": 311,
+     "l_100km": "4.428939",
+     "nummer": 14,
+     "tankung_id": "10e119f7-e34e-534b-8884-f3a5bb3dce6e"
+    },
+    {
+     "abweichung": "0.185920",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "129.969315",
+     "gefahren": 348,
+     "l_100km": "4.214080",
+     "nummer": 15,
+     "tankung_id": "c201e7a1-855b-5773-9387-a80fe3223180"
+    },
+    {
+     "abweichung": "0.214026",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "121.994552",
+     "gefahren": 385,
+     "l_100km": "4.385974",
+     "nummer": 16,
+     "tankung_id": "27ffeea4-86b0-5d3f-9fef-3ec3edd11e69"
+    },
+    {
+     "abweichung": "0.229078",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "128.974664",
+     "gefahren": 282,
+     "l_100km": "4.170922",
+     "nummer": 17,
+     "tankung_id": "d0a5fb31-677b-55ba-91f8-61a243e5b2dd"
+    },
+    {
+     "abweichung": "0.157053",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "135.989606",
+     "gefahren": 319,
+     "l_100km": "4.342947",
+     "nummer": 18,
+     "tankung_id": "b600e868-5d85-5196-a05a-3119c7d19ca6"
+    },
+    {
+     "abweichung": "0.171910",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "127.994012",
+     "gefahren": 356,
+     "l_100km": "4.128090",
+     "nummer": 19,
+     "tankung_id": "f6d8d24c-3cf5-57ef-a9c1-d0689d1f725a"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "135.030793",
+     "gefahren": 253,
+     "l_100km": "4.300000",
+     "nummer": 20,
+     "tankung_id": "159a5686-91dc-5aa2-82be-3f771e7c5c5c"
+    },
+    {
+     "abweichung": "0.227931",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "126.995142",
+     "gefahren": 290,
+     "l_100km": "4.472069",
+     "nummer": 21,
+     "tankung_id": "71eed1a2-6736-5ff5-8fa8-495e0af97523"
+    },
+    {
+     "abweichung": "0.243119",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "133.979885",
+     "gefahren": 327,
+     "l_100km": "4.256881",
+     "nummer": 22,
+     "tankung_id": "643e2f2e-e463-5032-99ad-9ce199072f32"
+    },
+    {
+     "abweichung": "0.170879",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "125.976926",
+     "gefahren": 364,
+     "l_100km": "4.429121",
+     "nummer": 23,
+     "tankung_id": "35764f4a-bbfc-531e-b09f-3815db35198b"
+    },
+    {
+     "abweichung": "0.185824",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "133.012092",
+     "gefahren": 261,
+     "l_100km": "4.214176",
+     "nummer": 24,
+     "tankung_id": "53a337d6-4531-5ee4-9f1a-7ff61f752549"
+    },
+    {
+     "abweichung": "0.214094",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "125.019128",
+     "gefahren": 298,
+     "l_100km": "4.385906",
+     "nummer": 25,
+     "tankung_id": "f7bbc11d-26bb-5fbd-ba44-3b83b59a3d63"
+    },
+    {
+     "abweichung": "0.228955",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "131.968797",
+     "gefahren": 335,
+     "l_100km": "4.171045",
+     "nummer": 26,
+     "tankung_id": "5a2b28e3-14e1-5129-95dd-ccaeb4090d3e"
+    },
+    {
+     "abweichung": "0.156989",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "123.978708",
+     "gefahren": 372,
+     "l_100km": "4.343011",
+     "nummer": 27,
+     "tankung_id": "aa418741-d51e-5bc0-b14b-b70b4eb025c3"
+    },
+    {
+     "abweichung": "0.172119",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "131.033862",
+     "gefahren": 269,
+     "l_100km": "4.127881",
+     "nummer": 28,
+     "tankung_id": "7a57644a-bed7-59a5-84c6-0282fdf48fac"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "123.032904",
+     "gefahren": 306,
+     "l_100km": "4.331373",
+     "nummer": 29,
+     "tankung_id": "b1bff072-71b9-52ff-b755-89afb525f8a9"
+    },
+    {
+     "abweichung": "0.309091",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "130.017906",
+     "gefahren": 343,
+     "l_100km": "4.390909",
+     "nummer": 30,
+     "tankung_id": "11585dfa-d42b-508a-83ff-74ff5b7d8c56"
+    },
+    {
+     "abweichung": "0.242895",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "122.025097",
+     "gefahren": 380,
+     "l_100km": "4.257105",
+     "nummer": 31,
+     "tankung_id": "9f7af33f-a288-5a63-a607-e6a3133f6baa"
+    },
+    {
+     "abweichung": "0.171119",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "129.034888",
+     "gefahren": 277,
+     "l_100km": "4.428881",
+     "nummer": 32,
+     "tankung_id": "8a3ff4be-e67d-547f-b92f-e2cf6dae629b"
+    },
+    {
+     "abweichung": "0.185987",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "136.033857",
+     "gefahren": 314,
+     "l_100km": "4.214013",
+     "nummer": 33,
+     "tankung_id": "6b50c89b-bdd7-56b4-820f-15d99587a341"
+    },
+    {
+     "abweichung": "0.213960",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "128.028581",
+     "gefahren": 351,
+     "l_100km": "4.386040",
+     "nummer": 34,
+     "tankung_id": "265ce3d8-c848-5010-9cd6-7e3f897613d3"
+    },
+    {
+     "abweichung": "0.229124",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "135.018229",
+     "gefahren": 388,
+     "l_100km": "4.170876",
+     "nummer": 35,
+     "tankung_id": "555aca23-a417-5af3-8641-1bc0df133c7f"
+    },
+    {
+     "abweichung": "0.156842",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "126.999515",
+     "gefahren": 285,
+     "l_100km": "4.343158",
+     "nummer": 36,
+     "tankung_id": "a6859c05-f968-5b66-8be2-9f925fa9c32b"
+    },
+    {
+     "abweichung": "0.172050",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "133.990370",
+     "gefahren": 322,
+     "l_100km": "4.127950",
+     "nummer": 37,
+     "tankung_id": "d1eb18c0-5cd5-561e-af16-65df1a93a888"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "125.995984",
+     "gefahren": 359,
+     "l_100km": "4.300000",
+     "nummer": 38,
+     "tankung_id": "d3a01b73-a6fe-5bb3-83fd-bc7e5f4fd907"
+    },
+    {
+     "abweichung": "0.228125",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "133.036338",
+     "gefahren": 256,
+     "l_100km": "4.471875",
+     "nummer": 39,
+     "tankung_id": "34ebf0e3-f1c3-501b-aa95-da13d33ff59d"
+    },
+    {
+     "abweichung": "0.243003",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "124.989978",
+     "gefahren": 293,
+     "l_100km": "4.256997",
+     "nummer": 40,
+     "tankung_id": "bec8b5e4-6840-5880-8cc3-05ddeac8b597"
+    },
+    {
+     "abweichung": "0.170909",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "131.978654",
+     "gefahren": 330,
+     "l_100km": "4.429091",
+     "nummer": 41,
+     "tankung_id": "0186dbec-c4f7-536a-bd44-dd6f748271f7"
+    },
+    {
+     "abweichung": "0.186104",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "124.021985",
+     "gefahren": 367,
+     "l_100km": "4.213896",
+     "nummer": 42,
+     "tankung_id": "2810491a-f676-5715-bed1-241177fa3414"
+    },
+    {
+     "abweichung": "0.214015",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "131.013041",
+     "gefahren": 264,
+     "l_100km": "4.385985",
+     "nummer": 43,
+     "tankung_id": "48b075d8-f111-57c2-858b-b47ea48e14bf"
+    },
+    {
+     "abweichung": "0.228904",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "122.978893",
+     "gefahren": 301,
+     "l_100km": "4.171096",
+     "nummer": 44,
+     "tankung_id": "2d8f008f-30f8-59a5-a936-b011c0ed2d1b"
+    },
+    {
+     "abweichung": "0.157101",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "129.981606",
+     "gefahren": 338,
+     "l_100km": "4.342899",
+     "nummer": 45,
+     "tankung_id": "bffed695-5b1f-598f-bc79-650c0e6b2344"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "121.979024",
+     "gefahren": 375,
+     "l_100km": "4.122133",
+     "nummer": 46,
+     "tankung_id": "2d5c7390-a157-56b5-8980-7eb151bd2e01"
+    },
+    {
+     "abweichung": "0.299691",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "128.977030",
+     "gefahren": 272,
+     "l_100km": "4.200309",
+     "nummer": 47,
+     "tankung_id": "b8ba8f8c-49b1-54fa-b902-b22e612a4c0b"
+    },
+    {
+     "abweichung": "0.228155",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "135.982052",
+     "gefahren": 309,
+     "l_100km": "4.471845",
+     "nummer": 48,
+     "tankung_id": "e6164137-ecea-5cdf-9bbc-540bf973f962"
+    },
+    {
+     "abweichung": "0.243064",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "127.978817",
+     "gefahren": 346,
+     "l_100km": "4.256936",
+     "nummer": 49,
+     "tankung_id": "2ffcaddf-e586-5d4d-8462-def7ca227aad"
+    }
+   ]
+  },
+  "verlauf": {
+   "eintraege": [
+    {
+     "datum": "2025-04-30",
+     "gefahren": 2476,
+     "gesamt_cent": 141737,
+     "gesamt_ohne_wertverlust_cent": 64049,
+     "je_km": "57.244346",
+     "je_km_ohne_wertverlust": "25.867932"
+    },
+    {
+     "datum": "2025-05-31",
+     "gefahren": 3045,
+     "gesamt_cent": 171571,
+     "gesamt_ohne_wertverlust_cent": 72380,
+     "je_km": "56.345156",
+     "je_km_ohne_wertverlust": "23.770115"
+    },
+    {
+     "datum": "2025-06-30",
+     "gefahren": 3762,
+     "gesamt_cent": 201151,
+     "gesamt_ohne_wertverlust_cent": 81151,
+     "je_km": "53.469165",
+     "je_km_ohne_wertverlust": "21.571239"
+    },
+    {
+     "datum": "2025-07-31",
+     "gefahren": 4695,
+     "gesamt_cent": 231674,
+     "gesamt_ohne_wertverlust_cent": 93141,
+     "je_km": "49.344835",
+     "je_km_ohne_wertverlust": "19.838339"
+    },
+    {
+     "datum": "2025-08-31",
+     "gefahren": 5362,
+     "gesamt_cent": 263215,
+     "gesamt_ohne_wertverlust_cent": 106150,
+     "je_km": "49.088959",
+     "je_km_ohne_wertverlust": "19.796718"
+    },
+    {
+     "datum": "2025-09-30",
+     "gefahren": 6037,
+     "gesamt_cent": 303978,
+     "gesamt_ohne_wertverlust_cent": 128978,
+     "je_km": "50.352493",
+     "je_km_ohne_wertverlust": "21.364585"
+    },
+    {
+     "datum": "2025-10-31",
+     "gefahren": 6580,
+     "gesamt_cent": 338859,
+     "gesamt_ohne_wertverlust_cent": 145326,
+     "je_km": "51.498328",
+     "je_km_ohne_wertverlust": "22.086018"
+    },
+    {
+     "datum": "2025-11-30",
+     "gefahren": 7271,
+     "gesamt_cent": 367152,
+     "gesamt_ohne_wertverlust_cent": 155685,
+     "je_km": "50.495393",
+     "je_km_ohne_wertverlust": "21.411773"
+    },
+    {
+     "datum": "2025-12-31",
+     "gefahren": 8165,
+     "gesamt_cent": 395858,
+     "gesamt_ohne_wertverlust_cent": 165858,
+     "je_km": "48.482303",
+     "je_km_ohne_wertverlust": "20.313288"
+    },
+    {
+     "datum": "2026-01-31",
+     "gefahren": 8806,
+     "gesamt_cent": 418963,
+     "gesamt_ohne_wertverlust_cent": 174687,
+     "je_km": "47.576993",
+     "je_km_ohne_wertverlust": "19.837270"
+    },
+    {
+     "datum": "2026-02-28",
+     "gefahren": 9455,
+     "gesamt_cent": 440106,
+     "gesamt_ohne_wertverlust_cent": 182935,
+     "je_km": "46.547435",
+     "je_km_ohne_wertverlust": "19.347964"
+    },
+    {
+     "datum": "2026-03-31",
+     "gefahren": 10112,
+     "gesamt_cent": 488070,
+     "gesamt_ohne_wertverlust_cent": 216623,
+     "je_km": "48.266416",
+     "je_km_ohne_wertverlust": "21.422369"
+    },
+    {
+     "datum": "2026-04-30",
+     "gefahren": 10777,
+     "gesamt_cent": 517849,
+     "gesamt_ohne_wertverlust_cent": 232586,
+     "je_km": "48.051313",
+     "je_km_ohne_wertverlust": "21.581702"
+    },
+    {
+     "datum": "2026-05-31",
+     "gefahren": 11450,
+     "gesamt_cent": 541713,
+     "gesamt_ohne_wertverlust_cent": 242174,
+     "je_km": "47.311179",
+     "je_km_ohne_wertverlust": "21.150568"
+    },
+    {
+     "datum": "2026-06-30",
+     "gefahren": 12131,
+     "gesamt_cent": 589647,
+     "gesamt_ohne_wertverlust_cent": 276292,
+     "je_km": "48.606628",
+     "je_km_ohne_wertverlust": "22.775699"
+    },
+    {
+     "datum": "2026-07-31",
+     "gefahren": 13010,
+     "gesamt_cent": 607267,
+     "gesamt_ohne_wertverlust_cent": 279635,
+     "je_km": "46.676941",
+     "je_km_ohne_wertverlust": "21.493851"
+    },
+    {
+     "datum": "2026-08-31",
+     "gefahren": 13641,
+     "gesamt_cent": 629309,
+     "gesamt_ohne_wertverlust_cent": 287401,
+     "je_km": "46.133641",
+     "je_km_ohne_wertverlust": "21.068910"
+    },
+    {
+     "datum": "2026-09-30",
+     "gefahren": 14280,
+     "gesamt_cent": 652369,
+     "gesamt_ohne_wertverlust_cent": 296645,
+     "je_km": "45.684104",
+     "je_km_ohne_wertverlust": "20.773459"
+    },
+    {
+     "datum": "2026-10-31",
+     "gefahren": 14927,
+     "gesamt_cent": 682390,
+     "gesamt_ohne_wertverlust_cent": 312390,
+     "je_km": "45.715147",
+     "je_km_ohne_wertverlust": "20.927849"
+    },
+    {
+     "datum": "2026-11-30",
+     "gefahren": 15582,
+     "gesamt_cent": 705155,
+     "gesamt_ohne_wertverlust_cent": 320345,
+     "je_km": "45.254460",
+     "je_km_ohne_wertverlust": "20.558657"
+    },
+    {
+     "datum": "2026-12-25",
+     "gefahren": 15582,
+     "gesamt_cent": 720868,
+     "gesamt_ohne_wertverlust_cent": 323838,
+     "je_km": "46.262867",
+     "je_km_ohne_wertverlust": "20.782826"
+    }
+   ]
+  }
+ },
+ "Musterkombi": {
+  "kalenderjahre": {
+   "eintraege": [
+    {
+     "bis": "2024-12-31",
+     "energie_cent": 0,
+     "gesamt_cent": 12995,
+     "gesamt_ohne_wertverlust_cent": 0,
+     "jahr": 2024,
+     "je_km": "30.081019",
+     "je_monat": "23266.783088",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "versicherung": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "wartung": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      }
+     },
+     "km": 432,
+     "liter_ml": 0,
+     "real_l_100km": null,
+     "tage": 17,
+     "unterhalt_cent": 12995,
+     "unterhalt_ohne_wertverlust_cent": 0,
+     "von": "2024-12-15",
+     "wertverlust_cent": 12995
+    },
+    {
+     "bis": "2025-12-31",
+     "energie_cent": 171492,
+     "gesamt_cent": 568993,
+     "gesamt_ohne_wertverlust_cent": 291988,
+     "jahr": 2025,
+     "je_km": "38.733356",
+     "je_monat": "47448.560103",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 25737,
+       "gezahlt_cent": 27600
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3900,
+       "gezahlt_cent": 3900
+      },
+      "sonstiges": {
+       "angerechnet_cent": 4200,
+       "gezahlt_cent": 4200
+      },
+      "tanken": {
+       "angerechnet_cent": 171492,
+       "gezahlt_cent": 171492
+      },
+      "versicherung": {
+       "angerechnet_cent": 46159,
+       "gezahlt_cent": 48000
+      },
+      "wartung": {
+       "angerechnet_cent": 40500,
+       "gezahlt_cent": 40500
+      }
+     },
+     "km": 14690,
+     "liter_ml": 996335,
+     "real_l_100km": "6.617063",
+     "tage": 365,
+     "unterhalt_cent": 397501,
+     "unterhalt_ohne_wertverlust_cent": 120496,
+     "von": "2025-01-01",
+     "wertverlust_cent": 277005
+    },
+    {
+     "bis": "2026-12-25",
+     "energie_cent": 152048,
+     "gesamt_cent": 492592,
+     "gesamt_ohne_wertverlust_cent": 269057,
+     "jahr": 2026,
+     "je_km": "36.664831",
+     "je_monat": "41763.980501",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 1863,
+       "gezahlt_cent": 0
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": -6000,
+       "gezahlt_cent": -6000
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3100,
+       "gezahlt_cent": 3100
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 152048,
+       "gezahlt_cent": 152048
+      },
+      "versicherung": {
+       "angerechnet_cent": 50046,
+       "gezahlt_cent": 51000
+      },
+      "wartung": {
+       "angerechnet_cent": 68000,
+       "gezahlt_cent": 68000
+      }
+     },
+     "km": 13435,
+     "liter_ml": 886664,
+     "real_l_100km": "6.579090",
+     "tage": 359,
+     "unterhalt_cent": 340544,
+     "unterhalt_ohne_wertverlust_cent": 117009,
+     "von": "2026-01-01",
+     "wertverlust_cent": 223535
+    }
+   ]
+  },
+  "kennzahlen": {
+   "beendet": false,
+   "besitz_id": "fc390372-ce2b-51d2-afda-d4ef27d72513",
+   "fahrzeug_id": "e6410ea3-c0a4-57f7-b006-e9282001761d",
+   "hinweise": [],
+   "km": {
+    "fahrleistung_jahr": "14670.104430",
+    "fahrleistung_monat": "1222.508703",
+    "fahrleistung_tag": "40.164557",
+    "gefahren": 28557,
+    "km_aktuell": 63557,
+    "km_beginn": 35000,
+    "prognose_ende": null
+   },
+   "kosten": {
+    "energie_cent": 323540,
+    "gesamt_cent": 1074580,
+    "gesamt_ohne_wertverlust_cent": 561045,
+    "je_jahr": {
+     "energie": "159477.712551",
+     "gesamt": "529676.578947",
+     "gesamt_ohne_wertverlust": "276547.484818",
+     "unterhalt": "370198.866397",
+     "unterhalt_ohne_wertverlust": "117069.772267"
+    },
+    "je_km": {
+     "energie": "11.329621",
+     "gesamt": "37.629303",
+     "gesamt_ohne_wertverlust": "19.646496",
+     "unterhalt": "26.299681",
+     "unterhalt_ohne_wertverlust": "8.316875"
+    },
+    "je_monat": {
+     "energie": "13289.809379",
+     "gesamt": "44139.714912",
+     "gesamt_ohne_wertverlust": "23045.623735",
+     "unterhalt": "30849.905533",
+     "unterhalt_ohne_wertverlust": "9755.814356"
+    },
+    "je_tag": {
+     "energie": "436.626181",
+     "gesamt": "1450.175439",
+     "gesamt_ohne_wertverlust": "757.145749",
+     "unterhalt": "1013.549258",
+     "unterhalt_ohne_wertverlust": "320.519568"
+    },
+    "kategorien": {
+     "behoerde": {
+      "angerechnet_cent": 27600,
+      "gezahlt_cent": 27600
+     },
+     "dienstwagen": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "einnahme": {
+      "angerechnet_cent": -6000,
+      "gezahlt_cent": -6000
+     },
+     "einnahme_energie": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "leasing_miete": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "pflege": {
+      "angerechnet_cent": 7000,
+      "gezahlt_cent": 7000
+     },
+     "sonstiges": {
+      "angerechnet_cent": 4200,
+      "gezahlt_cent": 4200
+     },
+     "tanken": {
+      "angerechnet_cent": 323540,
+      "gezahlt_cent": 323540
+     },
+     "versicherung": {
+      "angerechnet_cent": 96205,
+      "gezahlt_cent": 99000
+     },
+     "wartung": {
+      "angerechnet_cent": 108500,
+      "gezahlt_cent": 108500
+     }
+    },
+    "offen_anzahl": 1,
+    "offen_summe_cent": 13600,
+    "unterhalt_cent": 751040,
+    "unterhalt_ohne_wertverlust_cent": 237505,
+    "wertverlust": {
+     "restwert_cent": 1636465,
+     "schaetzung": true,
+     "wertverlust_cent": 513535
+    }
+   },
+   "stichtag": "2026-12-25",
+   "verbrauch": {
+    "abweichung_l_100km": "0.197941",
+    "abweichung_prozent": "2.999646",
+    "anzeige_l_100km": "6.796738",
+    "max_segment": {
+     "anzeige": "7.1",
+     "betrag_cent": 7544,
+     "ende_id": "d1815029-7c59-5eb6-bba3-c8656f575466",
+     "gemerkt": false,
+     "km": 614,
+     "l_100km": "6.864007",
+     "menge_ml": 42145,
+     "start_id": "988e48d1-7448-546c-8429-4d0928830a1b"
+    },
+    "min_segment": {
+     "anzeige": "6.5",
+     "betrag_cent": 6312,
+     "ende_id": "3a16a19a-00b2-5193-ad78-10284939f66d",
+     "gemerkt": false,
+     "km": 593,
+     "l_100km": "6.335919",
+     "menge_ml": 37572,
+     "start_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36"
+    },
+    "preis_je_liter_cent": "171.821653",
+    "real_l_100km": "6.598797",
+    "segmente": [
+     {
+      "anzeige": "6.8",
+      "betrag_cent": 6550,
+      "ende_id": "988e48d1-7448-546c-8429-4d0928830a1b",
+      "gemerkt": false,
+      "km": 577,
+      "l_100km": "6.600000",
+      "menge_ml": 38082,
+      "start_id": "4103ed43-9593-5096-b6f9-fa183fd4e479"
+     },
+     {
+      "anzeige": "7.1",
+      "betrag_cent": 7544,
+      "ende_id": "d1815029-7c59-5eb6-bba3-c8656f575466",
+      "gemerkt": false,
+      "km": 614,
+      "l_100km": "6.864007",
+      "menge_ml": 42145,
+      "start_id": "988e48d1-7448-546c-8429-4d0928830a1b"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 7274,
+      "ende_id": "88d210c9-c631-57f5-954b-01c33f8e0339",
+      "gemerkt": false,
+      "km": 651,
+      "l_100km": "6.533948",
+      "menge_ml": 42536,
+      "start_id": "d1815029-7c59-5eb6-bba3-c8656f575466"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 13018,
+      "ende_id": "967d0fc5-cea8-5051-b691-0c8b4da7321e",
+      "gemerkt": false,
+      "km": 1133,
+      "l_100km": "6.627626",
+      "menge_ml": 75091,
+      "start_id": "88d210c9-c631-57f5-954b-01c33f8e0339"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7412,
+      "ende_id": "db21e397-4f81-5c1f-945d-0f5fe5d5f4a4",
+      "gemerkt": false,
+      "km": 622,
+      "l_100km": "6.731994",
+      "menge_ml": 41873,
+      "start_id": "967d0fc5-cea8-5051-b691-0c8b4da7321e"
+     },
+     {
+      "anzeige": "6.6",
+      "betrag_cent": 7130,
+      "ende_id": "5f8df8a0-3d78-531c-94a9-88e61f352d24",
+      "gemerkt": false,
+      "km": 659,
+      "l_100km": "6.401973",
+      "menge_ml": 42189,
+      "start_id": "db21e397-4f81-5c1f-945d-0f5fe5d5f4a4"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 6523,
+      "ende_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36",
+      "gemerkt": false,
+      "km": 556,
+      "l_100km": "6.666007",
+      "menge_ml": 37063,
+      "start_id": "5f8df8a0-3d78-531c-94a9-88e61f352d24"
+     },
+     {
+      "anzeige": "6.5",
+      "betrag_cent": 6312,
+      "ende_id": "3a16a19a-00b2-5193-ad78-10284939f66d",
+      "gemerkt": false,
+      "km": 593,
+      "l_100km": "6.335919",
+      "menge_ml": 37572,
+      "start_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36"
+     },
+     {
+      "anzeige": "6.8",
+      "betrag_cent": 7276,
+      "ende_id": "533325bf-aec1-5e24-ad2a-3889ff87cc4b",
+      "gemerkt": false,
+      "km": 630,
+      "l_100km": "6.600000",
+      "menge_ml": 41580,
+      "start_id": "3a16a19a-00b2-5193-ad78-10284939f66d"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 14106,
+      "ende_id": "42bb7a44-f648-5bf8-97b6-d5389c344aef",
+      "gemerkt": false,
+      "km": 1231,
+      "l_100km": "6.712835",
+      "menge_ml": 82635,
+      "start_id": "533325bf-aec1-5e24-ad2a-3889ff87cc4b"
+     },
+     {
+      "anzeige": "7.0",
+      "betrag_cent": 6782,
+      "ende_id": "87278c7b-9138-51e0-a772-a209feddcd4a",
+      "gemerkt": false,
+      "km": 601,
+      "l_100km": "6.798003",
+      "menge_ml": 40856,
+      "start_id": "42bb7a44-f648-5bf8-97b6-d5389c344aef"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 7139,
+      "ende_id": "8037acd4-3070-5732-970c-9fac4760b23a",
+      "gemerkt": false,
+      "km": 638,
+      "l_100km": "6.468025",
+      "menge_ml": 41266,
+      "start_id": "87278c7b-9138-51e0-a772-a209feddcd4a"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7498,
+      "ende_id": "20fdd46a-a039-5fac-9fd4-ff5c2cfc9b81",
+      "gemerkt": false,
+      "km": 675,
+      "l_100km": "6.732000",
+      "menge_ml": 45441,
+      "start_id": "8037acd4-3070-5732-970c-9fac4760b23a"
+     },
+     {
+      "anzeige": "6.6",
+      "betrag_cent": 6298,
+      "ende_id": "18af0f2c-2ab3-5be5-8daa-3655c0e1126e",
+      "gemerkt": false,
+      "km": 572,
+      "l_100km": "6.401923",
+      "menge_ml": 36619,
+      "start_id": "20fdd46a-a039-5fac-9fd4-ff5c2cfc9b81"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7267,
+      "ende_id": "887377fe-45f1-5b5c-ad71-ec264035be35",
+      "gemerkt": false,
+      "km": 609,
+      "l_100km": "6.666010",
+      "menge_ml": 40596,
+      "start_id": "18af0f2c-2ab3-5be5-8daa-3655c0e1126e"
+     },
+     {
+      "anzeige": "6.5",
+      "betrag_cent": 6999,
+      "ende_id": "aa249ec1-d42e-53f6-a88d-8a59bc3968ef",
+      "gemerkt": false,
+      "km": 646,
+      "l_100km": "6.336068",
+      "menge_ml": 40931,
+      "start_id": "887377fe-45f1-5b5c-ad71-ec264035be35"
+     },
+     {
+      "anzeige": "6.8",
+      "betrag_cent": 6379,
+      "ende_id": "04727b6b-985f-5f56-973f-4f1bfdc3e625",
+      "gemerkt": false,
+      "km": 543,
+      "l_100km": "6.600000",
+      "menge_ml": 35838,
+      "start_id": "aa249ec1-d42e-53f6-a88d-8a59bc3968ef"
+     },
+     {
+      "anzeige": "7.1",
+      "betrag_cent": 6768,
+      "ende_id": "6624d15b-0577-5a8d-b941-cf028b590f5d",
+      "gemerkt": false,
+      "km": 580,
+      "l_100km": "6.863966",
+      "menge_ml": 39811,
+      "start_id": "04727b6b-985f-5f56-973f-4f1bfdc3e625"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 7136,
+      "ende_id": "a10d2796-80e7-53ea-ae58-c959a9ff71d9",
+      "gemerkt": false,
+      "km": 617,
+      "l_100km": "6.534036",
+      "menge_ml": 40315,
+      "start_id": "6624d15b-0577-5a8d-b941-cf028b590f5d"
+     },
+     {
+      "anzeige": "7.0",
+      "betrag_cent": 7514,
+      "ende_id": "dcb3145c-ce05-5293-a225-5144d1b65aff",
+      "gemerkt": false,
+      "km": 654,
+      "l_100km": "6.798012",
+      "menge_ml": 44459,
+      "start_id": "a10d2796-80e7-53ea-ae58-c959a9ff71d9"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 6272,
+      "ende_id": "15004fc6-8810-5927-b4f3-f0a81ac7c32b",
+      "gemerkt": false,
+      "km": 551,
+      "l_100km": "6.468058",
+      "menge_ml": 35639,
+      "start_id": "dcb3145c-ce05-5293-a225-5144d1b65aff"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 6650,
+      "ende_id": "60a03520-d235-57ef-b50d-642c6f2274ae",
+      "gemerkt": false,
+      "km": 588,
+      "l_100km": "6.731973",
+      "menge_ml": 39584,
+      "start_id": "15004fc6-8810-5927-b4f3-f0a81ac7c32b"
+     },
+     {
+      "anzeige": "6.6",
+      "betrag_cent": 7002,
+      "ende_id": "1cfde60c-5058-574b-a327-cc87e1268b19",
+      "gemerkt": false,
+      "km": 625,
+      "l_100km": "6.401920",
+      "menge_ml": 40012,
+      "start_id": "60a03520-d235-57ef-b50d-642c6f2274ae"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7370,
+      "ende_id": "f08060c3-ac16-51f2-90ea-e01176e4a6ec",
+      "gemerkt": false,
+      "km": 662,
+      "l_100km": "6.666012",
+      "menge_ml": 44129,
+      "start_id": "1cfde60c-5058-574b-a327-cc87e1268b19"
+     },
+     {
+      "anzeige": "6.5",
+      "betrag_cent": 6163,
+      "ende_id": "0c2764d9-f354-519d-aad0-53f4ef0afc97",
+      "gemerkt": false,
+      "km": 559,
+      "l_100km": "6.335957",
+      "menge_ml": 35418,
+      "start_id": "f08060c3-ac16-51f2-90ea-e01176e4a6ec"
+     },
+     {
+      "anzeige": "7.1",
+      "betrag_cent": 14087,
+      "ende_id": "8663ce82-482d-5857-9905-b79238a50004",
+      "gemerkt": false,
+      "km": 1229,
+      "l_100km": "6.735964",
+      "menge_ml": 82785,
+      "start_id": "0c2764d9-f354-519d-aad0-53f4ef0afc97"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 7223,
+      "ende_id": "8260b9ff-2b10-5b3a-9a83-186be3722c6f",
+      "gemerkt": false,
+      "km": 670,
+      "l_100km": "6.534030",
+      "menge_ml": 43778,
+      "start_id": "8663ce82-482d-5857-9905-b79238a50004"
+     },
+     {
+      "anzeige": "7.0",
+      "betrag_cent": 6630,
+      "ende_id": "28514fe2-b973-5c5c-90ff-73cdbe011319",
+      "gemerkt": false,
+      "km": 567,
+      "l_100km": "6.798060",
+      "menge_ml": 38545,
+      "start_id": "8260b9ff-2b10-5b3a-9a83-186be3722c6f"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 6993,
+      "ende_id": "9e0cf726-74f1-53fe-abaf-4897ef83e3f6",
+      "gemerkt": false,
+      "km": 604,
+      "l_100km": "6.468046",
+      "menge_ml": 39067,
+      "start_id": "28514fe2-b973-5c5c-90ff-73cdbe011319"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7379,
+      "ende_id": "0c2bd20b-aee2-5ba7-9b7f-b5d4abef6049",
+      "gemerkt": false,
+      "km": 641,
+      "l_100km": "6.731981",
+      "menge_ml": 43152,
+      "start_id": "9e0cf726-74f1-53fe-abaf-4897ef83e3f6"
+     },
+     {
+      "anzeige": "6.6",
+      "betrag_cent": 7726,
+      "ende_id": "aefb6319-9498-5f6c-9f89-0506ea6bcab5",
+      "gemerkt": false,
+      "km": 678,
+      "l_100km": "6.402065",
+      "menge_ml": 43406,
+      "start_id": "0c2bd20b-aee2-5ba7-9b7f-b5d4abef6049"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 6516,
+      "ende_id": "85ca8e09-51cb-5f96-8466-0064d014c846",
+      "gemerkt": false,
+      "km": 575,
+      "l_100km": "6.666087",
+      "menge_ml": 38330,
+      "start_id": "aefb6319-9498-5f6c-9f89-0506ea6bcab5"
+     },
+     {
+      "anzeige": "6.5",
+      "betrag_cent": 6863,
+      "ende_id": "b543503a-1d20-50f6-a801-995558c0401d",
+      "gemerkt": false,
+      "km": 612,
+      "l_100km": "6.335948",
+      "menge_ml": 38776,
+      "start_id": "85ca8e09-51cb-5f96-8466-0064d014c846"
+     },
+     {
+      "anzeige": "6.8",
+      "betrag_cent": 7239,
+      "ende_id": "eca8e476-3e4b-5813-b243-58859c3a01df",
+      "gemerkt": false,
+      "km": 649,
+      "l_100km": "6.600000",
+      "menge_ml": 42834,
+      "start_id": "b543503a-1d20-50f6-a801-995558c0401d"
+     },
+     {
+      "anzeige": "7.1",
+      "betrag_cent": 6596,
+      "ende_id": "36ae341b-27ea-5fb2-9042-cf5e95b3a875",
+      "gemerkt": false,
+      "km": 546,
+      "l_100km": "6.863919",
+      "menge_ml": 37477,
+      "start_id": "eca8e476-3e4b-5813-b243-58859c3a01df"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 6400,
+      "ende_id": "3bab012b-625d-541e-ad1c-7ad9a1ceea5c",
+      "gemerkt": false,
+      "km": 583,
+      "l_100km": "6.533962",
+      "menge_ml": 38093,
+      "start_id": "36ae341b-27ea-5fb2-9042-cf5e95b3a875"
+     },
+     {
+      "anzeige": "7.0",
+      "betrag_cent": 7376,
+      "ende_id": "cde0db51-c9bb-544e-be70-d689d835b852",
+      "gemerkt": false,
+      "km": 620,
+      "l_100km": "6.798065",
+      "menge_ml": 42148,
+      "start_id": "3bab012b-625d-541e-ad1c-7ad9a1ceea5c"
+     },
+     {
+      "anzeige": "6.7",
+      "betrag_cent": 7097,
+      "ende_id": "1c078ce4-e103-53d7-a5cf-ecb9e30d4a8f",
+      "gemerkt": false,
+      "km": 657,
+      "l_100km": "6.468037",
+      "menge_ml": 42495,
+      "start_id": "cde0db51-c9bb-544e-be70-d689d835b852"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 6489,
+      "ende_id": "55c8b46e-a8e7-5d83-af71-3fdc1c96675f",
+      "gemerkt": false,
+      "km": 554,
+      "l_100km": "6.731949",
+      "menge_ml": 37295,
+      "start_id": "1c078ce4-e103-53d7-a5cf-ecb9e30d4a8f"
+     },
+     {
+      "anzeige": "6.6",
+      "betrag_cent": 6281,
+      "ende_id": "4f2321ec-5fa4-59b7-96fa-9ed75b75ffa8",
+      "gemerkt": false,
+      "km": 591,
+      "l_100km": "6.402030",
+      "menge_ml": 37836,
+      "start_id": "55c8b46e-a8e7-5d83-af71-3fdc1c96675f"
+     },
+     {
+      "anzeige": "6.9",
+      "betrag_cent": 7242,
+      "ende_id": "92b95856-ee1e-5b7e-8ba4-2f9ad688eb2d",
+      "gemerkt": false,
+      "km": 628,
+      "l_100km": "6.665924",
+      "menge_ml": 41862,
+      "start_id": "4f2321ec-5fa4-59b7-96fa-9ed75b75ffa8"
+     },
+     {
+      "anzeige": "6.8",
+      "betrag_cent": 13376,
+      "ende_id": "e66f0e68-a122-5270-bd57-b1a6dfc80886",
+      "gemerkt": false,
+      "km": 1227,
+      "l_100km": "6.456887",
+      "menge_ml": 79226,
+      "start_id": "92b95856-ee1e-5b7e-8ba4-2f9ad688eb2d"
+     }
+    ],
+    "vergleich_real_l_100km": "6.598797",
+    "zwischenstuecke": [
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "988e48d1-7448-546c-8429-4d0928830a1b",
+      "km": 577,
+      "l_100km": "6.600000",
+      "liter_ml": 38082,
+      "start_id": "4103ed43-9593-5096-b6f9-fa183fd4e479"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "d1815029-7c59-5eb6-bba3-c8656f575466",
+      "km": 614,
+      "l_100km": "6.864007",
+      "liter_ml": 42145,
+      "start_id": "988e48d1-7448-546c-8429-4d0928830a1b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "88d210c9-c631-57f5-954b-01c33f8e0339",
+      "km": 651,
+      "l_100km": "6.533948",
+      "liter_ml": 42536,
+      "start_id": "d1815029-7c59-5eb6-bba3-c8656f575466"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "b5528afe-861a-5a16-a18c-6e48143426f1",
+      "km": 548,
+      "l_100km": "6.781934",
+      "liter_ml": 37165,
+      "start_id": "88d210c9-c631-57f5-954b-01c33f8e0339"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "967d0fc5-cea8-5051-b691-0c8b4da7321e",
+      "km": 585,
+      "l_100km": "6.483077",
+      "liter_ml": 37926,
+      "start_id": "b5528afe-861a-5a16-a18c-6e48143426f1"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "db21e397-4f81-5c1f-945d-0f5fe5d5f4a4",
+      "km": 622,
+      "l_100km": "6.731994",
+      "liter_ml": 41873,
+      "start_id": "967d0fc5-cea8-5051-b691-0c8b4da7321e"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "5f8df8a0-3d78-531c-94a9-88e61f352d24",
+      "km": 659,
+      "l_100km": "6.401973",
+      "liter_ml": 42189,
+      "start_id": "db21e397-4f81-5c1f-945d-0f5fe5d5f4a4"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36",
+      "km": 556,
+      "l_100km": "6.666007",
+      "liter_ml": 37063,
+      "start_id": "5f8df8a0-3d78-531c-94a9-88e61f352d24"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "3a16a19a-00b2-5193-ad78-10284939f66d",
+      "km": 593,
+      "l_100km": "6.335919",
+      "liter_ml": 37572,
+      "start_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "533325bf-aec1-5e24-ad2a-3889ff87cc4b",
+      "km": 630,
+      "l_100km": "6.600000",
+      "liter_ml": 41580,
+      "start_id": "3a16a19a-00b2-5193-ad78-10284939f66d"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "9e99be6d-ead9-535d-b6b6-db6f75dfd969",
+      "km": 667,
+      "l_100km": "6.883958",
+      "liter_ml": 45916,
+      "start_id": "533325bf-aec1-5e24-ad2a-3889ff87cc4b"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "42bb7a44-f648-5bf8-97b6-d5389c344aef",
+      "km": 564,
+      "l_100km": "6.510461",
+      "liter_ml": 36719,
+      "start_id": "9e99be6d-ead9-535d-b6b6-db6f75dfd969"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "87278c7b-9138-51e0-a772-a209feddcd4a",
+      "km": 601,
+      "l_100km": "6.798003",
+      "liter_ml": 40856,
+      "start_id": "42bb7a44-f648-5bf8-97b6-d5389c344aef"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8037acd4-3070-5732-970c-9fac4760b23a",
+      "km": 638,
+      "l_100km": "6.468025",
+      "liter_ml": 41266,
+      "start_id": "87278c7b-9138-51e0-a772-a209feddcd4a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "20fdd46a-a039-5fac-9fd4-ff5c2cfc9b81",
+      "km": 675,
+      "l_100km": "6.732000",
+      "liter_ml": 45441,
+      "start_id": "8037acd4-3070-5732-970c-9fac4760b23a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "18af0f2c-2ab3-5be5-8daa-3655c0e1126e",
+      "km": 572,
+      "l_100km": "6.401923",
+      "liter_ml": 36619,
+      "start_id": "20fdd46a-a039-5fac-9fd4-ff5c2cfc9b81"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "887377fe-45f1-5b5c-ad71-ec264035be35",
+      "km": 609,
+      "l_100km": "6.666010",
+      "liter_ml": 40596,
+      "start_id": "18af0f2c-2ab3-5be5-8daa-3655c0e1126e"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "aa249ec1-d42e-53f6-a88d-8a59bc3968ef",
+      "km": 646,
+      "l_100km": "6.336068",
+      "liter_ml": 40931,
+      "start_id": "887377fe-45f1-5b5c-ad71-ec264035be35"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "04727b6b-985f-5f56-973f-4f1bfdc3e625",
+      "km": 543,
+      "l_100km": "6.600000",
+      "liter_ml": 35838,
+      "start_id": "aa249ec1-d42e-53f6-a88d-8a59bc3968ef"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6624d15b-0577-5a8d-b941-cf028b590f5d",
+      "km": 580,
+      "l_100km": "6.863966",
+      "liter_ml": 39811,
+      "start_id": "04727b6b-985f-5f56-973f-4f1bfdc3e625"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a10d2796-80e7-53ea-ae58-c959a9ff71d9",
+      "km": 617,
+      "l_100km": "6.534036",
+      "liter_ml": 40315,
+      "start_id": "6624d15b-0577-5a8d-b941-cf028b590f5d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "dcb3145c-ce05-5293-a225-5144d1b65aff",
+      "km": 654,
+      "l_100km": "6.798012",
+      "liter_ml": 44459,
+      "start_id": "a10d2796-80e7-53ea-ae58-c959a9ff71d9"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "15004fc6-8810-5927-b4f3-f0a81ac7c32b",
+      "km": 551,
+      "l_100km": "6.468058",
+      "liter_ml": 35639,
+      "start_id": "dcb3145c-ce05-5293-a225-5144d1b65aff"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "60a03520-d235-57ef-b50d-642c6f2274ae",
+      "km": 588,
+      "l_100km": "6.731973",
+      "liter_ml": 39584,
+      "start_id": "15004fc6-8810-5927-b4f3-f0a81ac7c32b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1cfde60c-5058-574b-a327-cc87e1268b19",
+      "km": 625,
+      "l_100km": "6.401920",
+      "liter_ml": 40012,
+      "start_id": "60a03520-d235-57ef-b50d-642c6f2274ae"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "f08060c3-ac16-51f2-90ea-e01176e4a6ec",
+      "km": 662,
+      "l_100km": "6.666012",
+      "liter_ml": 44129,
+      "start_id": "1cfde60c-5058-574b-a327-cc87e1268b19"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "0c2764d9-f354-519d-aad0-53f4ef0afc97",
+      "km": 559,
+      "l_100km": "6.335957",
+      "liter_ml": 35418,
+      "start_id": "f08060c3-ac16-51f2-90ea-e01176e4a6ec"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "7af617ef-2cdb-53e5-ae24-f467230512e1",
+      "km": 596,
+      "l_100km": "6.616779",
+      "liter_ml": 39436,
+      "start_id": "0c2764d9-f354-519d-aad0-53f4ef0afc97"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "8663ce82-482d-5857-9905-b79238a50004",
+      "km": 633,
+      "l_100km": "6.848183",
+      "liter_ml": 43349,
+      "start_id": "7af617ef-2cdb-53e5-ae24-f467230512e1"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8260b9ff-2b10-5b3a-9a83-186be3722c6f",
+      "km": 670,
+      "l_100km": "6.534030",
+      "liter_ml": 43778,
+      "start_id": "8663ce82-482d-5857-9905-b79238a50004"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "28514fe2-b973-5c5c-90ff-73cdbe011319",
+      "km": 567,
+      "l_100km": "6.798060",
+      "liter_ml": 38545,
+      "start_id": "8260b9ff-2b10-5b3a-9a83-186be3722c6f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "9e0cf726-74f1-53fe-abaf-4897ef83e3f6",
+      "km": 604,
+      "l_100km": "6.468046",
+      "liter_ml": 39067,
+      "start_id": "28514fe2-b973-5c5c-90ff-73cdbe011319"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "0c2bd20b-aee2-5ba7-9b7f-b5d4abef6049",
+      "km": 641,
+      "l_100km": "6.731981",
+      "liter_ml": 43152,
+      "start_id": "9e0cf726-74f1-53fe-abaf-4897ef83e3f6"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "aefb6319-9498-5f6c-9f89-0506ea6bcab5",
+      "km": 678,
+      "l_100km": "6.402065",
+      "liter_ml": 43406,
+      "start_id": "0c2bd20b-aee2-5ba7-9b7f-b5d4abef6049"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "85ca8e09-51cb-5f96-8466-0064d014c846",
+      "km": 575,
+      "l_100km": "6.666087",
+      "liter_ml": 38330,
+      "start_id": "aefb6319-9498-5f6c-9f89-0506ea6bcab5"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "b543503a-1d20-50f6-a801-995558c0401d",
+      "km": 612,
+      "l_100km": "6.335948",
+      "liter_ml": 38776,
+      "start_id": "85ca8e09-51cb-5f96-8466-0064d014c846"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "eca8e476-3e4b-5813-b243-58859c3a01df",
+      "km": 649,
+      "l_100km": "6.600000",
+      "liter_ml": 42834,
+      "start_id": "b543503a-1d20-50f6-a801-995558c0401d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "36ae341b-27ea-5fb2-9042-cf5e95b3a875",
+      "km": 546,
+      "l_100km": "6.863919",
+      "liter_ml": 37477,
+      "start_id": "eca8e476-3e4b-5813-b243-58859c3a01df"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "3bab012b-625d-541e-ad1c-7ad9a1ceea5c",
+      "km": 583,
+      "l_100km": "6.533962",
+      "liter_ml": 38093,
+      "start_id": "36ae341b-27ea-5fb2-9042-cf5e95b3a875"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "cde0db51-c9bb-544e-be70-d689d835b852",
+      "km": 620,
+      "l_100km": "6.798065",
+      "liter_ml": 42148,
+      "start_id": "3bab012b-625d-541e-ad1c-7ad9a1ceea5c"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1c078ce4-e103-53d7-a5cf-ecb9e30d4a8f",
+      "km": 657,
+      "l_100km": "6.468037",
+      "liter_ml": 42495,
+      "start_id": "cde0db51-c9bb-544e-be70-d689d835b852"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "55c8b46e-a8e7-5d83-af71-3fdc1c96675f",
+      "km": 554,
+      "l_100km": "6.731949",
+      "liter_ml": 37295,
+      "start_id": "1c078ce4-e103-53d7-a5cf-ecb9e30d4a8f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "4f2321ec-5fa4-59b7-96fa-9ed75b75ffa8",
+      "km": 591,
+      "l_100km": "6.402030",
+      "liter_ml": 37836,
+      "start_id": "55c8b46e-a8e7-5d83-af71-3fdc1c96675f"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "92b95856-ee1e-5b7e-8ba4-2f9ad688eb2d",
+      "km": 628,
+      "l_100km": "6.665924",
+      "liter_ml": 41862,
+      "start_id": "4f2321ec-5fa4-59b7-96fa-9ed75b75ffa8"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "82f43e6f-bccd-5b9a-8ac2-c24ae92c1c86",
+      "km": 665,
+      "l_100km": "6.363008",
+      "liter_ml": 42314,
+      "start_id": "92b95856-ee1e-5b7e-8ba4-2f9ad688eb2d"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "e66f0e68-a122-5270-bd57-b1a6dfc80886",
+      "km": 562,
+      "l_100km": "6.567972",
+      "liter_ml": 36912,
+      "start_id": "82f43e6f-bccd-5b9a-8ac2-c24ae92c1c86"
+     }
+    ]
+   },
+   "zeit": {
+    "besitzmonate": [
+     24,
+     11
+    ],
+    "besitztage": 741
+   }
+  },
+  "tankungsliste": {
+   "eintraege": [
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.990939",
+     "gefahren": 540,
+     "l_100km": null,
+     "nummer": 1,
+     "tankung_id": "4103ed43-9593-5096-b6f9-fa183fd4e479"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.997269",
+     "gefahren": 577,
+     "l_100km": "6.600000",
+     "nummer": 2,
+     "tankung_id": "988e48d1-7448-546c-8429-4d0928830a1b"
+    },
+    {
+     "abweichung": "0.235993",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.001068",
+     "gefahren": 614,
+     "l_100km": "6.864007",
+     "nummer": 3,
+     "tankung_id": "d1815029-7c59-5eb6-bba3-c8656f575466"
+    },
+    {
+     "abweichung": "0.166052",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.008087",
+     "gefahren": 651,
+     "l_100km": "6.533948",
+     "nummer": 4,
+     "tankung_id": "88d210c9-c631-57f5-954b-01c33f8e0339"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.988315",
+     "gefahren": 548,
+     "l_100km": "6.781934",
+     "nummer": 5,
+     "tankung_id": "b5528afe-861a-5a16-a18c-6e48143426f1"
+    },
+    {
+     "abweichung": "0.072374",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.990328",
+     "gefahren": 585,
+     "l_100km": "6.627626",
+     "nummer": 6,
+     "tankung_id": "967d0fc5-cea8-5051-b691-0c8b4da7321e"
+    },
+    {
+     "abweichung": "0.168006",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.011439",
+     "gefahren": 622,
+     "l_100km": "6.731994",
+     "nummer": 7,
+     "tankung_id": "db21e397-4f81-5c1f-945d-0f5fe5d5f4a4"
+    },
+    {
+     "abweichung": "0.198027",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.001398",
+     "gefahren": 659,
+     "l_100km": "6.401973",
+     "nummer": 8,
+     "tankung_id": "5f8df8a0-3d78-531c-94a9-88e61f352d24"
+    },
+    {
+     "abweichung": "0.233993",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "175.997626",
+     "gefahren": 556,
+     "l_100km": "6.666007",
+     "nummer": 9,
+     "tankung_id": "425a8784-170d-58ab-8ae6-1ea16ddb2f36"
+    },
+    {
+     "abweichung": "0.164081",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.997445",
+     "gefahren": 593,
+     "l_100km": "6.335919",
+     "nummer": 10,
+     "tankung_id": "3a16a19a-00b2-5193-ad78-10284939f66d"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "174.987975",
+     "gefahren": 630,
+     "l_100km": "6.600000",
+     "nummer": 11,
+     "tankung_id": "533325bf-aec1-5e24-ad2a-3889ff87cc4b"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.000719",
+     "gefahren": 667,
+     "l_100km": "6.883958",
+     "nummer": 12,
+     "tankung_id": "9e99be6d-ead9-535d-b6b6-db6f75dfd969"
+    },
+    {
+     "abweichung": "-0.012835",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "173.997575",
+     "gefahren": 564,
+     "l_100km": "6.712835",
+     "nummer": 13,
+     "tankung_id": "42bb7a44-f648-5bf8-97b6-d5389c344aef"
+    },
+    {
+     "abweichung": "0.201997",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "165.997650",
+     "gefahren": 601,
+     "l_100km": "6.798003",
+     "nummer": 14,
+     "tankung_id": "87278c7b-9138-51e0-a772-a209feddcd4a"
+    },
+    {
+     "abweichung": "0.231975",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "172.999564",
+     "gefahren": 638,
+     "l_100km": "6.468025",
+     "nummer": 15,
+     "tankung_id": "8037acd4-3070-5732-970c-9fac4760b23a"
+    },
+    {
+     "abweichung": "0.168000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "165.005172",
+     "gefahren": 675,
+     "l_100km": "6.732000",
+     "nummer": 16,
+     "tankung_id": "20fdd46a-a039-5fac-9fd4-ff5c2cfc9b81"
+    },
+    {
+     "abweichung": "0.198077",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.987220",
+     "gefahren": 572,
+     "l_100km": "6.401923",
+     "nummer": 17,
+     "tankung_id": "18af0f2c-2ab3-5be5-8daa-3655c0e1126e"
+    },
+    {
+     "abweichung": "0.233990",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.007784",
+     "gefahren": 609,
+     "l_100km": "6.666010",
+     "nummer": 18,
+     "tankung_id": "887377fe-45f1-5b5c-ad71-ec264035be35"
+    },
+    {
+     "abweichung": "0.163932",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "170.995089",
+     "gefahren": 646,
+     "l_100km": "6.336068",
+     "nummer": 19,
+     "tankung_id": "aa249ec1-d42e-53f6-a88d-8a59bc3968ef"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.995424",
+     "gefahren": 543,
+     "l_100km": "6.600000",
+     "nummer": 20,
+     "tankung_id": "04727b6b-985f-5f56-973f-4f1bfdc3e625"
+    },
+    {
+     "abweichung": "0.236034",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "170.003265",
+     "gefahren": 580,
+     "l_100km": "6.863966",
+     "nummer": 21,
+     "tankung_id": "6624d15b-0577-5a8d-b941-cf028b590f5d"
+    },
+    {
+     "abweichung": "0.165964",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.006077",
+     "gefahren": 617,
+     "l_100km": "6.534036",
+     "nummer": 22,
+     "tankung_id": "a10d2796-80e7-53ea-ae58-c959a9ff71d9"
+    },
+    {
+     "abweichung": "0.201988",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.009649",
+     "gefahren": 654,
+     "l_100km": "6.798012",
+     "nummer": 23,
+     "tankung_id": "dcb3145c-ce05-5293-a225-5144d1b65aff"
+    },
+    {
+     "abweichung": "0.231942",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "175.986981",
+     "gefahren": 551,
+     "l_100km": "6.468058",
+     "nummer": 24,
+     "tankung_id": "15004fc6-8810-5927-b4f3-f0a81ac7c32b"
+    },
+    {
+     "abweichung": "0.168027",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.997171",
+     "gefahren": 588,
+     "l_100km": "6.731973",
+     "nummer": 25,
+     "tankung_id": "60a03520-d235-57ef-b50d-642c6f2274ae"
+    },
+    {
+     "abweichung": "0.198080",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "174.997501",
+     "gefahren": 625,
+     "l_100km": "6.401920",
+     "nummer": 26,
+     "tankung_id": "1cfde60c-5058-574b-a327-cc87e1268b19"
+    },
+    {
+     "abweichung": "0.233988",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.010356",
+     "gefahren": 662,
+     "l_100km": "6.666012",
+     "nummer": 27,
+     "tankung_id": "f08060c3-ac16-51f2-90ea-e01176e4a6ec"
+    },
+    {
+     "abweichung": "0.164043",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "174.007567",
+     "gefahren": 559,
+     "l_100km": "6.335957",
+     "nummer": 28,
+     "tankung_id": "0c2764d9-f354-519d-aad0-53f4ef0afc97"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "165.988755",
+     "gefahren": 596,
+     "l_100km": "6.616779",
+     "nummer": 29,
+     "tankung_id": "7af617ef-2cdb-53e5-ae24-f467230512e1"
+    },
+    {
+     "abweichung": "0.364036",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "172.992361",
+     "gefahren": 633,
+     "l_100km": "6.735964",
+     "nummer": 30,
+     "tankung_id": "8663ce82-482d-5857-9905-b79238a50004"
+    },
+    {
+     "abweichung": "0.165970",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.991548",
+     "gefahren": 670,
+     "l_100km": "6.534030",
+     "nummer": 31,
+     "tankung_id": "8260b9ff-2b10-5b3a-9a83-186be3722c6f"
+    },
+    {
+     "abweichung": "0.201940",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "172.006745",
+     "gefahren": 567,
+     "l_100km": "6.798060",
+     "nummer": 32,
+     "tankung_id": "28514fe2-b973-5c5c-90ff-73cdbe011319"
+    },
+    {
+     "abweichung": "0.231954",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "179.000179",
+     "gefahren": 604,
+     "l_100km": "6.468046",
+     "nummer": 33,
+     "tankung_id": "9e0cf726-74f1-53fe-abaf-4897ef83e3f6"
+    },
+    {
+     "abweichung": "0.168019",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.000185",
+     "gefahren": 641,
+     "l_100km": "6.731981",
+     "nummer": 34,
+     "tankung_id": "0c2bd20b-aee2-5ba7-9b7f-b5d4abef6049"
+    },
+    {
+     "abweichung": "0.197935",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "177.993826",
+     "gefahren": 678,
+     "l_100km": "6.402065",
+     "nummer": 35,
+     "tankung_id": "aefb6319-9498-5f6c-9f89-0506ea6bcab5"
+    },
+    {
+     "abweichung": "0.233913",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.997391",
+     "gefahren": 575,
+     "l_100km": "6.666087",
+     "nummer": 36,
+     "tankung_id": "85ca8e09-51cb-5f96-8466-0064d014c846"
+    },
+    {
+     "abweichung": "0.164052",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "176.990922",
+     "gefahren": 612,
+     "l_100km": "6.335948",
+     "nummer": 37,
+     "tankung_id": "b543503a-1d20-50f6-a801-995558c0401d"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.001261",
+     "gefahren": 649,
+     "l_100km": "6.600000",
+     "nummer": 38,
+     "tankung_id": "eca8e476-3e4b-5813-b243-58859c3a01df"
+    },
+    {
+     "abweichung": "0.236081",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "176.001281",
+     "gefahren": 546,
+     "l_100km": "6.863919",
+     "nummer": 39,
+     "tankung_id": "36ae341b-27ea-5fb2-9042-cf5e95b3a875"
+    },
+    {
+     "abweichung": "0.166038",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "168.009871",
+     "gefahren": 583,
+     "l_100km": "6.533962",
+     "nummer": 40,
+     "tankung_id": "3bab012b-625d-541e-ad1c-7ad9a1ceea5c"
+    },
+    {
+     "abweichung": "0.201935",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "175.002373",
+     "gefahren": 620,
+     "l_100km": "6.798065",
+     "nummer": 41,
+     "tankung_id": "cde0db51-c9bb-544e-be70-d689d835b852"
+    },
+    {
+     "abweichung": "0.231963",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.007883",
+     "gefahren": 657,
+     "l_100km": "6.468037",
+     "nummer": 42,
+     "tankung_id": "1c078ce4-e103-53d7-a5cf-ecb9e30d4a8f"
+    },
+    {
+     "abweichung": "0.168051",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "173.991152",
+     "gefahren": 554,
+     "l_100km": "6.731949",
+     "nummer": 43,
+     "tankung_id": "55c8b46e-a8e7-5d83-af71-3fdc1c96675f"
+    },
+    {
+     "abweichung": "0.197970",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "166.005920",
+     "gefahren": 591,
+     "l_100km": "6.402030",
+     "nummer": 44,
+     "tankung_id": "4f2321ec-5fa4-59b7-96fa-9ed75b75ffa8"
+    },
+    {
+     "abweichung": "0.234076",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "172.996990",
+     "gefahren": 628,
+     "l_100km": "6.665924",
+     "nummer": 45,
+     "tankung_id": "92b95856-ee1e-5b7e-8ba4-2f9ad688eb2d"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.991344",
+     "gefahren": 665,
+     "l_100km": "6.363008",
+     "nummer": 46,
+     "tankung_id": "82f43e6f-bccd-5b9a-8ac2-c24ae92c1c86"
+    },
+    {
+     "abweichung": "0.343113",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "172.003133",
+     "gefahren": 562,
+     "l_100km": "6.456887",
+     "nummer": 47,
+     "tankung_id": "e66f0e68-a122-5270-bd57-b1a6dfc80886"
+    }
+   ]
+  },
+  "verlauf": {
+   "eintraege": [
+    {
+     "datum": "2025-02-28",
+     "gefahren": 2382,
+     "gesamt_cent": 95380,
+     "gesamt_ohne_wertverlust_cent": 34466,
+     "je_km": "40.041982",
+     "je_km_ohne_wertverlust": "14.469353"
+    },
+    {
+     "datum": "2025-03-31",
+     "gefahren": 3515,
+     "gesamt_cent": 163307,
+     "gesamt_ohne_wertverlust_cent": 77216,
+     "je_km": "46.460028",
+     "je_km_ohne_wertverlust": "21.967568"
+    },
+    {
+     "datum": "2025-04-30",
+     "gefahren": 4796,
+     "gesamt_cent": 215278,
+     "gesamt_ohne_wertverlust_cent": 104821,
+     "je_km": "44.886989",
+     "je_km_ohne_wertverlust": "21.855922"
+    },
+    {
+     "datum": "2025-05-31",
+     "gefahren": 5945,
+     "gesamt_cent": 258522,
+     "gesamt_ohne_wertverlust_cent": 122887,
+     "je_km": "43.485618",
+     "je_km_ohne_wertverlust": "20.670648"
+    },
+    {
+     "datum": "2025-06-30",
+     "gefahren": 7242,
+     "gesamt_cent": 301726,
+     "gesamt_ohne_wertverlust_cent": 141726,
+     "je_km": "41.663353",
+     "je_km_ohne_wertverlust": "19.570008"
+    },
+    {
+     "datum": "2025-07-31",
+     "gefahren": 8407,
+     "gesamt_cent": 344548,
+     "gesamt_ohne_wertverlust_cent": 162646,
+     "je_km": "40.983466",
+     "je_km_ohne_wertverlust": "19.346497"
+    },
+    {
+     "datum": "2025-08-31",
+     "gefahren": 9720,
+     "gesamt_cent": 390519,
+     "gesamt_ohne_wertverlust_cent": 186715,
+     "je_km": "40.176852",
+     "je_km_ohne_wertverlust": "19.209362"
+    },
+    {
+     "datum": "2025-09-30",
+     "gefahren": 10906,
+     "gesamt_cent": 444343,
+     "gesamt_ohne_wertverlust_cent": 219343,
+     "je_km": "40.742986",
+     "je_km_ohne_wertverlust": "20.112140"
+    },
+    {
+     "datum": "2025-10-31",
+     "gefahren": 12670,
+     "gesamt_cent": 499623,
+     "gesamt_ohne_wertverlust_cent": 252721,
+     "je_km": "39.433544",
+     "je_km_ohne_wertverlust": "19.946409"
+    },
+    {
+     "datum": "2025-11-30",
+     "gefahren": 13941,
+     "gesamt_cent": 541932,
+     "gesamt_ohne_wertverlust_cent": 273834,
+     "je_km": "38.873252",
+     "je_km_ohne_wertverlust": "19.642350"
+    },
+    {
+     "datum": "2025-12-31",
+     "gefahren": 15080,
+     "gesamt_cent": 581988,
+     "gesamt_ohne_wertverlust_cent": 291988,
+     "je_km": "38.593369",
+     "je_km_ohne_wertverlust": "19.362599"
+    },
+    {
+     "datum": "2026-01-31",
+     "gefahren": 16367,
+     "gesamt_cent": 621106,
+     "gesamt_ohne_wertverlust_cent": 311731,
+     "je_km": "37.948677",
+     "je_km_ohne_wertverlust": "19.046313"
+    },
+    {
+     "datum": "2026-02-28",
+     "gefahren": 17522,
+     "gesamt_cent": 654940,
+     "gesamt_ohne_wertverlust_cent": 328065,
+     "je_km": "37.378153",
+     "je_km_ohne_wertverlust": "18.723034"
+    },
+    {
+     "datum": "2026-03-31",
+     "gefahren": 18825,
+     "gesamt_cent": 720206,
+     "gesamt_ohne_wertverlust_cent": 373956,
+     "je_km": "38.257955",
+     "je_km_ohne_wertverlust": "19.864861"
+    },
+    {
+     "datum": "2026-04-30",
+     "gefahren": 19996,
+     "gesamt_cent": 764771,
+     "gesamt_ohne_wertverlust_cent": 399771,
+     "je_km": "38.246199",
+     "je_km_ohne_wertverlust": "19.992549"
+    },
+    {
+     "datum": "2026-05-31",
+     "gefahren": 21315,
+     "gesamt_cent": 805082,
+     "gesamt_ohne_wertverlust_cent": 420707,
+     "je_km": "37.770678",
+     "je_km_ohne_wertverlust": "19.737603"
+    },
+    {
+     "datum": "2026-06-30",
+     "gefahren": 22502,
+     "gesamt_cent": 867603,
+     "gesamt_ohne_wertverlust_cent": 464478,
+     "je_km": "38.556706",
+     "je_km_ohne_wertverlust": "20.641632"
+    },
+    {
+     "datum": "2026-07-31",
+     "gefahren": 23697,
+     "gesamt_cent": 899145,
+     "gesamt_ohne_wertverlust_cent": 476645,
+     "je_km": "37.943411",
+     "je_km_ohne_wertverlust": "20.114149"
+    },
+    {
+     "datum": "2026-08-31",
+     "gefahren": 24900,
+     "gesamt_cent": 936627,
+     "gesamt_ohne_wertverlust_cent": 494752,
+     "je_km": "37.615542",
+     "je_km_ohne_wertverlust": "19.869558"
+    },
+    {
+     "datum": "2026-09-30",
+     "gefahren": 26111,
+     "gesamt_cent": 974755,
+     "gesamt_ohne_wertverlust_cent": 514130,
+     "je_km": "37.331201",
+     "je_km_ohne_wertverlust": "19.690169"
+    },
+    {
+     "datum": "2026-10-31",
+     "gefahren": 27330,
+     "gesamt_cent": 1019985,
+     "gesamt_ohne_wertverlust_cent": 539985,
+     "je_km": "37.321076",
+     "je_km_ohne_wertverlust": "19.757958"
+    },
+    {
+     "datum": "2026-11-30",
+     "gefahren": 28557,
+     "gesamt_cent": 1055928,
+     "gesamt_ohne_wertverlust_cent": 557552,
+     "je_km": "36.976153",
+     "je_km_ohne_wertverlust": "19.524180"
+    },
+    {
+     "datum": "2026-12-25",
+     "gefahren": 28557,
+     "gesamt_cent": 1074580,
+     "gesamt_ohne_wertverlust_cent": 561045,
+     "je_km": "37.629303",
+     "je_km_ohne_wertverlust": "19.646496"
+    }
+   ]
+  }
+ },
+ "Stadtflitzer": {
+  "kalenderjahre": {
+   "eintraege": [
+    {
+     "bis": "2025-12-31",
+     "energie_cent": 103342,
+     "gesamt_cent": 436071,
+     "gesamt_ohne_wertverlust_cent": 226071,
+     "jahr": 2025,
+     "je_km": "35.277971",
+     "je_monat": "36767.066655",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 25737,
+       "gezahlt_cent": 27600
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3900,
+       "gezahlt_cent": 3900
+      },
+      "sonstiges": {
+       "angerechnet_cent": 4200,
+       "gezahlt_cent": 4200
+      },
+      "tanken": {
+       "angerechnet_cent": 103342,
+       "gezahlt_cent": 103342
+      },
+      "versicherung": {
+       "angerechnet_cent": 46159,
+       "gezahlt_cent": 48000
+      },
+      "wartung": {
+       "angerechnet_cent": 42733,
+       "gezahlt_cent": 42733
+      }
+     },
+     "km": 12361,
+     "liter_ml": 629588,
+     "real_l_100km": "5.114046",
+     "tage": 361,
+     "unterhalt_cent": 332729,
+     "unterhalt_ohne_wertverlust_cent": 122729,
+     "von": "2025-01-05",
+     "wertverlust_cent": 210000
+    },
+    {
+     "bis": "2026-12-25",
+     "energie_cent": 90017,
+     "gesamt_cent": 362353,
+     "gesamt_ohne_wertverlust_cent": 208269,
+     "jahr": 2026,
+     "je_km": "33.738641",
+     "je_monat": "30721.781163",
+     "kategorien": {
+      "behoerde": {
+       "angerechnet_cent": 1863,
+       "gezahlt_cent": 0
+      },
+      "dienstwagen": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "einnahme": {
+       "angerechnet_cent": -6000,
+       "gezahlt_cent": -6000
+      },
+      "einnahme_energie": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "leasing_miete": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "pflege": {
+       "angerechnet_cent": 3100,
+       "gezahlt_cent": 3100
+      },
+      "sonstiges": {
+       "angerechnet_cent": 0,
+       "gezahlt_cent": 0
+      },
+      "tanken": {
+       "angerechnet_cent": 90017,
+       "gezahlt_cent": 90017
+      },
+      "versicherung": {
+       "angerechnet_cent": 50046,
+       "gezahlt_cent": 51000
+      },
+      "wartung": {
+       "angerechnet_cent": 69243,
+       "gezahlt_cent": 69243
+      }
+     },
+     "km": 10740,
+     "liter_ml": 549070,
+     "real_l_100km": "5.098143",
+     "tage": 359,
+     "unterhalt_cent": 272336,
+     "unterhalt_ohne_wertverlust_cent": 118252,
+     "von": "2026-01-01",
+     "wertverlust_cent": 154084
+    }
+   ]
+  },
+  "kennzahlen": {
+   "beendet": false,
+   "besitz_id": "e3fb001b-400a-54fc-b47b-9891a26c7639",
+   "fahrzeug_id": "44e2d2c1-2dcb-5097-b7e4-d3b71ee01998",
+   "hinweise": [],
+   "km": {
+    "fahrleistung_jahr": "12408.294485",
+    "fahrleistung_monat": "1034.024540",
+    "fahrleistung_tag": "33.972059",
+    "gefahren": 23101,
+    "km_aktuell": 85101,
+    "km_beginn": 62000,
+    "prognose_ende": null
+   },
+   "kosten": {
+    "energie_cent": 193359,
+    "gesamt_cent": 798424,
+    "gesamt_ohne_wertverlust_cent": 434340,
+    "je_jahr": {
+     "energie": "98089.409375",
+     "gesamt": "405033.841667",
+     "gesamt_ohne_wertverlust": "220337.062500",
+     "unterhalt": "306944.432292",
+     "unterhalt_ohne_wertverlust": "122247.653125"
+    },
+    "je_km": {
+     "energie": "8.370157",
+     "gesamt": "34.562313",
+     "gesamt_ohne_wertverlust": "18.801783",
+     "unterhalt": "26.192156",
+     "unterhalt_ohne_wertverlust": "10.431626"
+    },
+    "je_monat": {
+     "energie": "8174.117448",
+     "gesamt": "33752.820139",
+     "gesamt_ohne_wertverlust": "18361.421875",
+     "unterhalt": "25578.702691",
+     "unterhalt_ohne_wertverlust": "10187.304427"
+    },
+    "je_tag": {
+     "energie": "268.554167",
+     "gesamt": "1108.922222",
+     "gesamt_ohne_wertverlust": "603.250000",
+     "unterhalt": "840.368056",
+     "unterhalt_ohne_wertverlust": "334.695833"
+    },
+    "kategorien": {
+     "behoerde": {
+      "angerechnet_cent": 27600,
+      "gezahlt_cent": 27600
+     },
+     "dienstwagen": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "einnahme": {
+      "angerechnet_cent": -6000,
+      "gezahlt_cent": -6000
+     },
+     "einnahme_energie": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "leasing_miete": {
+      "angerechnet_cent": 0,
+      "gezahlt_cent": 0
+     },
+     "pflege": {
+      "angerechnet_cent": 7000,
+      "gezahlt_cent": 7000
+     },
+     "sonstiges": {
+      "angerechnet_cent": 4200,
+      "gezahlt_cent": 4200
+     },
+     "tanken": {
+      "angerechnet_cent": 193359,
+      "gezahlt_cent": 193359
+     },
+     "versicherung": {
+      "angerechnet_cent": 96205,
+      "gezahlt_cent": 99000
+     },
+     "wartung": {
+      "angerechnet_cent": 111976,
+      "gezahlt_cent": 111976
+     }
+    },
+    "offen_anzahl": 1,
+    "offen_summe_cent": 13600,
+    "unterhalt_cent": 605065,
+    "unterhalt_ohne_wertverlust_cent": 240981,
+    "wertverlust": {
+     "restwert_cent": 1015916,
+     "schaetzung": true,
+     "wertverlust_cent": 364084
+    }
+   },
+   "stichtag": "2026-12-25",
+   "verbrauch": {
+    "abweichung_l_100km": "0.189771",
+    "abweichung_prozent": "3.716273",
+    "anzeige_l_100km": "5.296249",
+    "max_segment": {
+     "anzeige": "5.5",
+     "betrag_cent": 4934,
+     "ende_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91",
+     "gemerkt": false,
+     "km": 544,
+     "l_100km": "5.304044",
+     "menge_ml": 28854,
+     "start_id": "a9992e39-3a3b-519c-8213-f879277d6141"
+    },
+    "min_segment": {
+     "anzeige": "5.1",
+     "betrag_cent": 3974,
+     "ende_id": "20111fdb-7e93-537a-b133-7438cf30df86",
+     "gemerkt": false,
+     "km": 489,
+     "l_100km": "4.895910",
+     "menge_ml": 23941,
+     "start_id": "352e3fcd-94a8-5171-a056-975059dfbbdf"
+    },
+    "preis_je_liter_cent": "164.050132",
+    "real_l_100km": "5.106478",
+    "segmente": [
+     {
+      "anzeige": "5.3",
+      "betrag_cent": 4241,
+      "ende_id": "a9992e39-3a3b-519c-8213-f879277d6141",
+      "gemerkt": false,
+      "km": 507,
+      "l_100km": "5.100000",
+      "menge_ml": 25857,
+      "start_id": "1a8a6832-4251-504d-a2d6-30ca0c497090"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4934,
+      "ende_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91",
+      "gemerkt": false,
+      "km": 544,
+      "l_100km": "5.304044",
+      "menge_ml": 28854,
+      "start_id": "a9992e39-3a3b-519c-8213-f879277d6141"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4782,
+      "ende_id": "97d3a8fb-e73f-5e8b-b190-de131ffa91a9",
+      "gemerkt": false,
+      "km": 581,
+      "l_100km": "5.049053",
+      "menge_ml": 29335,
+      "start_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 8408,
+      "ende_id": "9d74d55e-9192-5282-b793-da234787a452",
+      "gemerkt": false,
+      "km": 993,
+      "l_100km": "5.120745",
+      "menge_ml": 50849,
+      "start_id": "97d3a8fb-e73f-5e8b-b190-de131ffa91a9"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4853,
+      "ende_id": "98d7da6c-6a94-5765-b6e1-e2c94e930aec",
+      "gemerkt": false,
+      "km": 552,
+      "l_100km": "5.201993",
+      "menge_ml": 28715,
+      "start_id": "9d74d55e-9192-5282-b793-da234787a452"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4691,
+      "ende_id": "992bc862-7940-5ae8-8ec3-d9cea2f77a4d",
+      "gemerkt": false,
+      "km": 589,
+      "l_100km": "4.947029",
+      "menge_ml": 29138,
+      "start_id": "98d7da6c-6a94-5765-b6e1-e2c94e930aec"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4206,
+      "ende_id": "3fe89d9a-df67-5ea9-bdbf-80f22b168b16",
+      "gemerkt": false,
+      "km": 486,
+      "l_100km": "5.151029",
+      "menge_ml": 25034,
+      "start_id": "992bc862-7940-5ae8-8ec3-d9cea2f77a4d"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4097,
+      "ende_id": "ec210723-e38d-51ff-ba85-b84525f6f5b7",
+      "gemerkt": false,
+      "km": 523,
+      "l_100km": "4.895985",
+      "menge_ml": 25606,
+      "start_id": "3fe89d9a-df67-5ea9-bdbf-80f22b168b16"
+     },
+     {
+      "anzeige": "5.3",
+      "betrag_cent": 4770,
+      "ende_id": "6493b89e-8f38-5a6f-8b1a-b379f1f85e54",
+      "gemerkt": false,
+      "km": 560,
+      "l_100km": "5.100000",
+      "menge_ml": 28560,
+      "start_id": "ec210723-e38d-51ff-ba85-b84525f6f5b7"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 9208,
+      "ende_id": "5133514e-f973-5bf1-b088-3d3b92221a9a",
+      "gemerkt": false,
+      "km": 1091,
+      "l_100km": "5.188543",
+      "menge_ml": 56607,
+      "start_id": "6493b89e-8f38-5a6f-8b1a-b379f1f85e54"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4407,
+      "ende_id": "0bf695c0-59cb-5cfe-a8d2-d3c08256f526",
+      "gemerkt": false,
+      "km": 531,
+      "l_100km": "5.252919",
+      "menge_ml": 27893,
+      "start_id": "5133514e-f973-5bf1-b088-3d3b92221a9a"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4684,
+      "ende_id": "de3e288a-a012-504a-aea1-c69e9771e070",
+      "gemerkt": false,
+      "km": 568,
+      "l_100km": "4.998063",
+      "menge_ml": 28389,
+      "start_id": "0bf695c0-59cb-5cfe-a8d2-d3c08256f526"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4941,
+      "ende_id": "6d6aa3fb-f0a7-5ff9-9405-8237a8925e69",
+      "gemerkt": false,
+      "km": 605,
+      "l_100km": "5.201983",
+      "menge_ml": 31472,
+      "start_id": "de3e288a-a012-504a-aea1-c69e9771e070"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4073,
+      "ende_id": "7e7120a1-5dfa-573b-8e12-8752189df907",
+      "gemerkt": false,
+      "km": 502,
+      "l_100km": "4.947012",
+      "menge_ml": 24834,
+      "start_id": "6d6aa3fb-f0a7-5ff9-9405-8237a8925e69"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4748,
+      "ende_id": "ec66ab5a-696b-5238-a047-efce05ba2752",
+      "gemerkt": false,
+      "km": 539,
+      "l_100km": "5.151020",
+      "menge_ml": 27764,
+      "start_id": "7e7120a1-5dfa-573b-8e12-8752189df907"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4597,
+      "ende_id": "181057f2-375d-5545-b0eb-106e00e07b7d",
+      "gemerkt": false,
+      "km": 576,
+      "l_100km": "4.896007",
+      "menge_ml": 28201,
+      "start_id": "ec66ab5a-696b-5238-a047-efce05ba2752"
+     },
+     {
+      "anzeige": "5.3",
+      "betrag_cent": 4101,
+      "ende_id": "1098e17a-19a6-54b9-b3ea-6ad1cb61cb13",
+      "gemerkt": false,
+      "km": 473,
+      "l_100km": "5.100000",
+      "menge_ml": 24123,
+      "start_id": "181057f2-375d-5545-b0eb-106e00e07b7d"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4382,
+      "ende_id": "142b46d6-1097-5be8-917f-d880b8a1c179",
+      "gemerkt": false,
+      "km": 510,
+      "l_100km": "5.303922",
+      "menge_ml": 27050,
+      "start_id": "1098e17a-19a6-54b9-b3ea-6ad1cb61cb13"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4667,
+      "ende_id": "d8c61420-135e-5689-9377-1c3e3612138b",
+      "gemerkt": false,
+      "km": 547,
+      "l_100km": "5.048995",
+      "menge_ml": 27618,
+      "start_id": "142b46d6-1097-5be8-917f-d880b8a1c179"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4939,
+      "ende_id": "1639a79f-6f17-5fe9-ba6a-a23d8c3a696d",
+      "gemerkt": false,
+      "km": 584,
+      "l_100km": "5.253082",
+      "menge_ml": 30678,
+      "start_id": "d8c61420-135e-5689-9377-1c3e3612138b"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4039,
+      "ende_id": "eb4a3b72-5750-5360-9b24-694711392acb",
+      "gemerkt": false,
+      "km": 481,
+      "l_100km": "4.997921",
+      "menge_ml": 24040,
+      "start_id": "1639a79f-6f17-5fe9-ba6a-a23d8c3a696d"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4311,
+      "ende_id": "343aad5b-a1f3-5849-83cf-4c7c9044ed7c",
+      "gemerkt": false,
+      "km": 518,
+      "l_100km": "5.201931",
+      "menge_ml": 26946,
+      "start_id": "eb4a3b72-5750-5360-9b24-694711392acb"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4585,
+      "ende_id": "cb0c3522-11e0-5d30-a68d-a50f018a171a",
+      "gemerkt": false,
+      "km": 555,
+      "l_100km": "4.947027",
+      "menge_ml": 27456,
+      "start_id": "343aad5b-a1f3-5849-83cf-4c7c9044ed7c"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4849,
+      "ende_id": "352e3fcd-94a8-5171-a056-975059dfbbdf",
+      "gemerkt": false,
+      "km": 592,
+      "l_100km": "5.151014",
+      "menge_ml": 30494,
+      "start_id": "cb0c3522-11e0-5d30-a68d-a50f018a171a"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 3974,
+      "ende_id": "20111fdb-7e93-537a-b133-7438cf30df86",
+      "gemerkt": false,
+      "km": 489,
+      "l_100km": "4.895910",
+      "menge_ml": 23941,
+      "start_id": "352e3fcd-94a8-5171-a056-975059dfbbdf"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 9194,
+      "ende_id": "376db30b-f939-5870-a7eb-b7defe1f3b96",
+      "gemerkt": false,
+      "km": 1089,
+      "l_100km": "5.205510",
+      "menge_ml": 56688,
+      "start_id": "20111fdb-7e93-537a-b133-7438cf30df86"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4756,
+      "ende_id": "593033d5-1e53-5d58-bf9c-dd11bdb9dfab",
+      "gemerkt": false,
+      "km": 600,
+      "l_100km": "5.049000",
+      "menge_ml": 30294,
+      "start_id": "376db30b-f939-5870-a7eb-b7defe1f3b96"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4282,
+      "ende_id": "55c72e25-7771-5b14-9af8-0b3acaadb552",
+      "gemerkt": false,
+      "km": 497,
+      "l_100km": "5.252918",
+      "menge_ml": 26107,
+      "start_id": "593033d5-1e53-5d58-bf9c-dd11bdb9dfab"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4564,
+      "ende_id": "94d15880-eca8-5d82-b2dc-912b5fc71b61",
+      "gemerkt": false,
+      "km": 534,
+      "l_100km": "4.997940",
+      "menge_ml": 26689,
+      "start_id": "55c72e25-7771-5b14-9af8-0b3acaadb552"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4842,
+      "ende_id": "c4b30dad-2ea6-534b-94a4-35e1e1f097ce",
+      "gemerkt": false,
+      "km": 571,
+      "l_100km": "5.201926",
+      "menge_ml": 29703,
+      "start_id": "94d15880-eca8-5d82-b2dc-912b5fc71b61"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 5113,
+      "ende_id": "4f61c7bb-b218-5178-b308-76f51aed63a6",
+      "gemerkt": false,
+      "km": 608,
+      "l_100km": "4.947039",
+      "menge_ml": 30078,
+      "start_id": "c4b30dad-2ea6-534b-94a4-35e1e1f097ce"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4214,
+      "ende_id": "ac4007e9-c411-5c0b-8110-53ef13757c10",
+      "gemerkt": false,
+      "km": 505,
+      "l_100km": "5.151089",
+      "menge_ml": 26013,
+      "start_id": "4f61c7bb-b218-5178-b308-76f51aed63a6"
+     },
+     {
+      "anzeige": "5.1",
+      "betrag_cent": 4485,
+      "ende_id": "a708afd2-cd53-5c73-aa83-73786c9c3eb7",
+      "gemerkt": false,
+      "km": 542,
+      "l_100km": "4.895941",
+      "menge_ml": 26536,
+      "start_id": "ac4007e9-c411-5c0b-8110-53ef13757c10"
+     },
+     {
+      "anzeige": "5.3",
+      "betrag_cent": 4754,
+      "ende_id": "8d69efa1-6087-5833-8c70-41db27aa9552",
+      "gemerkt": false,
+      "km": 579,
+      "l_100km": "5.100000",
+      "menge_ml": 29529,
+      "start_id": "a708afd2-cd53-5c73-aa83-73786c9c3eb7"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4241,
+      "ende_id": "a84564d3-f8e5-59a3-8418-2effd98c99ad",
+      "gemerkt": false,
+      "km": 476,
+      "l_100km": "5.303992",
+      "menge_ml": 25247,
+      "start_id": "8d69efa1-6087-5833-8c70-41db27aa9552"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4144,
+      "ende_id": "253d2d66-c031-57d0-906e-e0e8123ad6ba",
+      "gemerkt": false,
+      "km": 513,
+      "l_100km": "5.048928",
+      "menge_ml": 25901,
+      "start_id": "a84564d3-f8e5-59a3-8418-2effd98c99ad"
+     },
+     {
+      "anzeige": "5.5",
+      "betrag_cent": 4825,
+      "ende_id": "b6b07b83-26fa-5504-a082-a61ec4a36e82",
+      "gemerkt": false,
+      "km": 550,
+      "l_100km": "5.253091",
+      "menge_ml": 28892,
+      "start_id": "253d2d66-c031-57d0-906e-e0e8123ad6ba"
+     },
+     {
+      "anzeige": "5.2",
+      "betrag_cent": 4665,
+      "ende_id": "686cf33a-eee2-5652-9540-929f5ab5f84d",
+      "gemerkt": false,
+      "km": 587,
+      "l_100km": "4.997956",
+      "menge_ml": 29338,
+      "start_id": "b6b07b83-26fa-5504-a082-a61ec4a36e82"
+     },
+     {
+      "anzeige": "5.4",
+      "betrag_cent": 4180,
+      "ende_id": "62dfb54c-f851-5679-8221-2edf8df6595b",
+      "gemerkt": false,
+      "km": 484,
+      "l_100km": "5.202066",
+      "menge_ml": 25178,
+      "start_id": "686cf33a-eee2-5652-9540-929f5ab5f84d"
+     }
+    ],
+    "vergleich_real_l_100km": "5.106478",
+    "zwischenstuecke": [
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a9992e39-3a3b-519c-8213-f879277d6141",
+      "km": 507,
+      "l_100km": "5.100000",
+      "liter_ml": 25857,
+      "start_id": "1a8a6832-4251-504d-a2d6-30ca0c497090"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91",
+      "km": 544,
+      "l_100km": "5.304044",
+      "liter_ml": 28854,
+      "start_id": "a9992e39-3a3b-519c-8213-f879277d6141"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "97d3a8fb-e73f-5e8b-b190-de131ffa91a9",
+      "km": 581,
+      "l_100km": "5.049053",
+      "liter_ml": 29335,
+      "start_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "9d74d55e-9192-5282-b793-da234787a452",
+      "km": 993,
+      "l_100km": "5.120745",
+      "liter_ml": 50849,
+      "start_id": "97d3a8fb-e73f-5e8b-b190-de131ffa91a9"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "98d7da6c-6a94-5765-b6e1-e2c94e930aec",
+      "km": 552,
+      "l_100km": "5.201993",
+      "liter_ml": 28715,
+      "start_id": "9d74d55e-9192-5282-b793-da234787a452"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "992bc862-7940-5ae8-8ec3-d9cea2f77a4d",
+      "km": 589,
+      "l_100km": "4.947029",
+      "liter_ml": 29138,
+      "start_id": "98d7da6c-6a94-5765-b6e1-e2c94e930aec"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "3fe89d9a-df67-5ea9-bdbf-80f22b168b16",
+      "km": 486,
+      "l_100km": "5.151029",
+      "liter_ml": 25034,
+      "start_id": "992bc862-7940-5ae8-8ec3-d9cea2f77a4d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "ec210723-e38d-51ff-ba85-b84525f6f5b7",
+      "km": 523,
+      "l_100km": "4.895985",
+      "liter_ml": 25606,
+      "start_id": "3fe89d9a-df67-5ea9-bdbf-80f22b168b16"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6493b89e-8f38-5a6f-8b1a-b379f1f85e54",
+      "km": 560,
+      "l_100km": "5.100000",
+      "liter_ml": 28560,
+      "start_id": "ec210723-e38d-51ff-ba85-b84525f6f5b7"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "439418c2-1969-5fb3-8d8a-56d1b417fc21",
+      "km": 597,
+      "l_100km": "5.337521",
+      "liter_ml": 31865,
+      "start_id": "6493b89e-8f38-5a6f-8b1a-b379f1f85e54"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "5133514e-f973-5bf1-b088-3d3b92221a9a",
+      "km": 494,
+      "l_100km": "5.008502",
+      "liter_ml": 24742,
+      "start_id": "439418c2-1969-5fb3-8d8a-56d1b417fc21"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "0bf695c0-59cb-5cfe-a8d2-d3c08256f526",
+      "km": 531,
+      "l_100km": "5.252919",
+      "liter_ml": 27893,
+      "start_id": "5133514e-f973-5bf1-b088-3d3b92221a9a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "de3e288a-a012-504a-aea1-c69e9771e070",
+      "km": 568,
+      "l_100km": "4.998063",
+      "liter_ml": 28389,
+      "start_id": "0bf695c0-59cb-5cfe-a8d2-d3c08256f526"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "6d6aa3fb-f0a7-5ff9-9405-8237a8925e69",
+      "km": 605,
+      "l_100km": "5.201983",
+      "liter_ml": 31472,
+      "start_id": "de3e288a-a012-504a-aea1-c69e9771e070"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "7e7120a1-5dfa-573b-8e12-8752189df907",
+      "km": 502,
+      "l_100km": "4.947012",
+      "liter_ml": 24834,
+      "start_id": "6d6aa3fb-f0a7-5ff9-9405-8237a8925e69"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "ec66ab5a-696b-5238-a047-efce05ba2752",
+      "km": 539,
+      "l_100km": "5.151020",
+      "liter_ml": 27764,
+      "start_id": "7e7120a1-5dfa-573b-8e12-8752189df907"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "181057f2-375d-5545-b0eb-106e00e07b7d",
+      "km": 576,
+      "l_100km": "4.896007",
+      "liter_ml": 28201,
+      "start_id": "ec66ab5a-696b-5238-a047-efce05ba2752"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1098e17a-19a6-54b9-b3ea-6ad1cb61cb13",
+      "km": 473,
+      "l_100km": "5.100000",
+      "liter_ml": 24123,
+      "start_id": "181057f2-375d-5545-b0eb-106e00e07b7d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "142b46d6-1097-5be8-917f-d880b8a1c179",
+      "km": 510,
+      "l_100km": "5.303922",
+      "liter_ml": 27050,
+      "start_id": "1098e17a-19a6-54b9-b3ea-6ad1cb61cb13"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "d8c61420-135e-5689-9377-1c3e3612138b",
+      "km": 547,
+      "l_100km": "5.048995",
+      "liter_ml": 27618,
+      "start_id": "142b46d6-1097-5be8-917f-d880b8a1c179"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "1639a79f-6f17-5fe9-ba6a-a23d8c3a696d",
+      "km": 584,
+      "l_100km": "5.253082",
+      "liter_ml": 30678,
+      "start_id": "d8c61420-135e-5689-9377-1c3e3612138b"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "eb4a3b72-5750-5360-9b24-694711392acb",
+      "km": 481,
+      "l_100km": "4.997921",
+      "liter_ml": 24040,
+      "start_id": "1639a79f-6f17-5fe9-ba6a-a23d8c3a696d"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "343aad5b-a1f3-5849-83cf-4c7c9044ed7c",
+      "km": 518,
+      "l_100km": "5.201931",
+      "liter_ml": 26946,
+      "start_id": "eb4a3b72-5750-5360-9b24-694711392acb"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "cb0c3522-11e0-5d30-a68d-a50f018a171a",
+      "km": 555,
+      "l_100km": "4.947027",
+      "liter_ml": 27456,
+      "start_id": "343aad5b-a1f3-5849-83cf-4c7c9044ed7c"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "352e3fcd-94a8-5171-a056-975059dfbbdf",
+      "km": 592,
+      "l_100km": "5.151014",
+      "liter_ml": 30494,
+      "start_id": "cb0c3522-11e0-5d30-a68d-a50f018a171a"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "20111fdb-7e93-537a-b133-7438cf30df86",
+      "km": 489,
+      "l_100km": "4.895910",
+      "liter_ml": 23941,
+      "start_id": "352e3fcd-94a8-5171-a056-975059dfbbdf"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "76d967e3-1a6d-5fe7-b14d-c657509fde19",
+      "km": 526,
+      "l_100km": "5.104943",
+      "liter_ml": 26852,
+      "start_id": "20111fdb-7e93-537a-b133-7438cf30df86"
+     },
+     {
+      "aus_fuellstand": true,
+      "ausgeschlossen": null,
+      "ende_id": "376db30b-f939-5870-a7eb-b7defe1f3b96",
+      "km": 563,
+      "l_100km": "5.299467",
+      "liter_ml": 29836,
+      "start_id": "76d967e3-1a6d-5fe7-b14d-c657509fde19"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "593033d5-1e53-5d58-bf9c-dd11bdb9dfab",
+      "km": 600,
+      "l_100km": "5.049000",
+      "liter_ml": 30294,
+      "start_id": "376db30b-f939-5870-a7eb-b7defe1f3b96"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "55c72e25-7771-5b14-9af8-0b3acaadb552",
+      "km": 497,
+      "l_100km": "5.252918",
+      "liter_ml": 26107,
+      "start_id": "593033d5-1e53-5d58-bf9c-dd11bdb9dfab"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "94d15880-eca8-5d82-b2dc-912b5fc71b61",
+      "km": 534,
+      "l_100km": "4.997940",
+      "liter_ml": 26689,
+      "start_id": "55c72e25-7771-5b14-9af8-0b3acaadb552"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "c4b30dad-2ea6-534b-94a4-35e1e1f097ce",
+      "km": 571,
+      "l_100km": "5.201926",
+      "liter_ml": 29703,
+      "start_id": "94d15880-eca8-5d82-b2dc-912b5fc71b61"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "4f61c7bb-b218-5178-b308-76f51aed63a6",
+      "km": 608,
+      "l_100km": "4.947039",
+      "liter_ml": 30078,
+      "start_id": "c4b30dad-2ea6-534b-94a4-35e1e1f097ce"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "ac4007e9-c411-5c0b-8110-53ef13757c10",
+      "km": 505,
+      "l_100km": "5.151089",
+      "liter_ml": 26013,
+      "start_id": "4f61c7bb-b218-5178-b308-76f51aed63a6"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a708afd2-cd53-5c73-aa83-73786c9c3eb7",
+      "km": 542,
+      "l_100km": "4.895941",
+      "liter_ml": 26536,
+      "start_id": "ac4007e9-c411-5c0b-8110-53ef13757c10"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "8d69efa1-6087-5833-8c70-41db27aa9552",
+      "km": 579,
+      "l_100km": "5.100000",
+      "liter_ml": 29529,
+      "start_id": "a708afd2-cd53-5c73-aa83-73786c9c3eb7"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "a84564d3-f8e5-59a3-8418-2effd98c99ad",
+      "km": 476,
+      "l_100km": "5.303992",
+      "liter_ml": 25247,
+      "start_id": "8d69efa1-6087-5833-8c70-41db27aa9552"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "253d2d66-c031-57d0-906e-e0e8123ad6ba",
+      "km": 513,
+      "l_100km": "5.048928",
+      "liter_ml": 25901,
+      "start_id": "a84564d3-f8e5-59a3-8418-2effd98c99ad"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "b6b07b83-26fa-5504-a082-a61ec4a36e82",
+      "km": 550,
+      "l_100km": "5.253091",
+      "liter_ml": 28892,
+      "start_id": "253d2d66-c031-57d0-906e-e0e8123ad6ba"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "686cf33a-eee2-5652-9540-929f5ab5f84d",
+      "km": 587,
+      "l_100km": "4.997956",
+      "liter_ml": 29338,
+      "start_id": "b6b07b83-26fa-5504-a082-a61ec4a36e82"
+     },
+     {
+      "aus_fuellstand": false,
+      "ausgeschlossen": null,
+      "ende_id": "62dfb54c-f851-5679-8221-2edf8df6595b",
+      "km": 484,
+      "l_100km": "5.202066",
+      "liter_ml": 25178,
+      "start_id": "686cf33a-eee2-5652-9540-929f5ab5f84d"
+     }
+    ]
+   },
+   "zeit": {
+    "besitzmonate": [
+     23,
+     21
+    ],
+    "besitztage": 720
+   }
+  },
+  "tankungsliste": {
+   "eintraege": [
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "157.011864",
+     "gefahren": 470,
+     "l_100km": null,
+     "nummer": 1,
+     "tankung_id": "1a8a6832-4251-504d-a2d6-30ca0c497090"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.017481",
+     "gefahren": 507,
+     "l_100km": "5.100000",
+     "nummer": 2,
+     "tankung_id": "a9992e39-3a3b-519c-8213-f879277d6141"
+    },
+    {
+     "abweichung": "0.195956",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "170.998822",
+     "gefahren": 544,
+     "l_100km": "5.304044",
+     "nummer": 3,
+     "tankung_id": "5942b246-2b04-5056-b02b-03ac3bfd4c91"
+    },
+    {
+     "abweichung": "0.150947",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "163.013465",
+     "gefahren": 581,
+     "l_100km": "5.049053",
+     "nummer": 4,
+     "tankung_id": "97d3a8fb-e73f-5e8b-b190-de131ffa91a9"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.985475",
+     "gefahren": 478,
+     "l_100km": null,
+     "nummer": 5,
+     "tankung_id": "a1048e3b-b3dd-5af7-9078-89a638daed34"
+    },
+    {
+     "abweichung": "0.079255",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "162.000949",
+     "gefahren": 515,
+     "l_100km": "5.120745",
+     "nummer": 6,
+     "tankung_id": "9d74d55e-9192-5282-b793-da234787a452"
+    },
+    {
+     "abweichung": "0.198007",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.005746",
+     "gefahren": 552,
+     "l_100km": "5.201993",
+     "nummer": 7,
+     "tankung_id": "98d7da6c-6a94-5765-b6e1-e2c94e930aec"
+    },
+    {
+     "abweichung": "0.152971",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "160.992518",
+     "gefahren": 589,
+     "l_100km": "4.947029",
+     "nummer": 8,
+     "tankung_id": "992bc862-7940-5ae8-8ec3-d9cea2f77a4d"
+    },
+    {
+     "abweichung": "0.248971",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "168.011504",
+     "gefahren": 486,
+     "l_100km": "5.151029",
+     "nummer": 9,
+     "tankung_id": "3fe89d9a-df67-5ea9-bdbf-80f22b168b16"
+    },
+    {
+     "abweichung": "0.204015",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "160.001562",
+     "gefahren": 523,
+     "l_100km": "4.895985",
+     "nummer": 10,
+     "tankung_id": "ec210723-e38d-51ff-ba85-b84525f6f5b7"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.016807",
+     "gefahren": 560,
+     "l_100km": "5.100000",
+     "nummer": 11,
+     "tankung_id": "6493b89e-8f38-5a6f-8b1a-b379f1f85e54"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "158.981980",
+     "gefahren": 597,
+     "l_100km": "5.337521",
+     "nummer": 12,
+     "tankung_id": "439418c2-1969-5fb3-8d8a-56d1b417fc21"
+    },
+    {
+     "abweichung": "0.011457",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "166.004311",
+     "gefahren": 494,
+     "l_100km": "5.188543",
+     "nummer": 13,
+     "tankung_id": "5133514e-f973-5bf1-b088-3d3b92221a9a"
+    },
+    {
+     "abweichung": "0.247081",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "157.996630",
+     "gefahren": 531,
+     "l_100km": "5.252919",
+     "nummer": 14,
+     "tankung_id": "0bf695c0-59cb-5cfe-a8d2-d3c08256f526"
+    },
+    {
+     "abweichung": "0.201937",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.993483",
+     "gefahren": 568,
+     "l_100km": "4.998063",
+     "nummer": 15,
+     "tankung_id": "de3e288a-a012-504a-aea1-c69e9771e070"
+    },
+    {
+     "abweichung": "0.198017",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "156.996695",
+     "gefahren": 605,
+     "l_100km": "5.201983",
+     "nummer": 16,
+     "tankung_id": "6d6aa3fb-f0a7-5ff9-9405-8237a8925e69"
+    },
+    {
+     "abweichung": "0.152988",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.009020",
+     "gefahren": 502,
+     "l_100km": "4.947012",
+     "nummer": 17,
+     "tankung_id": "7e7120a1-5dfa-573b-8e12-8752189df907"
+    },
+    {
+     "abweichung": "0.248980",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.012822",
+     "gefahren": 539,
+     "l_100km": "5.151020",
+     "nummer": 18,
+     "tankung_id": "ec66ab5a-696b-5238-a047-efce05ba2752"
+    },
+    {
+     "abweichung": "0.203993",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "163.008404",
+     "gefahren": 576,
+     "l_100km": "4.896007",
+     "nummer": 19,
+     "tankung_id": "181057f2-375d-5545-b0eb-106e00e07b7d"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "170.003731",
+     "gefahren": 473,
+     "l_100km": "5.100000",
+     "nummer": 20,
+     "tankung_id": "1098e17a-19a6-54b9-b3ea-6ad1cb61cb13"
+    },
+    {
+     "abweichung": "0.196078",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "161.996303",
+     "gefahren": 510,
+     "l_100km": "5.303922",
+     "nummer": 21,
+     "tankung_id": "142b46d6-1097-5be8-917f-d880b8a1c179"
+    },
+    {
+     "abweichung": "0.151005",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "168.983996",
+     "gefahren": 547,
+     "l_100km": "5.048995",
+     "nummer": 22,
+     "tankung_id": "d8c61420-135e-5689-9377-1c3e3612138b"
+    },
+    {
+     "abweichung": "0.246918",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "160.994850",
+     "gefahren": 584,
+     "l_100km": "5.253082",
+     "nummer": 23,
+     "tankung_id": "1639a79f-6f17-5fe9-ba6a-a23d8c3a696d"
+    },
+    {
+     "abweichung": "0.202079",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "168.011647",
+     "gefahren": 481,
+     "l_100km": "4.997921",
+     "nummer": 24,
+     "tankung_id": "eb4a3b72-5750-5360-9b24-694711392acb"
+    },
+    {
+     "abweichung": "0.198069",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "159.986640",
+     "gefahren": 518,
+     "l_100km": "5.201931",
+     "nummer": 25,
+     "tankung_id": "343aad5b-a1f3-5849-83cf-4c7c9044ed7c"
+    },
+    {
+     "abweichung": "0.152973",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "166.994464",
+     "gefahren": 555,
+     "l_100km": "4.947027",
+     "nummer": 26,
+     "tankung_id": "cb0c3522-11e0-5d30-a68d-a50f018a171a"
+    },
+    {
+     "abweichung": "0.248986",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "159.014888",
+     "gefahren": 592,
+     "l_100km": "5.151014",
+     "nummer": 27,
+     "tankung_id": "352e3fcd-94a8-5171-a056-975059dfbbdf"
+    },
+    {
+     "abweichung": "0.204090",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "165.991396",
+     "gefahren": 489,
+     "l_100km": "4.895910",
+     "nummer": 28,
+     "tankung_id": "20111fdb-7e93-537a-b133-7438cf30df86"
+    },
+    {
+     "abweichung": null,
+     "aus_fuellstand": true,
+     "ausgeschlossen": null,
+     "cent_je_liter": "158.012455",
+     "gefahren": 526,
+     "l_100km": "5.104943",
+     "nummer": 29,
+     "tankung_id": "76d967e3-1a6d-5fe7-b14d-c657509fde19"
+    },
+    {
+     "abweichung": "0.294490",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.994393",
+     "gefahren": 563,
+     "l_100km": "5.205510",
+     "nummer": 30,
+     "tankung_id": "376db30b-f939-5870-a7eb-b7defe1f3b96"
+    },
+    {
+     "abweichung": "0.151000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "156.994784",
+     "gefahren": 600,
+     "l_100km": "5.049000",
+     "nummer": 31,
+     "tankung_id": "593033d5-1e53-5d58-bf9c-dd11bdb9dfab"
+    },
+    {
+     "abweichung": "0.247082",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "164.017313",
+     "gefahren": 497,
+     "l_100km": "5.252918",
+     "nummer": 32,
+     "tankung_id": "55c72e25-7771-5b14-9af8-0b3acaadb552"
+    },
+    {
+     "abweichung": "0.202060",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "171.006782",
+     "gefahren": 534,
+     "l_100km": "4.997940",
+     "nummer": 33,
+     "tankung_id": "94d15880-eca8-5d82-b2dc-912b5fc71b61"
+    },
+    {
+     "abweichung": "0.198074",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "163.013837",
+     "gefahren": 571,
+     "l_100km": "5.201926",
+     "nummer": 34,
+     "tankung_id": "c4b30dad-2ea6-534b-94a4-35e1e1f097ce"
+    },
+    {
+     "abweichung": "0.152961",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.991356",
+     "gefahren": 608,
+     "l_100km": "4.947039",
+     "nummer": 35,
+     "tankung_id": "4f61c7bb-b218-5178-b308-76f51aed63a6"
+    },
+    {
+     "abweichung": "0.248911",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "161.995925",
+     "gefahren": 505,
+     "l_100km": "5.151089",
+     "nummer": 36,
+     "tankung_id": "ac4007e9-c411-5c0b-8110-53ef13757c10"
+    },
+    {
+     "abweichung": "0.204059",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "169.015677",
+     "gefahren": 542,
+     "l_100km": "4.895941",
+     "nummer": 37,
+     "tankung_id": "a708afd2-cd53-5c73-aa83-73786c9c3eb7"
+    },
+    {
+     "abweichung": "0.200000",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "160.994277",
+     "gefahren": 579,
+     "l_100km": "5.100000",
+     "nummer": 38,
+     "tankung_id": "8d69efa1-6087-5833-8c70-41db27aa9552"
+    },
+    {
+     "abweichung": "0.196008",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.980354",
+     "gefahren": 476,
+     "l_100km": "5.303992",
+     "nummer": 39,
+     "tankung_id": "a84564d3-f8e5-59a3-8418-2effd98c99ad"
+    },
+    {
+     "abweichung": "0.151072",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "159.993823",
+     "gefahren": 513,
+     "l_100km": "5.048928",
+     "nummer": 40,
+     "tankung_id": "253d2d66-c031-57d0-906e-e0e8123ad6ba"
+    },
+    {
+     "abweichung": "0.246909",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "167.001246",
+     "gefahren": 550,
+     "l_100km": "5.253091",
+     "nummer": 41,
+     "tankung_id": "b6b07b83-26fa-5504-a082-a61ec4a36e82"
+    },
+    {
+     "abweichung": "0.202044",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "159.008794",
+     "gefahren": 587,
+     "l_100km": "4.997956",
+     "nummer": 42,
+     "tankung_id": "686cf33a-eee2-5652-9540-929f5ab5f84d"
+    },
+    {
+     "abweichung": "0.197934",
+     "aus_fuellstand": false,
+     "ausgeschlossen": null,
+     "cent_je_liter": "166.017952",
+     "gefahren": 484,
+     "l_100km": "5.202066",
+     "nummer": 43,
+     "tankung_id": "62dfb54c-f851-5679-8221-2edf8df6595b"
+    }
+   ]
+  },
+  "verlauf": {
+   "eintraege": [
+    {
+     "datum": "2025-03-31",
+     "gefahren": 2580,
+     "gesamt_cent": 116338,
+     "gesamt_ohne_wertverlust_cent": 58383,
+     "je_km": "45.092248",
+     "je_km_ohne_wertverlust": "22.629070"
+    },
+    {
+     "datum": "2025-04-30",
+     "gefahren": 3647,
+     "gesamt_cent": 159488,
+     "gesamt_ohne_wertverlust_cent": 81079,
+     "je_km": "43.731286",
+     "je_km_ohne_wertverlust": "22.231697"
+    },
+    {
+     "datum": "2025-05-31",
+     "gefahren": 4727,
+     "gesamt_cent": 195887,
+     "gesamt_ohne_wertverlust_cent": 96342,
+     "je_km": "41.440025",
+     "je_km_ohne_wertverlust": "20.381214"
+    },
+    {
+     "datum": "2025-06-30",
+     "gefahren": 5805,
+     "gesamt_cent": 230273,
+     "gesamt_ohne_wertverlust_cent": 110273,
+     "je_km": "39.668045",
+     "je_km_ohne_wertverlust": "18.996210"
+    },
+    {
+     "datum": "2025-07-31",
+     "gefahren": 6896,
+     "gesamt_cent": 261175,
+     "gesamt_ohne_wertverlust_cent": 126012,
+     "je_km": "37.873405",
+     "je_km_ohne_wertverlust": "18.273202"
+    },
+    {
+     "datum": "2025-08-31",
+     "gefahren": 7995,
+     "gesamt_cent": 294861,
+     "gesamt_ohne_wertverlust_cent": 144535,
+     "je_km": "36.880675",
+     "je_km_ohne_wertverlust": "18.078174"
+    },
+    {
+     "datum": "2025-09-30",
+     "gefahren": 9102,
+     "gesamt_cent": 337612,
+     "gesamt_ohne_wertverlust_cent": 172612,
+     "je_km": "37.092068",
+     "je_km_ohne_wertverlust": "18.964184"
+    },
+    {
+     "datum": "2025-10-31",
+     "gefahren": 10217,
+     "gesamt_cent": 375352,
+     "gesamt_ohne_wertverlust_cent": 195189,
+     "je_km": "36.737986",
+     "je_km_ohne_wertverlust": "19.104336"
+    },
+    {
+     "datum": "2025-11-30",
+     "gefahren": 11200,
+     "gesamt_cent": 404972,
+     "gesamt_ohne_wertverlust_cent": 210135,
+     "je_km": "36.158214",
+     "je_km_ohne_wertverlust": "18.762054"
+    },
+    {
+     "datum": "2025-12-31",
+     "gefahren": 12331,
+     "gesamt_cent": 436071,
+     "gesamt_ohne_wertverlust_cent": 226071,
+     "je_km": "35.363799",
+     "je_km_ohne_wertverlust": "18.333550"
+    },
+    {
+     "datum": "2026-01-31",
+     "gefahren": 13330,
+     "gesamt_cent": 463049,
+     "gesamt_ohne_wertverlust_cent": 239792,
+     "je_km": "34.737359",
+     "je_km_ohne_wertverlust": "17.988897"
+    },
+    {
+     "datum": "2026-02-28",
+     "gefahren": 13885,
+     "gesamt_cent": 484228,
+     "gesamt_ohne_wertverlust_cent": 248998,
+     "je_km": "34.874181",
+     "je_km_ohne_wertverlust": "17.932877"
+    },
+    {
+     "datum": "2026-03-31",
+     "gefahren": 14966,
+     "gesamt_cent": 536439,
+     "gesamt_ohne_wertverlust_cent": 287952,
+     "je_km": "35.843846",
+     "je_km_ohne_wertverlust": "19.240412"
+    },
+    {
+     "datum": "2026-04-30",
+     "gefahren": 16055,
+     "gesamt_cent": 570654,
+     "gesamt_ohne_wertverlust_cent": 309338,
+     "je_km": "35.543694",
+     "je_km_ohne_wertverlust": "19.267393"
+    },
+    {
+     "datum": "2026-05-31",
+     "gefahren": 17152,
+     "gesamt_cent": 598779,
+     "gesamt_ohne_wertverlust_cent": 324207,
+     "je_km": "34.910156",
+     "je_km_ohne_wertverlust": "18.901994"
+    },
+    {
+     "datum": "2026-06-30",
+     "gefahren": 18257,
+     "gesamt_cent": 651406,
+     "gesamt_ohne_wertverlust_cent": 364005,
+     "je_km": "35.679794",
+     "je_km_ohne_wertverlust": "19.937832"
+    },
+    {
+     "datum": "2026-07-31",
+     "gefahren": 19370,
+     "gesamt_cent": 673565,
+     "gesamt_ohne_wertverlust_cent": 372907,
+     "je_km": "34.773619",
+     "je_km_ohne_wertverlust": "19.251781"
+    },
+    {
+     "datum": "2026-08-31",
+     "gefahren": 20491,
+     "gesamt_cent": 700391,
+     "gesamt_ohne_wertverlust_cent": 386477,
+     "je_km": "34.180421",
+     "je_km_ohne_wertverlust": "18.860817"
+    },
+    {
+     "datum": "2026-09-30",
+     "gefahren": 21480,
+     "gesamt_cent": 727397,
+     "gesamt_ohne_wertverlust_cent": 400654,
+     "je_km": "33.863920",
+     "je_km_ohne_wertverlust": "18.652421"
+    },
+    {
+     "datum": "2026-10-31",
+     "gefahren": 22617,
+     "gesamt_cent": 762476,
+     "gesamt_ohne_wertverlust_cent": 422476,
+     "je_km": "33.712517",
+     "je_km_ohne_wertverlust": "18.679577"
+    },
+    {
+     "datum": "2026-11-30",
+     "gefahren": 23101,
+     "gesamt_cent": 784054,
+     "gesamt_ohne_wertverlust_cent": 430847,
+     "je_km": "33.940262",
+     "je_km_ohne_wertverlust": "18.650578"
+    },
+    {
+     "datum": "2026-12-25",
+     "gefahren": 23101,
+     "gesamt_cent": 798424,
+     "gesamt_ohne_wertverlust_cent": 434340,
+     "je_km": "34.562313",
+     "je_km_ohne_wertverlust": "18.801783"
+    }
+   ]
+  }
+ }
+}
