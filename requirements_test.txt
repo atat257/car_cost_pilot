@@ -4,8 +4,8 @@
 # 2026.10.4 nicht weitergeführt wird; nie beide zusammen installieren.
 # Beide Versionen immer gemeinsam anheben, passend zum produktiven Home Assistant.
 # Installiert wird nur aus requirements_test.lock; nach Änderungen hier die Lock-Datei neu erzeugen.
-pytest-homeassistant==2026.12.2
-homeassistant==2026.12.2
+pytest-homeassistant==2026.12.3
+homeassistant==2026.12.3
 pytest-cov==7.1.0
 pytest-timeout==2.4.0
 ruff==0.17.5
