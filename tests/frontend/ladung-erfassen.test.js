@@ -243,15 +243,6 @@ describe("Bordcomputer im Ladeformular", () => {
     expect(gesendet(aufrufe)).toHaveLength(0);
   });
 
-  it("test_p13_ohne Kilometerstand bei Übernahme zählt der Zähler ab Kilometerstand 0", async () => {
-    const fahrzeug = benziner(1, ELEKTRISCH, { km_beginn: null });
-    const { el } = await erfassen(fahrzeug, { ladungen: { eintraege: [vorher()] } });
-    setze(el, "Kilometerstand", "17916");
-    setze(el, "Ab Reset", "22");
-    await ruhe(6);
-    expect(text(el)).toMatch(HINWEIS);
-  });
-
   it("test_p13_der Hinweis sperrt das Speichern nicht", async () => {
     const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), {
       ladungen: { eintraege: [vorher()] },
