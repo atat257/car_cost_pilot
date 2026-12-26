@@ -50,6 +50,7 @@ def rechne(
     tankungen=(),
     posten=(),
     stichtag=None,
+    liste=False,
     **fahrzeug,
 ):
     art = {
@@ -76,6 +77,8 @@ def rechne(
         MEZ,
         ladungen=list(ladungen),
     )
+    if liste:
+        return kennzahlen.ladungsliste(daten, HEUTE)
     return kennzahlen.kennzahlen(daten, HEUTE, stichtag=stichtag)
 
 
@@ -513,6 +516,22 @@ def test_p13_km_nicht_positiv_ohne_ab_laden_wert():
     zeilen[2]["km"] = 10200
     zeilen[2]["anzeige_ab_laden"] = "17.0"
     assert rechne(zeilen).strom.anzeige_kwh_100km is None
+
+
+@pytest.mark.parametrize(
+    "soc_vor, abweichung",
+    [(None, "-0.5"), (81, "-0.5"), (82, None)],
+    ids=["ohne_ladestand_vorher", "ein_punkt_darueber", "ladung_fehlt"],
+)
+def test_p13_abweichung_je_ladung_nur_ohne_fehlende_ladung(soc_vor, abweichung):
+    zeilen = [
+        l("2030-03-01", 10000),
+        l("2030-03-10", 10200, 35000, soc_vor=soc_vor, anzeige_ab_laden="17.0"),
+    ]
+    zeile = rechne(zeilen, liste=True)[1]
+    # 35 kWh auf 200 km sind 17,5; „ab Laden“ 17,0 liegt 0,5 darunter
+    assert zeile.kwh_100km == sechs("17.5")
+    assert zeile.abweichung == (None if abweichung is None else sechs(abweichung))
 
 
 def test_p13_phev_ohne_vergleich():

@@ -187,6 +187,32 @@ describe("Bordcomputer im Ladeformular", () => {
     expect(HINWEIS.test(text(el))).toBe(erwartet);
   });
 
+  const aelter = () => vorher({ id: "l-alt", start: "2026-10-05T10:00:00+02:00", km: 17200, anzeige_verbrauch: "30" });
+
+  it.each([
+    ["jüngster zuerst", [vorher(), aelter()]],
+    ["ältester zuerst", [aelter(), vorher()]],
+  ])("test_p13_verglichen wird mit dem jüngsten Wert „ab Reset“ (%s)", async (_n, eintraege) => {
+    const { el } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), { ladungen: { eintraege } });
+    setze(el, "Kilometerstand", "17916");
+    setze(el, "Ab Reset", "17,5");
+    await ruhe(6);
+    expect(text(el)).not.toMatch(HINWEIS);
+  });
+
+  it.each([
+    ["ein Feld", ["Ab Reset"]],
+    ["beide Felder", ["Ab Reset", "Ab Laden"]],
+  ])("test_p13_ungültige Eingabe wird am Feld gemeldet und nicht gesendet: %s", async (_n, namen) => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    for (const name of namen) setze(el, name, "abc");
+    await absenden(el);
+    expect(ungueltig(el)).toEqual(namen.map((n) => feld(el, n)));
+    for (const name of namen) expect(feld(el, name).getAttribute("aria-describedby"), name).toBeTruthy();
+    expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
   it("test_p13_der Hinweis sperrt das Speichern nicht", async () => {
     const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), {
       ladungen: { eintraege: [vorher()] },

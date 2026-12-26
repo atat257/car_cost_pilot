@@ -1204,6 +1204,13 @@ describe("Stromwerte in der Detailansicht", () => {
     expect(ohneZusatz(text(el))).toContain("19,5 kWh/100 km");
   });
 
+  it("test_p7_ohne Kennzahlen gibt es kein Verbrauchsdiagramm, „Strompreis“ bleibt", async () => {
+    const { el } = await seite(ELEKTRISCH, elektroKennzahlen(), { antworten: { ...ladeAntworten, kennzahlen: wirfFehler("nicht_bereit", "Servertext xyz") } });
+    expect(grafiken(el, "Strompreis")).toHaveLength(1);
+    expect(grafiken(el, "Verbrauch")).toHaveLength(0);
+    expect(text(el)).not.toMatch(/NaN|undefined/);
+  });
+
   it("test_p7_„Als Tabelle“ fehlt nur in „Was ein Kilometer kostet“", async () => {
     const { el } = await seite(ELEKTRISCH, mitSegmenten(), { antworten: { ...ladeAntworten, kalenderjahre: { eintraege: jahreswerte(2) } } });
     let bereich = suche(el, "h1, h2, h3, h4, [role=heading]").find((e) => e.textContent.includes("Was ein Kilometer kostet"));

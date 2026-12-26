@@ -268,6 +268,17 @@ describe("Ohne Finanzdetails", () => {
     expect(text(el)).not.toMatch(/kWh|L\/100 km|≈|NaN|undefined|\bnull\b/);
   });
 
+  it.each([
+    ["Benziner", {}, () => ohneKosten("f1")],
+    ["Plug-in-Hybrid", HYBRID, () => hybridKennzahlen(null)],
+  ])("test_p7_ohne Verbrauchswert steht keine Verbrauchszeile (%s)", async (_n, felder, erzeugen) => {
+    const k = erzeugen();
+    k.verbrauch.real_l_100km = null;
+    const el = await stecker(felder, k);
+    expect(text(el)).toContain("Testwagen 1");
+    expect(text(el)).not.toMatch(/kWh|L\/100 km|≈|NaN|undefined|\bnull\b/);
+  });
+
   it.each(["frontend/sprachen", "translations"])("test_p7_„Ohne Stromkosten“ steht in keiner Datei unter %s", (ordner) => {
     const pfad = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../custom_components/car_cost_pilot", ordner);
     const dateien = fs.readdirSync(pfad);

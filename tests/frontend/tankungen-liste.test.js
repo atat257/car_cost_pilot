@@ -1021,4 +1021,23 @@ describe("Energie mit Ladevorgängen", () => {
     const eintrag = suche(el, '[role="button"]').find((k) => k.textContent.includes("Urlaub"));
     expect(eintrag.textContent.replace(/\s+/g, " ")).toMatch(/19,5 kWh\/100 km/);
   });
+
+  it("test_p8_ohne berechnete Werte erscheinen die Ladevorgänge trotzdem", async () => {
+    const { el } = await nurStrom([ladung(1, { soc_vor: 11, soc_nach: 80 })], {
+      antworten: { ladungsliste: wirfFehler("nicht_bereit", "Servertext") },
+    });
+    const t = text(el);
+    expect(t).toContain("Urlaub");
+    expect(t).not.toMatch(/null|undefined|NaN|Servertext/);
+    expect(suche(el, '[role="alert"]')).toEqual([]);
+  });
+
+  it.each([
+    ["Elektro", nurStrom],
+    ["Plug-in-Hybrid", (l, o) => beide([], l, o)],
+  ])("test_p8_am Handy folgt der Ladestand nach der Ladeart, nicht beim Verbrauch (%s)", async (_n, oeffnen) => {
+    const { el } = await oeffnen([ladung(1, { soc_vor: 11, soc_nach: 80 })], { narrow: true });
+    const eintrag = suche(el, '[role="button"]').find((k) => k.textContent.includes("Urlaub"));
+    expect(eintrag.textContent.replace(/\s+/g, " ")).toContain("AC, 11 % – 80 %");
+  });
 });
