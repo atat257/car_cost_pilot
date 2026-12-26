@@ -467,8 +467,8 @@ export class Tankungen extends DialogeBasis {
           <b>${this._artSymbol(e)} ${w.datum}</b>
           <b class="r zahl">${w.betrag}</b>
           <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
-          <span class="r zahl leise">${e.art === "ladung" ? [w.ladestand, w.verbrauch].filter(Boolean).join(", ") : this._verbrauch(w)}</span>
-          <span>${w.sorte} ${this._marken(e, w)}</span>
+          <span class="r zahl leise">${e.art === "ladung" ? w.verbrauch : this._verbrauch(w)}</span>
+          <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>
         </div>`;
       })}
     </div>`;

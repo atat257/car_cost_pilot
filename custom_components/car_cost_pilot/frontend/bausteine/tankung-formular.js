@@ -116,6 +116,25 @@ export class TankungFormular extends LitElement {
       .platz {
         min-height: 87px;
       }
+      /* Am Handy zwei Beschriftungszeilen reservieren, damit alle Felder der Zeile dieselbe Oberkante haben */
+      :host([schmal]) .strom label {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-end;
+        column-gap: 0.25em;
+        min-height: 34px;
+        line-height: 17px;
+      }
+      :host([schmal]) .platz {
+        min-height: 102px;
+      }
+      :host([schmal]) .strom .mit-info .symbolknopf {
+        margin-top: 38px;
+      }
+      /* Abstand des Reset-Felds samt Hinweis zum Land */
+      .mehr > .ganz {
+        margin-bottom: 16px;
+      }
       .paar-zeile {
         display: block;
         min-height: 16px;
@@ -710,7 +729,7 @@ export class TankungFormular extends LitElement {
       });
     };
     const erklaerung = this._strom ? "" : this.fahrzeug?.tankvolumen_ml > 0 ? t.fuellstand_hinweis : t.fuellstand_ohne_volumen;
-    return html`<div class="paar">
+    return html`<div class=${this._strom ? "paar strom" : "paar"}>
       <div class="paar-felder">
         ${feld("vorher", this._strom ? t.ladestand_vorher : t.fuellstand_vorher)}
         ${feld("fuellstand", this._strom ? t.ladestand_nachher : t.fuellstand_nachher)}
@@ -768,7 +787,7 @@ export class TankungFormular extends LitElement {
           fehler: this._fehler.anzeige ? t[this._fehler.anzeige] : "",
           bei: (v) => this._setze("anzeige", v),
         });
-    return mitErklaerung({
+    const erklaert = mitErklaerung({
       feld,
       id: "anzeige-info",
       label: t.anzeige_info,
@@ -776,6 +795,7 @@ export class TankungFormular extends LitElement {
       offen: this._info,
       bei: () => (this._info = !this._info),
     });
+    return this._strom ? html`<div class="strom">${erklaert}</div>` : erklaert;
   }
 
   render() {

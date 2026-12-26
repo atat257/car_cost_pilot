@@ -34,6 +34,25 @@ export class Kosten extends DialogeBasis {
       .werkzeuge ccp-auswahlfeld {
         min-width: 220px;
       }
+      /* Bis Tablet-Breite enger, damit Wahl, Filter und beide Schaltflächen in eine Zeile passen */
+      @media (max-width: 1100px) {
+        :host(:not([schmal])) .werkzeuge {
+          gap: 8px;
+        }
+        :host(:not([schmal])) .werkzeuge .luft {
+          display: none;
+        }
+        :host(:not([schmal])) .werkzeuge ccp-auswahlfeld {
+          flex: 1;
+          min-width: 150px;
+        }
+        :host(:not([schmal])) .werkzeuge .gruppe button {
+          padding: 0 7px;
+        }
+        :host(:not([schmal])) .werkzeuge .knopf {
+          padding-inline: 8px;
+        }
+      }
       :host([schmal]) .werkzeuge ccp-auswahlfeld {
         width: 100%;
       }

@@ -181,7 +181,7 @@ export class FahrzeugDetail extends DialogeBasis {
         ${fin ? html`<section class="karte">${this._jahre()}</section>` : nothing}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
-        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis()}</section>` : nothing}
+        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev")}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
         ${fin && kauf ? html`<section class="karte ganz">${this._wert(f, k)}</section>` : nothing}
         <section class="karte ganz">${this._daten_block(f, k)}</section>
@@ -319,12 +319,13 @@ export class FahrzeugDetail extends DialogeBasis {
     return [...w.eintraege].sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt)));
   }
 
-  _linie(titel, punkte, einheit, stellen) {
+  _linie(titel, punkte, einheit, stellen, ganz = false) {
     const t = this.t;
     if (punkte.length < 1) return this._leer(titel, t.keine_daten_bereich);
     return html`<ccp-diagramm
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
+      ?ganz=${ganz}
       .konfig=${{
         art: "linien",
         titel,
@@ -347,14 +348,14 @@ export class FahrzeugDetail extends DialogeBasis {
     });
   }
 
-  _strompreis() {
+  _strompreis(ganz) {
     const titel = this.t.strompreis;
     return this._bereich(titel, "ladungen", (w) => {
       const punkte = [...w.eintraege]
         .sort((a, b) => String(a.start).localeCompare(String(b.start)))
         .filter((x) => x.cent_je_kwh != null)
         .map((x) => ({ tag: String(x.start).slice(0, 10), wert: x.cent_je_kwh / 100 }));
-      return this._linie(titel, punkte, "€/kWh", 3);
+      return this._linie(titel, punkte, "€/kWh", 3, ganz);
     });
   }
 
