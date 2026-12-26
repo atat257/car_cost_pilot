@@ -660,7 +660,7 @@ export class TankungFormular extends LitElement {
     if (eigener !== null) resets.push(eigener);
     if (resets.some((r) => r >= k1)) return false;
     // Kein Reset ab k1 vorhanden, alle liegen davor; ohne Reset läuft der Zähler seit der Übernahme.
-    const beginn = resets.length ? Math.max(...resets) : (this.fahrzeug.besitz?.km_beginn ?? 0);
+    const beginn = resets.length ? Math.max(...resets) : this.fahrzeug.besitz?.km_beginn;
     const v = (w2 * (k2 - beginn) - Number(vorige.anzeige_verbrauch) * (k1 - beginn)) / (k2 - k1);
     const spielraum = (0.05 * (k2 - beginn + (k1 - beginn))) / (k2 - k1);
     return v + spielraum < 0 || v - spielraum > 60;

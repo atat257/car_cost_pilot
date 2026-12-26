@@ -230,6 +230,7 @@ details > summary { display: flex; align-items: center; gap: 6px; min-height: va
 details > summary::-webkit-details-marker { display: none; }
 details > summary:focus-visible { outline: 2px solid var(--ccp-akzent); outline-offset: 2px; }
 details > summary svg { transition: transform 0.15s; }
+details[open] > summary { margin-bottom: 8px; }
 details[open] > summary svg { transform: rotate(90deg); }
 `;
 
