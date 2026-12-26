@@ -1,7 +1,7 @@
 // AB-53: Ladevorgang erfassen. Alle Daten sind erfunden. Die Ansicht wird über ihre Adresse
 // erreicht, Felder über ihre Beschriftung, Schaltflächen über ihren Text.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode } from "./hilfen.js";
+import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode, energieEintrag } from "./hilfen.js";
 import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, umschalten, ungueltig } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { ELEKTRISCH, HYBRID } from "./hilfen-fahrzeuge.js";
@@ -211,6 +211,45 @@ describe("Bordcomputer im Ladeformular", () => {
     expect(ungueltig(el)).toEqual(namen.map((n) => feld(el, n)));
     for (const name of namen) expect(feld(el, name).getAttribute("aria-describedby"), name).toBeTruthy();
     expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
+  it.each([
+    ["mit beiden Werten", { anzeige_ab_laden: "45.0", anzeige_reset_km: 1800 }, "45.0", "1800"],
+    ["ohne beide Werte", {}, "", ""],
+  ])("test_p13_Bearbeiten übernimmt „Ab Laden“ und den Zähler-Reset: %s", async (_n, extra, laden, reset) => {
+    const eintraege = [vorher(extra)];
+    const { el } = await rahmen({
+      route: adr("tankungen"),
+      rechte: RECHTE.beides,
+      fahrzeuge: [benziner(1, ELEKTRISCH)],
+      antworten: { ladungen: { eintraege } },
+      warteAuf: "Testwagen 1",
+    });
+    await ruhe(8);
+    energieEintrag(el).click();
+    await ruhe(6);
+    knopf(el, "Bearbeiten").click();
+    await ruhe(8);
+    expect(feld(el, "Ab Laden").value.replace(",", ".")).toBe(laden);
+    expect(feld(el, "Zähler zurückgesetzt bei").value).toBe(reset);
+  });
+
+  it("test_p13_ungültiger Zähler-Reset ist ein Fehler am Feld", async () => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    setze(el, "Zähler zurückgesetzt bei", "abc");
+    await absenden(el);
+    expect(ungueltig(el)).toEqual([feld(el, "Zähler zurückgesetzt bei")]);
+    expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
+  it("test_p13_ohne Kilometerstand bei Übernahme zählt der Zähler ab Kilometerstand 0", async () => {
+    const fahrzeug = benziner(1, ELEKTRISCH, { km_beginn: null });
+    const { el } = await erfassen(fahrzeug, { ladungen: { eintraege: [vorher()] } });
+    setze(el, "Kilometerstand", "17916");
+    setze(el, "Ab Reset", "22");
+    await ruhe(6);
+    expect(text(el)).toMatch(HINWEIS);
   });
 
   it("test_p13_der Hinweis sperrt das Speichern nicht", async () => {
