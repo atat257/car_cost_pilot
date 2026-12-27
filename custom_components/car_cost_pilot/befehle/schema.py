@@ -208,6 +208,8 @@ LADUNG_SPEICHERN = _schema(
                 vol.Optional("original_betrag_cent"): vol.Any(None, _NICHT_NEGATIV),
                 vol.Optional("kurs_eur"): vol.Any(None, TEXT),
                 vol.Optional("anzeige_verbrauch"): vol.Any(None, TEXT),
+                vol.Optional("anzeige_reset_km"): vol.Any(None, _NICHT_NEGATIV),
+                vol.Optional("anzeige_ab_laden"): vol.Any(None, TEXT),
                 vol.Optional("kommentar"): vol.Any(None, TEXT),
                 vol.Optional("tags"): vol.Any(None, LISTE),
                 vol.Optional("merker"): vol.Any(None, LISTE),

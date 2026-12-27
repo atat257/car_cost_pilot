@@ -283,6 +283,7 @@ _REGELN: dict[tuple[str, str], Callable[[Any], bool]] = {
     ("ladung", "kurs_eur"): _kurs,
     ("ladung", "land"): _muster("[A-Z]{2}"),
     ("ladung", "anzeige_verbrauch"): _dezimal,
+    ("ladung", "anzeige_ab_laden"): _dezimal,
     ("ladung", "tags"): _tags,
     ("ladung", "merker"): _merker(_MERKER_LADUNG),
     ("kostenposten", "tags"): _tags,

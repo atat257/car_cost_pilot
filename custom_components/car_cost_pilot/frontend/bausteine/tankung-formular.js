@@ -21,7 +21,7 @@ import "./auswahlfeld.js";
 
 const ZUKUNFT_MS = 10 * 60 * 1000;
 const KOSTEN_ADRESSE = "/car_cost_pilot/kosten";
-const IN_DETAILS = ["land", "waehrung", "tags", "kommentar"];
+const IN_DETAILS = ["anzeigeReset", "land", "waehrung", "tags", "kommentar"];
 const LADEARTEN = [
   { wert: "ac", text: "AC" },
   { wert: "dc", text: "DC" },
@@ -112,6 +112,29 @@ export class TankungFormular extends LitElement {
         gap: 8px;
         align-items: end;
       }
+      /* Leerer Platz in der Höhe des Paars, damit beim Umschalten nichts springt */
+      .platz {
+        min-height: 87px;
+      }
+      /* Am Handy zwei Beschriftungszeilen reservieren, damit alle Felder der Zeile dieselbe Oberkante haben */
+      :host([schmal]) .strom label {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: flex-end;
+        column-gap: 0.25em;
+        min-height: 34px;
+        line-height: 17px;
+      }
+      :host([schmal]) .platz {
+        min-height: 102px;
+      }
+      :host([schmal]) .strom .mit-info .symbolknopf {
+        margin-top: 38px;
+      }
+      /* Abstand des Reset-Felds samt Hinweis zum Land */
+      .mehr > .ganz {
+        margin-bottom: 16px;
+      }
       .paar-zeile {
         display: block;
         min-height: 16px;
@@ -158,6 +181,11 @@ export class TankungFormular extends LitElement {
     return this.energieart === "adblue";
   }
 
+  /** Ladung eines Elektrofahrzeugs: zwei Bordcomputerwerte und der Zähler-Reset. */
+  get _elektro() {
+    return this._strom && this.fahrzeug?.kraftstoffart === "strom";
+  }
+
   /** Mengeneinheit der Eingabe: AdBlue in Litern, Strom in kWh, sonst nach Kraftstoff. */
   _einheit() {
     if (this._adblue) return "L";
@@ -187,6 +215,8 @@ export class TankungFormular extends LitElement {
       adblueMenge: "",
       adblueBetrag: "",
       anzeige: "",
+      anzeigeLaden: "",
+      anzeigeReset: "",
       datum: jetzt.datum,
       uhrzeit: jetzt.uhrzeit,
       sorte: this._standardSorte(),
@@ -214,6 +244,8 @@ export class TankungFormular extends LitElement {
       vorher: stand(this._strom ? e.soc_vor : e.fuellstand_vorher_prozent),
       fuellstand: stand(this._strom ? e.soc_nach : e.fuellstand_prozent),
       anzeige: e.anzeige_verbrauch == null ? "" : String(e.anzeige_verbrauch),
+      anzeigeLaden: e.anzeige_ab_laden == null ? "" : String(e.anzeige_ab_laden),
+      anzeigeReset: e.anzeige_reset_km == null ? "" : String(e.anzeige_reset_km),
       datum: f.datum,
       uhrzeit: f.uhrzeit,
       sorte: e.kraftstoffsorte ?? "",
@@ -405,11 +437,24 @@ export class TankungFormular extends LitElement {
       } else werte.kraftstoffsorte = w.sorte;
     }
 
-    if (!w.voll) {
+    if (this._strom) {
+      // Beim Laden zählt der Bordcomputer unabhängig von „Vollgeladen“.
+      const felder = [["anzeige", "anzeige_verbrauch"]];
+      if (this._elektro) felder.push(["anzeigeLaden", "anzeige_ab_laden"]);
+      for (const [feld, schluessel] of felder) {
+        const a = w[feld] === "" ? null : dezimalText(w[feld], 2);
+        if (w[feld] !== "" && a === null) fehler[feld] = "fehler_anzeige";
+        else werte[schluessel] = a;
+      }
+      if (this._elektro) {
+        const reset = w.anzeigeReset === "" ? null : kilometer(w.anzeigeReset);
+        if (w.anzeigeReset !== "" && reset === null) fehler.anzeigeReset = "fehler_km";
+        else if (reset !== null && km !== null && reset > km) fehler.anzeigeReset = "fehler_reset_km";
+        else werte.anzeige_reset_km = reset;
+      }
+    } else if (!w.voll) {
       // Teilmenge: kein Bordcomputer-Wert. Ein alter Teil-Datensatz bleibt unberührt.
-      const warVoll = this._strom
-        ? this.eintrag?.soc_nach === 100 && this.eintrag?.soc_vor == null
-        : Number(this.eintrag?.voll) !== 0;
+      const warVoll = Number(this.eintrag?.voll) !== 0;
       if (!this.eintrag || warVoll) werte.anzeige_verbrauch = null;
     } else if (w.anzeige === "") {
       if (pflicht.has("anzeige_verbrauch")) fehler.anzeige = "fehler_pflicht";
@@ -598,6 +643,29 @@ export class TankungFormular extends LitElement {
     return [...reihe(this.tankungen, false), ...reihe(this.ladungen, true)].sort((a, b) => a.zeit - b.zeit);
   }
 
+  /**
+   * Passt „ab Reset“ zum vorigen Wert? Mit Zählerbeginn R, w1 bei k1 und w2 bei k2 ergibt sich der
+   * Verbrauch dazwischen; unmöglich (unter 0 oder über 60 samt Rundungsspielraum) heißt: Reset vergessen.
+   */
+  _resetVergessen(zeit, k2, w2) {
+    const andere = this.ladungen.filter((e) => e.km != null && e.id !== this.eintrag?.id);
+    const vorige = andere
+      .filter((e) => e.anzeige_verbrauch != null && Date.parse(e.start) < zeit)
+      .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
+      .at(-1);
+    if (!vorige || k2 <= vorige.km) return false;
+    const k1 = vorige.km;
+    const resets = andere.map((e) => e.anzeige_reset_km).filter((r) => r != null);
+    const eigener = kilometer(this._w.anzeigeReset);
+    if (eigener !== null) resets.push(eigener);
+    if (resets.some((r) => r >= k1)) return false;
+    // Kein Reset ab k1 vorhanden, alle liegen davor; ohne Reset läuft der Zähler seit der Übernahme.
+    const beginn = resets.length ? Math.max(...resets) : this.fahrzeug.besitz?.km_beginn;
+    const v = (w2 * (k2 - beginn) - Number(vorige.anzeige_verbrauch) * (k1 - beginn)) / (k2 - k1);
+    const spielraum = (0.05 * (k2 - beginn + (k1 - beginn))) / (k2 - k1);
+    return v + spielraum < 0 || v - spielraum > 60;
+  }
+
   /** Hinweise zu gültigen Werten; sie blockieren nie. */
   _hinweise(werte) {
     const t = this.t;
@@ -617,6 +685,9 @@ export class TankungFormular extends LitElement {
         h.km = `${text("hinweis_km_unter", davor)} ${t.km_letzter.replace("{km}", zahl(davor.km, this.sprache))}`;
       } else if (danach && werte.km > danach.km) h.km = text("hinweis_km_ueber", danach);
       else if (davor) h.km = `${zahl(werte.km - davor.km, this.sprache)} ${t[davor.strom ? "km_seit_ladung" : "km_seit"]}`;
+      if (this._elektro && werte.anzeige_verbrauch != null && this._resetVergessen(zeit, werte.km, Number(werte.anzeige_verbrauch))) {
+        h.reset = t.reset_vergessen;
+      }
       const tankung = alle.filter((e) => !e.strom && e.zeit < zeit).at(-1);
       if (kraftstoff && tankung?.voll && this._w.voll && werte.menge_ml > 0 && werte.km > tankung.km) {
         const verbrauch = werte.menge_ml / 10 / (werte.km - tankung.km);
@@ -658,7 +729,7 @@ export class TankungFormular extends LitElement {
       });
     };
     const erklaerung = this._strom ? "" : this.fahrzeug?.tankvolumen_ml > 0 ? t.fuellstand_hinweis : t.fuellstand_ohne_volumen;
-    return html`<div class="paar">
+    return html`<div class=${this._strom ? "paar strom" : "paar"}>
       <div class="paar-felder">
         ${feld("vorher", this._strom ? t.ladestand_vorher : t.fuellstand_vorher)}
         ${feld("fuellstand", this._strom ? t.ladestand_nachher : t.fuellstand_nachher)}
@@ -670,6 +741,61 @@ export class TankungFormular extends LitElement {
       >
       ${hinweis ? html`<span class="hinweis" role="status">${hinweis}</span>` : nothing}
     </div>`;
+  }
+
+  /** „Ab Reset“ und „Ab Laden“ nebeneinander mit gemeinsamer Zeile für Einheit, Fehler und Hinweis. */
+  _anzeigePaar(w, hinweis) {
+    const t = this.t;
+    const falsch = [this._fehler.anzeige, this._fehler.anzeigeLaden].filter(Boolean);
+    const feld = (id, label) =>
+      eingabefeld({
+        id,
+        label,
+        wert: w[id],
+        modus: "decimal",
+        ungueltig: !!this._fehler[id],
+        beschrieben: this._fehler[id] ? "anzeige-paar-fehler" : undefined,
+        ohneZeile: true,
+        bei: (v) => this._setze(id, v),
+      });
+    return html`<div class="paar">
+      <div class="paar-felder">${feld("anzeige", t.ab_reset)} ${feld("anzeigeLaden", t.ab_laden)}</div>
+      <span class="paar-zeile"
+        >${falsch.length
+          ? html`<span class="fehlertext" id="anzeige-paar-fehler">${[...new Set(falsch)].map((s) => t[s]).join(" ")}</span>`
+          : html`<span class="hinweis">${t.bordcomputer_einheit}</span>`}</span
+      >
+      ${hinweis ? html`<span class="hinweis" role="status">${hinweis}</span>` : nothing}
+    </div>`;
+  }
+
+  /** Bordcomputerfeld rechts neben Schalter oder Ständen, mit Erklärung. */
+  _anzeige(w, hinweis) {
+    const t = this.t;
+    const pflicht = !this._strom && this._pflichtfelder().has("anzeige_verbrauch");
+    const feld = this._elektro
+      ? this._anzeigePaar(w, hinweis)
+      : eingabefeld({
+          id: "anzeige",
+          label: t.anzeigeverbrauch,
+          wert: w.anzeige,
+          modus: "decimal",
+          pflicht,
+          optional: pflicht ? undefined : t.optional,
+          einheit: `${this._einheit()}/100 km`,
+          hinweis,
+          fehler: this._fehler.anzeige ? t[this._fehler.anzeige] : "",
+          bei: (v) => this._setze("anzeige", v),
+        });
+    const erklaert = mitErklaerung({
+      feld,
+      id: "anzeige-info",
+      label: t.anzeige_info,
+      text: this._elektro ? t.anzeige_info_elektro : this._strom ? t.anzeige_info_phev : t.anzeige_info_text,
+      offen: this._info,
+      bei: () => (this._info = !this._info),
+    });
+    return this._strom ? html`<div class="strom">${erklaert}</div>` : erklaert;
   }
 
   render() {
@@ -816,8 +942,6 @@ export class TankungFormular extends LitElement {
         .eintraege=${eintraege}
         @ccp-geaendert=${(e) => bei(e.detail.wert)}
       ></ccp-auswahlfeld>`;
-    const mengeneinheitJe100 = `${einheit}/100 km`;
-
     return formular(html`${kmFeld()} ${mengeFeld()}
       ${eingabefeld({
         id: "je",
@@ -877,27 +1001,11 @@ export class TankungFormular extends LitElement {
           },
         })}
       </div>
-      ${w.voll
-        ? mitErklaerung({
-            feld: eingabefeld({
-              id: "anzeige",
-              label: t.anzeigeverbrauch,
-              wert: w.anzeige,
-              modus: "decimal",
-              pflicht: pflicht.has("anzeige_verbrauch"),
-              optional: pflicht.has("anzeige_verbrauch") ? undefined : t.optional,
-              einheit: mengeneinheitJe100,
-              hinweis: h.verbrauch,
-              fehler: fehlertext("anzeige"),
-              bei: (v) => this._setze("anzeige", v),
-            }),
-            id: "anzeige-info",
-            label: t.anzeige_info,
-            text: t.anzeige_info_text,
-            offen: this._info,
-            bei: () => (this._info = !this._info),
-          })
-        : this._paar(w, h.menge_fuellstand)}
+      ${this._strom
+        ? html`${w.voll ? html`<div class="platz"></div>` : this._paar(w, h.menge_fuellstand)} ${this._anzeige(w, h.reset)}`
+        : w.voll
+          ? this._anzeige(w, h.verbrauch)
+          : this._paar(w, h.menge_fuellstand)}
       ${!this._strom && this.fahrzeug?.kraftstoffart === "diesel" && !this.eintrag
         ? html`<div class="schalterzelle">
               ${schalterfeld({ label: t.adblue_mit, an: w.adblue, bei: (v) => this._setze("adblue", v) })}
@@ -925,11 +1033,26 @@ export class TankungFormular extends LitElement {
                   bei: (v) => this._setze("adblueBetrag", v),
                 })}`
               : nothing}`
-        : html`<div></div>`}
+        : this._strom
+          ? nothing
+          : html`<div></div>`}
       ${zeitFelder()}
       ${pflicht.has("tags") ? tagsFeld() : nothing} ${pflicht.has("kommentar") ? kommentarFeld() : nothing}
       <details class="mehr ganz" ?open=${this._offen} @toggle=${(e) => (this._offen = e.target.open)}>
-        <summary>${symbol("winkel")}${t.details_tank}</summary>
+        <summary>${symbol("winkel")}${this._elektro ? t.details_tank_reset : t.details_tank}</summary>
+        ${this._elektro
+          ? html`<div class="ganz">${eingabefeld({
+              id: "anzeigeReset",
+              label: t.zaehler_reset,
+              wert: w.anzeigeReset,
+              modus: "numeric",
+              einheit: "km",
+              optional: t.optional,
+              hinweis: t.zaehler_reset_hinweis,
+              fehler: fehlertext("anzeigeReset"),
+              bei: (v) => this._setze("anzeigeReset", v),
+            })}</div>`
+          : nothing}
         ${listenfeld(t.land, w.land, laenderEintraege(this.sprache), (v) => this._setze("land", v))}
         ${listenfeld(t.waehrung, w.waehrung, waehrungsEintraege(this.sprache), (v) => this._setzeWaehrung(v))}
         ${pflicht.has("tags") ? nothing : tagsFeld()}

@@ -1,6 +1,6 @@
 // Ansicht „Tankungen“: Liste je Fahrzeug mit Einzelansicht, Neu, Bearbeiten und Löschen in Dialogen.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
-import { betrag, dezimal, mengeneinheit, zahl, zeitpunktAnzeige, zustand } from "../format.js";
+import { abweichungstext, betrag, dezimal, mengeneinheit, zahl, zeitpunktAnzeige, zustand } from "../format.js";
 import { symbol } from "../symbole.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, umschaltgruppe, waehlbareFahrzeuge } from "../bausteine/wahl.js";
@@ -101,10 +101,11 @@ export class Tankungen extends DialogeBasis {
     const fahrzeug = this._daten.fahrzeuge.find((f) => f.id === id);
     const [tanken, laden] = this._arten(fahrzeug);
     const keine = { eintraege: [] };
-    const [belege, ladungen, werte] = await Promise.all([
+    const [belege, ladungen, werte, ladewerte] = await Promise.all([
       tanken ? this.api.tankungen(id).catch((err) => err) : keine,
       laden ? this.api.ladungen(id).catch((err) => err) : keine,
       tanken ? this.api.tankungsliste(id).catch(() => null) : null,
+      laden ? this.api.ladungsliste(id).catch(() => null) : null,
     ]);
     if (nr !== this._lnr) return;
     const gestoert = [belege, ladungen].find((a) => a instanceof Error || !Array.isArray(a?.eintraege));
@@ -115,6 +116,7 @@ export class Tankungen extends DialogeBasis {
     }
     this._liste = [...belege.eintraege, ...ladungen.eintraege.map((e) => ({ ...e, art: "ladung" }))];
     this._zeilen = new Map((werte?.eintraege ?? []).map((z) => [z.tankung_id, z]));
+    this._ladezeilen = new Map((ladewerte?.eintraege ?? []).map((z) => [z.ladung_id, z]));
   }
 
   neuLaden() {
@@ -217,21 +219,32 @@ export class Tankungen extends DialogeBasis {
   }
 
   _ladungswerte(e) {
+    const t = this.t;
     const s = this.sprache;
     const hat = (x) => x !== null && x !== undefined;
-    const kwh = hat(e.wh_gemessen) ? e.wh_gemessen / 1000 : null;
+    const z = this._ladezeilen.get(e.id);
+    const elektro = this._fahrzeug?.kraftstoffart === "strom";
     const stand = [e.soc_vor, e.soc_nach].map((x) => (hat(x) ? `${x} %` : "–"));
+    const anzeige = (x) => dezimal(x, 1, 2, s);
+    // Verbrauch des Teilstücks, das diese Ladung beendet (nur Elektro), oder der Grund in Worten.
+    let verbrauch = "";
+    if (elektro && z?.ausgeschlossen) verbrauch = z.ausgeschlossen === "km_nicht_positiv" ? t.grund_km : t.grund_ladestand;
+    else if (elektro && hat(z?.kwh_100km)) verbrauch = `${dezimal(z.kwh_100km, 1, 1, s)} kWh/100 km`;
+    // Beim Elektrofahrzeug zählt der Wert „ab Laden“; fehlt er, steht „ab Reset“ ohne Abweichung.
+    const abLaden = elektro && hat(e.anzeige_ab_laden);
+    const bordcomputer = abLaden ? e.anzeige_ab_laden : e.anzeige_verbrauch;
     return {
       datum: zeitpunktAnzeige(e.start, this.zeitzone),
       km: hat(e.km) ? `${zahl(e.km, s)} km` : "",
-      gefahren: "",
-      menge: kwh === null ? "" : `${dezimal(kwh, 2, 3, s)} kWh`,
-      je_liter: kwh && hat(e.betrag_cent) ? `${dezimal(e.betrag_cent / 100 / kwh, 2, 2, s)} €/kWh` : "",
+      gefahren: hat(z?.gefahren) ? `${dezimal(z.gefahren, 0, 0, s)} km` : "",
+      menge: hat(z?.wh) ? `${dezimal(z.wh / 1000, 2, 3, s)} kWh` : "",
+      je_liter: hat(z?.cent_je_kwh) ? `${dezimal(Number(z.cent_je_kwh) / 100, 2, 2, s)} €/kWh` : "",
       betrag: hat(e.betrag_cent) ? betrag(e.betrag_cent, s) : "",
-      verbrauch: "",
+      verbrauch,
       naeherung: false,
-      anzeige: hat(e.anzeige_verbrauch) ? dezimal(e.anzeige_verbrauch, 1, 2, s) : "",
-      abweichung: "",
+      anzeige: hat(bordcomputer) ? anzeige(bordcomputer) : "",
+      abweichung: abLaden && hat(z?.abweichung) ? abweichungstext(z.abweichung, s) : "",
+      zusatz: elektro && !abLaden && hat(e.anzeige_verbrauch) ? t.zusatz_ab_reset : "",
       teil: "",
       sorte: e.ladeart ? String(e.ladeart).toUpperCase() : "",
       fuellstand: "",
@@ -275,20 +288,51 @@ export class Tankungen extends DialogeBasis {
     return liste.map((m) => html`<span class="marke">${m}</span>`);
   }
 
+  /** Zusätzliche Zeilen der Einzelansicht einer Ladung: Bordcomputer und abweichende Mengen. */
+  _ladungsdetails(e, w) {
+    const t = this.t;
+    const s = this.sprache;
+    const elektro = this._fahrzeug?.kraftstoffart === "strom";
+    const hat = (x) => x !== null && x !== undefined;
+    const wert = (x) => (hat(x) ? `${dezimal(x, 1, 2, s)} kWh/100 km` : "");
+    const kwh = (x) => `${dezimal(x / 1000, 2, 3, s)} kWh`;
+    const ungleich = hat(e.wh_gemessen) && hat(e.wh_abgerechnet) && e.wh_gemessen !== e.wh_abgerechnet;
+    return {
+      mengen: ungleich ? [[t.gemessen, kwh(e.wh_gemessen)], [t.abgerechnet, kwh(e.wh_abgerechnet)]] : [],
+      bordcomputer: elektro
+        ? [
+            [
+              t.anzeigeverbrauch,
+              [
+                [t.ab_laden, wert(e.anzeige_ab_laden)],
+                [t.ab_reset, wert(e.anzeige_verbrauch)],
+              ]
+                .filter(([, x]) => x)
+                .map(([name, x]) => `${name}: ${x}`)
+                .join(" · "),
+            ],
+            [t.zaehler_reset, hat(e.anzeige_reset_km) ? `${zahl(e.anzeige_reset_km, s)} km` : ""],
+          ]
+        : [[t.anzeigeverbrauch, w.anzeige]],
+    };
+  }
+
   _detailKoerper(e) {
     const t = this.t;
     const w = this._werte(e);
+    const ladung = e.art === "ladung" ? this._ladungsdetails(e, w) : null;
     const zeilen = [
       [t.datum, w.datum],
       [t.kilometerstand, w.km],
       [t.spalte_gefahren, w.gefahren],
       [t.menge, w.menge],
+      ...(ladung?.mengen ?? []),
       [e.art === "ladung" ? t.preis_je.replace("{einheit}", "kWh") : this._preisJe, w.je_liter],
       [t.spalte_betrag, w.betrag],
       [t.spalte_fremd, w.fremd],
       [t.land, w.land],
       [t.spalte_verbrauch, w.naeherung ? `${w.verbrauch} (${t.aus_fuellstand})` : w.verbrauch],
-      [t.anzeigeverbrauch, w.anzeige],
+      ...(ladung?.bordcomputer ?? [[t.anzeigeverbrauch, w.anzeige]]),
       [t.spalte_abweichung, w.abweichung],
       [e.art === "ladung" ? t.ladeart : t.kraftstoffsorte, w.sorte],
       [t.en_ladestand, w.ladestand ?? ""],
@@ -369,7 +413,7 @@ export class Tankungen extends DialogeBasis {
             <th class="r">${t.menge}</th>
             <th class="r">${preisJe}</th>
             <th class="r">${t.spalte_betrag}</th>
-            ${tanken ? html`<th class="r">${t.spalte_verbrauch}<span class="einheit">${this._einheit}/100 km</span></th>` : nothing}
+            <th class="r">${t.spalte_verbrauch}<span class="einheit">${tanken ? this._einheit : "kWh"}/100 km</span></th>
             ${laden ? html`<th class="r">${t.en_ladestand}</th>` : nothing}
             <th class="r breit">${t.anzeigeverbrauch}</th>
             <th>${!laden ? t.spalte_kraftstoff : tanken ? t.en_art : t.ladeart}</th>
@@ -389,9 +433,9 @@ export class Tankungen extends DialogeBasis {
               <td class="r">${w.menge}</td>
               <td class="r">${w.je_liter}</td>
               <td class="r"><b>${w.betrag}</b></td>
-              ${tanken ? html`<td class="r">${this._verbrauch(w) || "–"}</td>` : nothing}
+              <td class="r">${this._verbrauch(w) || "–"}</td>
               ${laden ? html`<td class="r">${w.ladestand || "–"}</td>` : nothing}
-              <td class="r breit">${w.anzeige || "–"}${w.abweichung ? html`<small>${w.abweichung}</small>` : nothing}</td>
+              <td class="r breit">${w.anzeige || "–"}${w.abweichung || w.zusatz ? html`<small>${w.abweichung || w.zusatz}</small>` : nothing}</td>
               <td>${w.sorte} ${this._marken(e, w)}</td>
               <td class="aktionen">
                 ${this.darfAendern(e)
@@ -423,8 +467,8 @@ export class Tankungen extends DialogeBasis {
           <b>${this._artSymbol(e)} ${w.datum}</b>
           <b class="r zahl">${w.betrag}</b>
           <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
-          <span class="r zahl leise">${e.art === "ladung" ? w.ladestand : this._verbrauch(w)}</span>
-          <span>${w.sorte} ${this._marken(e, w)}</span>
+          <span class="r zahl leise">${e.art === "ladung" ? w.verbrauch : this._verbrauch(w)}</span>
+          <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>
         </div>`;
       })}
     </div>`;
@@ -484,7 +528,6 @@ export class Tankungen extends DialogeBasis {
             </button>`
           : nothing}
       </div>
-      ${fahrzeug && laden ? html`<p class="hinweis">${t.en_strom_nicht_in_km}</p>` : nothing}
       ${this.meldungHtml()} ${liste} ${this.dialogHtml()}`;
   }
 }

@@ -85,6 +85,7 @@ BEFEHLE = {
     "posten_bestaetigen": "offene_posten_bestaetigen",
     "kennzahlen": "kennzahlen_lesen",
     "tankungsliste": "belege_lesen",
+    "ladungsliste": "belege_lesen",
     "vergleich": "kennzahlen_lesen",
     "kalenderjahre": "kennzahlen_lesen",
     "einstellungen": "einstellungen_verwalten",
@@ -427,7 +428,7 @@ class Umgebung:
                 "menge_ml": 10_000,
                 "betrag_cent": 1_500,
             }
-        if befehl in ("kennzahlen", "tankungsliste", "kalenderjahre"):
+        if befehl in ("kennzahlen", "tankungsliste", "ladungsliste", "kalenderjahre"):
             return {"fahrzeug_id": a}
         if befehl == "fahrzeug_speichern":
             return {"werte": dict(FAHRZEUG)}

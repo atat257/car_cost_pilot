@@ -13,6 +13,7 @@ import logging
 import pytest
 
 from custom_components.car_cost_pilot.kern.daten import papierkorb, protokoll
+from custom_components.car_cost_pilot.kern.daten.migrationen import SCHRITTE
 
 from .hilfen_ha import kontext, roh, zeilen_der_integration
 from .hilfen_ws import (
@@ -353,7 +354,9 @@ async def test_ab53_papierkorb_und_wiederherstellen(umgebung):
 
 # ------------------------------------------------------ migrierter Bestand (v5)
 async def test_ab53_befehl_auf_migriertem_bestand(altbestand):  # noqa: F811
-    assert await roh(altbestand.hass, "PRAGMA user_version") == [(5,)]
+    assert await roh(altbestand.hass, "PRAGMA user_version") == [
+        (SCHRITTE[-1].version,)
+    ]
     fz = await _fahrzeug(altbestand, ELEKTRO)
     neu = await altbestand.ok(
         "ladung_speichern", "erfassen", werte=ladung(fz, "2025-07-01", 12500)

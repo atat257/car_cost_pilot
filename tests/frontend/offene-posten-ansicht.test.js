@@ -2,7 +2,7 @@
 // Ersetzt offene-posten.test.js, luecken-offen.test.js und luecken-offen-rand.test.js.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
-import { alsText, benziner, feld, knopf, schreibt, setze, ungueltig, uhr, uhrZurueck } from "./hilfen-erfassung.js";
+import { alsText, benziner, feld, feldumgebung, knopf,schreibt, setze, ungueltig, uhr, uhrZurueck } from "./hilfen-erfassung.js";
 import { ART_AUSGABE, ART_EINNAHME, artSetzen, artWahl, AUSWAHL_KOSTEN, kostenAntwort, offen, posten } from "./hilfen-kosten.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -170,6 +170,11 @@ describe("Prüfen und buchen", () => {
     expect(feld(el, "Datum").value).toBe("2026-12-01");
     expect(feld(el, "Kommentar").value).toBe("Notiz");
     expect(artWahl(el)).toBe(ART_AUSGABE);
+  });
+
+  it("test_p9_Betrag trägt „€“ im Feld", async () => {
+    const { el } = await pruefen();
+    expect(feldumgebung(feld(el, "Betrag"))).toContain("€");
   });
 
   it("ein negativer Betrag erscheint ohne Vorzeichen als Einnahme", async () => {

@@ -25,7 +25,8 @@ def _fahrzeugdaten(a: Anfrage, fahrzeug_id: str) -> Fahrzeugdaten:
         zugriff.auflisten(a.v, tabelle, fahrzeug_id)
         for tabelle in ("besitz", "tankung", "kostenposten", "restwert")
     )
-    return fahrzeugdaten_aus_zeilen(fahrzeug, *zeilen, a.zeitzone)
+    ladungen = zugriff.auflisten(a.v, "ladung", fahrzeug_id)
+    return fahrzeugdaten_aus_zeilen(fahrzeug, *zeilen, a.zeitzone, ladungen)
 
 
 def _gespeichert(a: Anfrage, schluessel: tuple, berechnen: Callable[[], Any]) -> Any:
@@ -94,6 +95,12 @@ def _tankungsliste(a: Anfrage, daten: dict) -> dict:
     return {"eintraege": _filtern(a, "tankungsliste", werte)}
 
 
+def _ladungsliste(a: Anfrage, daten: dict) -> dict:
+    zeilen = kennzahlen.ladungsliste(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
+    werte = als_json([asdict(zeile) for zeile in zeilen])
+    return {"eintraege": _filtern(a, "ladungsliste", werte)}
+
+
 def _kalenderjahre(a: Anfrage, daten: dict) -> dict:
     jahre = kennzahlen.kalenderjahre(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
     werte = als_json([asdict(jahr) for jahr in jahre])
@@ -103,6 +110,7 @@ def _kalenderjahre(a: Anfrage, daten: dict) -> dict:
 BEFEHLE = {
     "kennzahlen": Befehl("kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _kennzahlen),
     "tankungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _tankungsliste),
+    "ladungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _ladungsliste),
     "vergleich": Befehl("kennzahlen_lesen", schema.VERGLEICH, _vergleich),
     "verlauf": Befehl("kosten_lesen", schema.FAHRZEUG_PFLICHT, _verlauf),
     "kalenderjahre": Befehl(

@@ -2,8 +2,8 @@
 // Ersetzt kosten-liste.test.js, luecken-kosten.test.js, luecken-kosten-karten.test.js, luecken-kosten-rand.test.js
 // (Teil Ändern) und den Teil "Ändern eines Postens" von luecken-kosten-formular.test.js.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { eintragZeile, alleElemente, aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, warte, wirfFehler } from "./hilfen.js";
-import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, waehle } from "./hilfen-erfassung.js";
+import { eintragZeile, energieEintrag, oeffneEintrag, alleElemente, aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, warte, wirfFehler } from "./hilfen.js";
+import { benziner, feld, knopf, schalter, setze, tippeUndVerlasse, uhr, uhrZurueck, waehle } from "./hilfen-erfassung.js";
 import { AUSWAHL_KOSTEN, kostenAntwort, posten, tagN } from "./hilfen-kosten.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -39,10 +39,15 @@ async function klick(ziel) {
   ziel.click();
   await ruhe(8);
 }
+const zeilenAnzahl = (el) => {
+  let n = 0;
+  while (energieEintrag(el, n)) n += 1;
+  return n;
+};
 /** Öffnet die Einzelansicht des ersten Eintrags und von dort Bearbeiten. */
 async function bearbeiten(zeile, opts = {}) {
   const r = await kosten({ zeilen: [zeile], ...opts });
-  await klick(tasten(r.el, "Details")[0]);
+  await oeffneEintrag(r.el, 0);
   await klick(tasten(r.el, "Bearbeiten")[0]);
   return r;
 }
@@ -81,7 +86,7 @@ describe("Abruf und Fahrzeugwechsel", () => {
       antworten: { kostenposten: kostenAntwort([]), auswahllisten: AUSWAHL_KOSTEN },
     });
     await ruhe(8);
-    expect(tasten(el, "Details")).toHaveLength(0);
+    expect(energieEintrag(el, 0)).toBeFalsy();
     expect(text(el).length).toBeGreaterThan(0);
   });
 });
@@ -111,7 +116,7 @@ describe("Liste", () => {
 
   it("Einträge mit gleichem Datum bleiben alle sichtbar", async () => {
     const { el } = await kosten({ zeilen: [posten(1, { datum: "2026-03-01" }), posten(2, { datum: "2026-03-01" })] });
-    expect(tasten(el, "Details")).toHaveLength(2);
+    expect(zeilenAnzahl(el)).toBe(2);
   });
 
   it("zeigt Kerndaten, nie null, undefined oder NaN; unbekannte Kategorie bleibt leer", async () => {
@@ -205,7 +210,7 @@ describe("Einzelansicht mit Positionen", () => {
       tags: ["Tag-Gamma"],
     });
     const { el } = await kosten({ zeilen: [z] });
-    await klick(tasten(el, "Details")[0]);
+    await oeffneEintrag(el, 0);
     const t = text(el);
     for (const w of ["Teil-Alpha", "120,00", "Rabatt-Beta", "-20,00", "100,00", "01.10.2026", "03.10.2026", "Werkstatt Müller", "Öl 5W30", "Zeile eins", "Zeile zwei", "Tag-Gamma"]) {
       expect(t, w).toContain(w);
@@ -237,7 +242,7 @@ describe("Spalten und Breite (C4)", () => {
   it("die Spalte Durchgeführt von entfällt unter 1000 px, der Wert steht im Dialog", async () => {
     const { el } = await kosten({ zeilen: [posten(1, { durchgefuehrt_von: "Werkstatt Müller" })] });
     expect(stile(el)).toMatch(/@container[^{]*1000px/);
-    await klick(tasten(el, "Details")[0]);
+    await oeffneEintrag(el, 0);
     expect(text(el)).toContain("Werkstatt Müller");
   });
 });
@@ -286,9 +291,10 @@ describe("Rechte: Neuer Kostenposten, eigene und fremde Einträge", () => {
   ])("%s: Bearbeiten und Löschen in %i Einzelansicht(en)", async (_n, rechte, erwartet) => {
     const { el } = await kosten({ rechte, zeilen: eintraege });
     let bearbeitbar = 0;
-    const anzahl = tasten(el, "Details").length;
+    const anzahl = zeilenAnzahl(el);
+    expect(anzahl).toBe(2);
     for (let i = 0; i < anzahl; i += 1) {
-      await klick(tasten(el, "Details")[i]);
+      await oeffneEintrag(el, i);
       const b = tasten(el, "Bearbeiten").length;
       const l = tasten(el, "Löschen").length;
       expect(b).toBe(l);
@@ -511,7 +517,7 @@ describe("Bearbeiten (Dialog, nur Geändertes)", () => {
 describe("Löschen", () => {
   async function loeschen(opts = {}) {
     const r = await kosten({ zeilen: [posten(1)], ...opts });
-    await klick(tasten(r.el, "Details")[0]);
+    await oeffneEintrag(r.el, 0);
     await klick(tasten(r.el, "Löschen")[0]);
     return r;
   }
@@ -605,7 +611,7 @@ describe("Maskierung", () => {
       fahrzeuge: [benziner(1, { name: BOESE })],
       antworten: { auswahllisten: { ...AUSWAHL_KOSTEN, tags: [BOESE] } },
     });
-    await klick(tasten(el, "Details")[0]);
+    await oeffneEintrag(el, 0);
     expect(suche(el, "img")).toHaveLength(0);
     expect(window.__x).toBeUndefined();
     expect(text(el)).toContain("<img src=x");
@@ -703,5 +709,45 @@ describe("Bearbeiten: weitere Angaben, gespeicherter Zeitraum und Vorschläge", 
     const [aufruf] = aufrufeVon(r.aufrufe, "kostenposten_speichern");
     // Nur Geändertes wird gesendet; der Beginn bleibt unberührt.
     expect({ leistung_von: "2026-01-01", ...aufruf.werte }).toMatchObject({ leistung_von: "2026-01-01", leistung_bis: "2026-12-31" });
+  });
+});
+
+describe("Filter und Zeilen der Kostenliste", () => {
+  it.each([
+    ["PC", false],
+    ["Handy", true],
+  ])("test_p10_%s: keine Schaltfläche Details, die Zeile öffnet die Einzelansicht per Klick", async (_n, narrow) => {
+    const { el } = await kosten({ narrow, zeilen: [posten(1)] });
+    expect(tasten(el, "Details")).toHaveLength(0);
+    expect(tasten(el, "Bearbeiten")).toHaveLength(0);
+    await oeffneEintrag(el, 0);
+    expect(tasten(el, "Bearbeiten")).toHaveLength(1);
+  });
+
+  it.each([
+    ["Eingabetaste", "Enter", false],
+    ["Leertaste", " ", false],
+    ["Eingabetaste am Handy", "Enter", true],
+    ["Leertaste am Handy", " ", true],
+  ])("test_p10_die Zeile öffnet die Einzelansicht mit der %s", async (_n, key, narrow) => {
+    const { el } = await kosten({ narrow, zeilen: [posten(1)] });
+    const ziel = energieEintrag(el, 0).closest("[tabindex]");
+    expect(ziel, "Zeile ist mit der Tastatur erreichbar").toBeTruthy();
+    ziel.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
+    await ruhe(8);
+    expect(tasten(el, "Bearbeiten")).toHaveLength(1);
+  });
+
+  it("test_p10_Filter Kategorie ist kompakt, benannt und stellt bei unpassendem Text den letzten Wert her", async () => {
+    const { el } = await kosten({ zeilen: [posten(1)] });
+    const filter = feld(el, "Kategorie");
+    expect(filter, "Filter mit der Bezeichnung Kategorie").toBeTruthy();
+    expect(filter.getRootNode().host.hasAttribute("kompakt")).toBe(true);
+    await waehle(el, "Kategorie", "Wartung/Reparatur");
+    const gewaehlt = feld(el, "Kategorie").value;
+    expect(gewaehlt).toContain("Wartung/Reparatur");
+    await tippeUndVerlasse(el, "Kategorie", "gibt es nicht");
+    expect(feld(el, "Kategorie").value).toBe(gewaehlt);
+    expect(feld(el, "Kategorie").getAttribute("aria-invalid")).not.toBe("true");
   });
 });

@@ -1,7 +1,7 @@
 // Nachtrag aus der Abnahme: Zeile statt „Details“ (N-B), Material je Position (N-C), Erste Fälligkeit (N-D).
 // Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { aufraeumen, aufrufeVon, energieEintrag, RECHTE, ruhe, suche, text } from "./hilfen.js";
+import { aufraeumen, aufrufeVon, energieEintrag, oeffneEintrag, RECHTE, ruhe, suche, text } from "./hilfen.js";
 import {
   benziner,
   beschriftung,
@@ -110,8 +110,7 @@ async function bearbeiten(extra) {
       kostenposten_speichern: { id: "k1" },
     },
   });
-  knopf(r.el, "Details").click();
-  await ruhe(8);
+  await oeffneEintrag(r.el);
   tasten(r.el, "Bearbeiten").at(-1).click();
   await ruhe(10);
   return r;
@@ -200,8 +199,7 @@ describe("Material je Position", () => {
   it("test_N_C_die Details zeigen das Material der Position", async () => {
     const zeile = posten(1, { positionen: POSITIONEN });
     const { el } = await kostenOeffnen({ zeilen: [zeile] });
-    knopf(el, "Details").click();
-    await ruhe(8);
+    await oeffneEintrag(el);
     expect(text(el)).toContain("Filter XY-1");
     expect(text(el)).not.toMatch(/null|undefined/);
   });

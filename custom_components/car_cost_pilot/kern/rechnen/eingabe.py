@@ -13,6 +13,7 @@ from .typen import (
     Fahrzeug,
     Fahrzeugdaten,
     Kostenposten,
+    Ladung,
     Regel,
     Restwert,
     Tankung,
@@ -92,6 +93,30 @@ def _tankung(z: Zeile, zeitzone: tzinfo) -> Tankung:
     )
 
 
+def _ladestand(wert: float | None) -> Decimal | None:
+    return None if wert is None else Decimal(str(wert))
+
+
+def _ladung(z: Zeile, zeitzone: tzinfo) -> Ladung:
+    zeitpunkt = _zeitpunkt(z["start"], "start")
+    abgerechnet = z["wh_abgerechnet"]
+    return Ladung(
+        id=z["id"],
+        zeitpunkt=zeitpunkt,
+        datum=zeitpunkt.astimezone(zeitzone).date(),
+        km=z["km"],
+        wh=z["wh_gemessen"] if abgerechnet is None else abgerechnet,
+        betrag_cent=z["betrag_cent"],
+        soc_nach=_ladestand(z["soc_nach"]),
+        original_betrag_cent=z["original_betrag_cent"],
+        kurs_eur=_dezimal(z["kurs_eur"], "kurs_eur"),
+        soc_vor=_ladestand(z["soc_vor"]),
+        anzeige_verbrauch=_dezimal(z["anzeige_verbrauch"], "anzeige_verbrauch"),
+        anzeige_reset_km=z["anzeige_reset_km"],
+        anzeige_ab_laden=_dezimal(z["anzeige_ab_laden"], "anzeige_ab_laden"),
+    )
+
+
 def _posten(z: Zeile) -> Kostenposten:
     von, bis = z["leistung_von"], z["leistung_bis"]
     return Kostenposten(
@@ -122,6 +147,7 @@ def fahrzeugdaten_aus_zeilen(
     kostenposten: Iterable[Zeile],
     restwerte: Iterable[Zeile],
     zeitzone: tzinfo,
+    ladungen: Iterable[Zeile] = (),
 ) -> Fahrzeugdaten:
     """Eingaben eines Fahrzeugs; Zeilen im Papierkorb werden übergangen."""
     if fahrzeug["typ"] == "szenario":
@@ -134,11 +160,14 @@ def fahrzeugdaten_aus_zeilen(
             anzeige_bezug=fahrzeug["anzeige_bezug"],
             mindest_km_verlauf=fahrzeug["mindest_km_verlauf"],
             tankvolumen_ml=fahrzeug["tankvolumen_ml"],
+            akku_netto_wh=fahrzeug["akku_netto_wh"],
+            min_strecke_extremwerte_km=fahrzeug["min_strecke_extremwerte_km"],
         ),
         besitze=tuple(_besitz(z) for z in _vorhandene(besitze)),
         tankungen=tuple(_tankung(z, zeitzone) for z in _vorhandene(tankungen)),
         kostenposten=tuple(_posten(z) for z in _vorhandene(kostenposten)),
         restwerte=tuple(_restwert(z) for z in _vorhandene(restwerte)),
+        ladungen=tuple(_ladung(z, zeitzone) for z in _vorhandene(ladungen)),
     )
 
 

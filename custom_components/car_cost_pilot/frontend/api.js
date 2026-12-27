@@ -28,6 +28,7 @@ export function erzeugeApi(holeHass) {
     kostenpostenVorschlaege: (feld, fahrzeugId) =>
       befehl("kostenposten_vorschlaege", fahrzeugId ? { feld, fahrzeug_id: fahrzeugId } : { feld }),
     tankungen: (fahrzeugId) => befehl("tankungen", { fahrzeug_id: fahrzeugId }),
+    ladungsliste: (fahrzeugId) => befehl("ladungsliste", { fahrzeug_id: fahrzeugId }),
     tankungsliste: (fahrzeugId) => befehl("tankungsliste", { fahrzeug_id: fahrzeugId }),
     tankungSpeichern: (werte, eintragId, adblue) =>
       befehl("tankung_speichern", {

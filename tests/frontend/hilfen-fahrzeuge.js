@@ -68,6 +68,49 @@ export function ohneKosten(id = "f1", extra = {}) {
   return k;
 }
 
+/** Stromwerte eines Fahrzeugs mit Stecker. */
+export const stromwerte = (extra = {}) => ({
+  segmente: [],
+  real_kwh_100km: 19.5,
+  naeherung: false,
+  min_segment: null,
+  max_segment: null,
+  preis_je_kwh_cent: 30,
+  anzeige_vorhanden: false,
+  anzeige_kwh_100km: null,
+  anzeige_km: null,
+  vergleich_real_kwh_100km: null,
+  abweichung_kwh_100km: null,
+  abweichung_prozent: null,
+  vergleich_naeherung: false,
+  ...extra,
+});
+
+export const mischwerte = (extra = {}) => ({
+  km: 1000,
+  menge_ml: 25000,
+  wh: 100000,
+  l_100km: 2.5,
+  kwh_100km: 10,
+  ladestand_beruecksichtigt: true,
+  ...extra,
+});
+
+/** Kennzahlen eines Elektrofahrzeugs: keine Werte zum Kraftstoff. */
+export function elektroKennzahlen(strom = {}, extra = {}) {
+  const verbrauch = { segmente: [], real_l_100km: null, anzeige_l_100km: null, preis_je_liter_cent: null };
+  return kennzahlen("f1", { verbrauch, strom: stromwerte(strom), mix: null, ...extra });
+}
+
+/** Kennzahlen eines Plug-in-Hybrids; `mix` null, solange es kein Paar gibt. */
+export function hybridKennzahlen(mix = {}, extra = {}) {
+  const strom = stromwerte({ real_kwh_100km: null });
+  return kennzahlen("f1", { strom, mix: mix && mischwerte(mix), ...extra });
+}
+
+/** Text ohne den Zusatz für Screenreader, Leerraum zusammengefasst. */
+export const ohneZusatz = (t) => t.replace(/Näherung/g, " ").replace(/\s+/g, " ");
+
 /** Antwort von `vergleich` aus Kennzahlen. */
 export const vergleich = (liste) => ({ eintraege: liste });
 

@@ -307,7 +307,7 @@ def test_p26_schritt_vier_legt_tabelle_an_und_laesst_daten_unveraendert(pfad_v3)
 
 
 def test_p26_sicherungskopie_vor_v4(pfad_v3):
-    migrieren(pfad_v3, uhr=FesteUhr())
+    migrieren(pfad_v3, schritte=BIS_V4, uhr=FesteUhr())
     kopie = pfad_v3.with_name("car_cost_pilot.vor_v4.db")
     assert kopie.is_file()
     assert user_version(kopie) == 3

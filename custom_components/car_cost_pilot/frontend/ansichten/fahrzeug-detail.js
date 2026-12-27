@@ -1,5 +1,6 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
-import { betrag, besitzdauer, datum, dezimal, mengeneinheit, zahl, zustand } from "../format.js";
+import { verbrauchstext } from "../bausteine/verbrauch.js";
+import { abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, zahl, zustand } from "../format.js";
 import { betragZuCent } from "../eingabe.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
 import { aktuellerWert, formular, karten } from "../stile.js";
@@ -14,6 +15,7 @@ const QUELLEN = ["schaetzung", "dat_schwacke", "haendlerangebot"];
 const LISTE = "/car_cost_pilot/fahrzeuge";
 
 const istElektro = (f) => f.kraftstoffart === "strom";
+const laedtStrom = (f) => istElektro(f) || f.antrieb === "phev";
 const istKauf = (f) => f.besitz?.art === "kauf";
 const km = (wert, sprache) => (wert === null || wert === undefined ? "–" : dezimal(wert, 0, 0, sprache));
 
@@ -94,6 +96,15 @@ export class FahrzeugDetail extends DialogeBasis {
       if (istKauf(f)) bereich("restwerte", () => this.api.restwerte(f.id));
     }
     if (!istElektro(f)) bereich("tankungen", () => this.api.tankungen(f.id));
+    if (laedtStrom(f)) {
+      // Ladungen und die je Ladung errechneten Werte zusammen; fällt eines aus, fehlt nur dieser Bereich.
+      bereich("ladungen", () =>
+        Promise.all([this.api.ladungen(f.id), this.api.ladungsliste(f.id)]).then(([ladungen, werte]) => {
+          const zeilen = new Map(werte.eintraege.map((z) => [z.ladung_id, z]));
+          return { eintraege: ladungen.eintraege.map((e) => ({ ...e, ...zeilen.get(e.id) })) };
+        }),
+      );
+    }
     this._ladeFoto(f.id, nr);
     const k = await this.api.kennzahlen(f.id).catch(() => null);
     return { fahrzeug: f, k };
@@ -170,6 +181,8 @@ export class FahrzeugDetail extends DialogeBasis {
         ${fin ? html`<section class="karte">${this._jahre()}</section>` : nothing}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
+        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev")}</section>` : nothing}
+        ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
         ${fin && kauf ? html`<section class="karte ganz">${this._wert(f, k)}</section>` : nothing}
         <section class="karte ganz">${this._daten_block(f, k)}</section>
       </div>
@@ -184,30 +197,55 @@ export class FahrzeugDetail extends DialogeBasis {
   _kennzahlen(f, k) {
     const t = this.t;
     if (!k) return html`<p class="meldung fehler" role="alert">${t.bereich_fehler}</p>`;
-    const l = k.verbrauch?.real_l_100km;
+    const elektro = istElektro(f);
+    const phev = f.antrieb === "phev";
     const zeilen = [
       this._kz(f.besitz && zustand(f.besitz, this.heute) === "zustand_beendet" ? t.besitzdauer : t.in_besitz, besitzdauer(k.zeit.besitzmonate, this.sprache)),
       this._kz(t.kilometerstand, html`${km(k.km.km_aktuell, this.sprache)} <small>km</small>`),
       this._kz(t.km_seit_uebernahme, html`${km(k.km.gefahren, this.sprache)} <small>km</small>`),
       this._kz(t.fahrleistung, km(k.km.fahrleistung_jahr, this.sprache), t.je_jahr_einheit),
     ];
-    if (!istElektro(f) && l != null) {
-      zeilen.push(this._kz(f.antrieb === "phev" ? t.kraftstoffverbrauch : t.verbrauch, dezimal(l, 2, 2, this.sprache), `${mengeneinheit(f.kraftstoffart)}/100 km`));
+    const verbrauch = verbrauchstext(k, f.kraftstoffart, this.sprache);
+    if (verbrauch) {
+      const paar = k.mix?.l_100km != null && k.mix.kwh_100km != null;
+      zeilen.push(this._kz(phev && !paar ? t.kraftstoffverbrauch : t.verbrauch, verbrauch));
     }
+    const energie = k.kosten?.je_km.energie;
+    if ((elektro || phev) && energie != null) zeilen.push(this._kz(t.energiekosten, dezimal(energie, 2, 2, this.sprache), "€/100 km"));
+    if (elektro && k.strom?.anzeige_vorhanden) zeilen.push(this._bordcomputer(k.strom));
     if (k.kosten) zeilen.push(this._kz(t.kosten, betrag(k.kosten.je_monat.gesamt, this.sprache), t.im_monat));
     if (k.km.prognose_ende != null) zeilen.push(this._kz(t.prognose, km(k.km.prognose_ende, this.sprache), "km"));
     if (f.besitz?.vereinbarte_laufleistung_km != null) {
       const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
       zeilen.push(this._kz(t.km_vereinbart, km(f.besitz.vereinbarte_laufleistung_km, this.sprache), `km ${bezug}`.trim()));
     }
-    return html`<dl class="kennzahlen">${zeilen}</dl>`;
+    const kmUngueltig = k.hinweise.some((h) => h.code === "ladung_km_ungueltig");
+    return html`<dl class="kennzahlen">${zeilen}</dl>
+      ${kmUngueltig ? html`<p class="hinweis">${t.ladung_km_ungueltig}</p>` : nothing}`;
+  }
+
+  /** Bordcomputer beim Elektrofahrzeug: Mittel der abgedeckten Abschnitte und Abweichung zur Ladung. */
+  _bordcomputer(strom) {
+    const t = this.t;
+    const s = this.sprache;
+    const offen = strom.anzeige_kwh_100km == null;
+    const unter = offen
+      ? t.bordcomputer_noch_offen
+      : t.bordcomputer_vergleich.replace("{km}", km(strom.anzeige_km, s)).replace("{abweichung}", abweichungstext(strom.abweichung_kwh_100km, s));
+    return html`<div class="breit">
+      <dt>${t.anzeigeverbrauch}</dt>
+      <dd>
+        ${offen ? "–" : html`${dezimal(strom.anzeige_kwh_100km, 1, 1, s)} <small>kWh/100 km</small>`}
+        <small class="unter">${unter}</small>
+      </dd>
+    </div>`;
   }
 
   // ---- Was ein Kilometer kostet ----
   _kmKosten(f, k) {
     const t = this.t;
     const hinweise = k.hinweise
-      .map((h) => ({ stromverbrauch_nicht_berechnet: t.ohne_stromkosten, restwert_fehlt: t.ohne_wertverlust_fehlt, nachzahlung_nicht_berechnet: t.en_ohne_nachzahlung })[h.code])
+      .map((h) => ({ restwert_fehlt: t.ohne_wertverlust_fehlt, nachzahlung_nicht_berechnet: t.en_ohne_nachzahlung, ladungen_fehlen: t.ladungen_fehlen })[h.code])
       .filter(Boolean);
     return html`<ccp-kostenband
       .sprache=${this.sprache}
@@ -281,12 +319,13 @@ export class FahrzeugDetail extends DialogeBasis {
     return [...w.eintraege].sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt)));
   }
 
-  _linie(titel, punkte, einheit, stellen) {
+  _linie(titel, punkte, einheit, stellen, ganz = false) {
     const t = this.t;
     if (punkte.length < 1) return this._leer(titel, t.keine_daten_bereich);
     return html`<ccp-diagramm
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
+      ?ganz=${ganz}
       .konfig=${{
         art: "linien",
         titel,
@@ -306,6 +345,30 @@ export class FahrzeugDetail extends DialogeBasis {
         .filter((x) => x.menge_ml > 0 && x.betrag_cent != null)
         .map((x) => ({ tag: String(x.zeitpunkt).slice(0, 10), wert: (x.betrag_cent * 10) / x.menge_ml }));
       return this._linie(t.kraftstoffpreis, p, `€/${mengeneinheit(f.kraftstoffart)}`, 3);
+    });
+  }
+
+  _strompreis(ganz) {
+    const titel = this.t.strompreis;
+    return this._bereich(titel, "ladungen", (w) => {
+      const punkte = [...w.eintraege]
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)))
+        .filter((x) => x.cent_je_kwh != null)
+        .map((x) => ({ tag: String(x.start).slice(0, 10), wert: x.cent_je_kwh / 100 }));
+      return this._linie(titel, punkte, "€/kWh", 3, ganz);
+    });
+  }
+
+  /** Verbrauch je Teilstück aus den Kennzahlen; Datum der beendenden Ladung über ende_id. */
+  _stromverbrauch(k) {
+    const titel = this.t.verbrauch;
+    return this._bereich(titel, "ladungen", (w) => {
+      const tage = new Map(w.eintraege.map((x) => [x.id, String(x.start).slice(0, 10)]));
+      const punkte = (k?.strom.segmente ?? [])
+        .filter((s) => !s.ausgeschlossen && tage.has(s.ende_id))
+        .map((s) => ({ tag: tage.get(s.ende_id), wert: Number(s.kwh_100km) }))
+        .sort((a, b) => a.tag.localeCompare(b.tag));
+      return this._linie(titel, punkte, "kWh/100 km", 1);
     });
   }
 

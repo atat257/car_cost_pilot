@@ -1,6 +1,7 @@
 // Fahrzeugkacheln mit Kosten je Kilometer; unter einer Fahrzeugkennung die Detailansicht.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
-import { besitzdauer, datum, dezimal, mengeneinheit, zahl, zustand } from "../format.js";
+import { verbrauchstext } from "../bausteine/verbrauch.js";
+import { besitzdauer, datum, dezimal, zahl, zustand } from "../format.js";
 import { schalterfeld } from "../formular.js";
 import { karten, formular, knoepfe } from "../stile.js";
 import { istInaktiv } from "../bausteine/wahl.js";
@@ -185,8 +186,8 @@ export class Fahrzeuge extends AnsichtBasis {
   _kosten(f, k) {
     const t = this.t;
     if (!k.kosten) {
-      const l = k.verbrauch.real_l_100km;
-      return l === null ? nothing : html`<div class="jekm"><b>${dezimal(l, 2, 2, this.sprache)}</b> ${`${mengeneinheit(f.kraftstoffart)}/100 km`}</div>`;
+      const verbrauch = verbrauchstext(k, f.kraftstoffart, this.sprache);
+      return verbrauch ? html`<div class="jekm">${verbrauch}</div>` : nothing;
     }
     const je = k.kosten.je_km.gesamt;
     if (je === null) return html`<div class="jekm">${t.keine_kosten_je_km}</div>`;
@@ -196,8 +197,8 @@ export class Fahrzeuge extends AnsichtBasis {
   _hinweise(k) {
     const t = this.t;
     const codes = k.hinweise.map((h) => h.code);
-    return html`${codes.includes("stromverbrauch_nicht_berechnet") ? html`<small>${t.ohne_stromkosten}</small>` : nothing}
-    ${codes.includes("restwert_fehlt") ? html`<small>${t.ohne_wertverlust_fehlt}</small>` : nothing}`;
+    return html`${codes.includes("restwert_fehlt") ? html`<small>${t.ohne_wertverlust_fehlt}</small>` : nothing}
+      ${codes.includes("ladungen_fehlen") ? html`<small>${t.ladungen_fehlen}</small>` : nothing}`;
   }
 }
 

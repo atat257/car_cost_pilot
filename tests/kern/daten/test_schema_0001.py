@@ -174,6 +174,8 @@ SPALTEN = {
         "kurs_eur",
         "land",
         "anzeige_verbrauch",
+        "anzeige_reset_km",
+        "anzeige_ab_laden",
     },
     "kostenposten": META
     | {

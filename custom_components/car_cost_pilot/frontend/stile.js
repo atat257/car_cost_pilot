@@ -153,8 +153,9 @@ img.foto, .leerfoto { width: 128px; aspect-ratio: 16 / 10; object-fit: cover; bo
 .fahrzeug.hintergrund > img.foto { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; opacity: 0.16; }
 .feld.fotofeld { flex-direction: row; align-items: center; gap: 16px; }
 .leerfoto { display: grid; place-items: center; background: var(--ccp-ton); color: var(--ccp-leise); }
-.jekm { margin: 16px 0 4px; display: flex; align-items: baseline; gap: 6px; }
+.jekm { margin: 16px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .jekm b { font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.jekm small { font-size: 14px; }
 .werte { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ccp-rand); }
 .werte dt { color: var(--ccp-leise); font-size: 12px; }
 .werte dd { font-size: 16px; font-weight: 500; }
@@ -229,6 +230,7 @@ details > summary { display: flex; align-items: center; gap: 6px; min-height: va
 details > summary::-webkit-details-marker { display: none; }
 details > summary:focus-visible { outline: 2px solid var(--ccp-akzent); outline-offset: 2px; }
 details > summary svg { transition: transform 0.15s; }
+details[open] > summary { margin-bottom: 8px; }
 details[open] > summary svg { transform: rotate(90deg); }
 `;
 
@@ -260,6 +262,8 @@ export const detail = css`
 .kennzahlen dt { font-size: 12px; color: var(--ccp-leise); }
 .kennzahlen dd { font-size: 20px; font-weight: 600; }
 .kennzahlen dd small { font-size: 13px; font-weight: 400; color: var(--ccp-leise); }
+.kennzahlen dd b { font-weight: inherit; }
+.kennzahlen dd .unter { display: block; }
 :host([schmal]) .kennzahlen { grid-template-columns: 1fr 1fr; }
 .punkt { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .legende { display: flex; gap: 16px; font-size: 12px; color: var(--ccp-leise); }

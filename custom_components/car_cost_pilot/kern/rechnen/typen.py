@@ -21,7 +21,8 @@ HINWEIS_CODES = (
     "segment_km_ungueltig",
     "tankung_vor_referenz",
     "nachzahlung_nicht_berechnet",
-    "stromverbrauch_nicht_berechnet",
+    "ladungen_fehlen",
+    "ladung_km_ungueltig",
     "tankvolumen_fehlt",
 )
 
@@ -51,6 +52,27 @@ class Fahrzeug:
     anzeige_bezug: str
     mindest_km_verlauf: int
     tankvolumen_ml: int | None = None
+    akku_netto_wh: int | None = None
+    min_strecke_extremwerte_km: int = 100
+
+
+@dataclass(frozen=True, slots=True)
+class Ladung:
+    """Ladevorgang; `wh` ist die abgerechnete, sonst die gemessene Energie."""
+
+    id: str
+    zeitpunkt: datetime
+    datum: date
+    km: int
+    wh: int
+    betrag_cent: int
+    soc_nach: Decimal | None
+    original_betrag_cent: int | None
+    kurs_eur: Decimal | None
+    soc_vor: Decimal | None = None
+    anzeige_verbrauch: Decimal | None = None
+    anzeige_reset_km: int | None = None
+    anzeige_ab_laden: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +145,7 @@ class Fahrzeugdaten:
     tankungen: tuple[Tankung, ...]
     kostenposten: tuple[Kostenposten, ...]
     restwerte: tuple[Restwert, ...]
+    ladungen: tuple[Ladung, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -233,6 +256,49 @@ class Verbrauchswerte:
 
 
 @dataclass(frozen=True, slots=True)
+class Ladesegment:
+    """Strecke zwischen zwei Ladungen mit Ladestand (R6)."""
+
+    start_id: str
+    ende_id: str
+    km: int
+    wh: int
+    kwh_100km: Decimal | None
+    ausgeschlossen: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Stromwerte:
+    """Bei Plug-in-Hybrid ist nur `preis_je_kwh_cent` belegt."""
+
+    segmente: list[Ladesegment]
+    real_kwh_100km: Decimal | None
+    naeherung: bool
+    min_segment: Ladesegment | None
+    max_segment: Ladesegment | None
+    preis_je_kwh_cent: Decimal | None
+    anzeige_vorhanden: bool = False
+    anzeige_kwh_100km: Decimal | None = None
+    anzeige_km: int | None = None
+    vergleich_real_kwh_100km: Decimal | None = None
+    abweichung_kwh_100km: Decimal | None = None
+    abweichung_prozent: Decimal | None = None
+    vergleich_naeherung: bool | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Mischwerte:
+    """Kraftstoff und Strom eines Plug-in-Hybrids (R8)."""
+
+    km: int
+    menge_ml: int
+    wh: int
+    l_100km: Decimal
+    kwh_100km: Decimal
+    ladestand_beruecksichtigt: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Kennzahlen:
     fahrzeug_id: str
     besitz_id: str
@@ -242,7 +308,21 @@ class Kennzahlen:
     km: Kilometerwerte
     kosten: Kostenwerte
     verbrauch: Verbrauchswerte
+    strom: Stromwerte | None
+    mix: Mischwerte | None
     hinweise: list[Hinweis]
+
+
+@dataclass(frozen=True, slots=True)
+class Ladungszeile:
+    nummer: int
+    ladung_id: str
+    gefahren: int
+    wh: int
+    cent_je_kwh: Decimal | None
+    kwh_100km: Decimal | None
+    abweichung: Decimal | None
+    ausgeschlossen: str | None
 
 
 @dataclass(frozen=True, slots=True)

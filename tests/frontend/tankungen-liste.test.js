@@ -735,16 +735,31 @@ describe("Energie mit Ladevorgängen", () => {
     erstellt_von: "u1",
     ...extra,
   });
-  const beide = (tankungen, ladungen, extra = {}) =>
-    liste(tankungen, { fahrzeuge: [phev()], antworten: { ladungen: { eintraege: ladungen } }, ...extra });
-  const nurStrom = (ladungen, extra = {}) =>
-    liste([], { fahrzeuge: [elektro()], antworten: { ladungen: { eintraege: ladungen } }, ...extra });
+  // Antwort des Befehls ladungsliste zu den Ladungen; "werte" überschreibt einzelne Spalten je Nummer.
+  const ladungsliste = (ladungen, werte = {}) => ({
+    eintraege: ladungen.map((l, i) => ({
+      nummer: i + 1,
+      ladung_id: l.id,
+      gefahren: 300,
+      wh: l.wh_gemessen,
+      cent_je_kwh: l.wh_gemessen ? String((l.betrag_cent * 1000) / l.wh_gemessen) : null,
+      kwh_100km: null,
+      ausgeschlossen: null,
+      abweichung: null,
+      ...werte[l.id],
+    })),
+  });
+  const antwortenLaden = (ladungen, werte) => ({ ladungen: { eintraege: ladungen }, ladungsliste: ladungsliste(ladungen, werte) });
+  const beide = (tankungen, ladungen, { werte, ...extra } = {}) =>
+    liste(tankungen, { fahrzeuge: [phev()], antworten: antwortenLaden(ladungen, werte), ...extra });
+  const nurStrom = (ladungen, { werte, antworten, ...extra } = {}) =>
+    liste([], { fahrzeuge: [elektro()], antworten: { ...antwortenLaden(ladungen, werte), ...antworten }, ...extra });
   const eine = () => [tankung(1, { zeitpunkt: tagN(1), kraftstoffsorte: "SORTE-TANK" })];
 
-  it("Plug-in-Hybrid: eine Liste nach Datum mit Art je Eintrag, Filter und Hinweis zu den Stromkosten", async () => {
+  it("Plug-in-Hybrid: eine Liste nach Datum mit Art je Eintrag, Filter und kein Hinweis zu fehlenden Stromkosten", async () => {
     const { el } = await beide(eine(), [ladung(2), ladung(0, { kommentar: "früher", tags: ["Alt"] })]);
     const t = text(el);
-    expect(t).toContain("Stromkosten zählen noch nicht in den Kosten je Kilometer");
+    expect(t).not.toContain("Stromkosten zählen noch nicht");
     expect(t.indexOf("Urlaub")).toBeLessThan(t.indexOf("SORTE-TANK"));
     expect(t.indexOf("SORTE-TANK")).toBeLessThan(t.indexOf("Alt"));
     expect(t).toContain("20,00 kWh");
@@ -911,14 +926,118 @@ describe("Energie mit Ladevorgängen", () => {
     for (const unveraendert of ["km", "soc_nach", "ladeart", "start", "kommentar"]) expect(gesendet.werte, unveraendert).not.toHaveProperty(unveraendert);
   });
 
-  it("test_p7_Vollgeladen beim Bearbeiten ausschalten entfernt den Bordcomputerwert", async () => {
+  it("test_p13_Vollgeladen beim Bearbeiten ausschalten löscht keinen Bordcomputerwert", async () => {
     const { el, aufrufe } = await bearbeite();
     umschalten(schalter(el, "Vollgeladen"));
+    await ruhe(3);
+    expect(feld(el, "Ab Reset").value).toMatch(/^17[,.]5$/);
+    setze(el, "Menge", "25");
     await ruhe(3);
     await klick(speicherKnopf(el));
     const [gesendet] = aufrufeVon(aufrufe, "ladung_speichern");
     expect(gesendet.eintrag_id).toBe("l1");
-    expect(gesendet.werte.anzeige_verbrauch).toBeNull();
-    expect(gesendet.werte.soc_nach ?? null).toBeNull();
+    expect(gesendet.werte.anzeige_verbrauch).not.toBeNull();
+  });
+
+  const zellen = (el) => suche(el, "tbody tr").map((tr) => suche(tr, "td").map((z) => z.textContent.replace(/\s+/g, " ").trim()));
+  const spalte = (el, name) =>
+    suche(el, "th")
+      .map((h) => h.textContent.replace(/\s+/g, " ").trim().toLowerCase())
+      .findIndex((k) => k.includes(name));
+  const zeileMit = (el, teil) => zellen(el).find((z) => z.join(" ").includes(teil));
+
+  it("test_p8_Elektro: Spalte Verbrauch mit Einheit, Grund bei ausgeschlossenen Teilstücken", async () => {
+    const { el } = await nurStrom([1, 2, 3, 4].map((n) => ladung(n, { kommentar: `K${n}`, tags: [`Marke${n}`] })), {
+      werte: {
+        l1: { kwh_100km: "19.50" },
+        l2: { ausgeschlossen: "km_nicht_positiv" },
+        l3: { ausgeschlossen: "energie_nicht_positiv" },
+      },
+    });
+    const i = spalte(el, "kwh/100");
+    expect(i).toBeGreaterThan(-1);
+    expect(zeileMit(el, "Marke1")[i]).toContain("19,5");
+    expect(zeileMit(el, "Marke2")[i]).toContain("Kilometerstand unplausibel");
+    expect(zeileMit(el, "Marke3")[i]).toContain("Ladestand unplausibel");
+    expect(zeileMit(el, "Marke4")[i]).toBe("–");
+  });
+
+  it("test_p8_Plug-in-Hybrid: bei Ladungen kein Verbrauch, Kilometer seit dem vorigen Eintrag derselben Art", async () => {
+    const { el } = await beide(eine(), [ladung(2)], { zeilen: [ruecklauf({ tankung_id: "t1", nummer: 1, gefahren: 411, l_100km: "7.20" })] });
+    const geladen = zeileMit(el, "Urlaub");
+    const getankt = zeileMit(el, "SORTE-TANK");
+    expect(geladen[spalte(el, "l/100")]).toBe("–");
+    expect(geladen.join(" ")).toMatch(/\+\s*300\s*km/);
+    expect(getankt.join(" ")).toMatch(/\+\s*411\s*km/);
+  });
+
+  it("test_p8_Menge und Preis je kWh kommen aus ladungsliste", async () => {
+    const { el } = await nurStrom([ladung(1)], { werte: { l1: { wh: 25000, cent_je_kwh: "32" } } });
+    expect(text(el)).toContain("25,00 kWh");
+    expect(text(el)).toContain("0,32 €/kWh");
+    expect(text(el)).not.toContain("0,40 €/kWh");
+    await oeffneEintrag(el);
+    expect(text(el)).not.toContain("0,40 €/kWh");
+  });
+
+  it.each([
+    ["abweichend", 22000, true],
+    ["gleich", 20000, false],
+  ])("test_p8_Einzelansicht: gemessene und abgerechnete Menge %s", async (_n, abgerechnet, beideMengen) => {
+    const { el } = await nurStrom([ladung(1, { wh_abgerechnet: abgerechnet })]);
+    await oeffneEintrag(el);
+    const namen = suche(el, "dt").map((d) => d.textContent.trim());
+    expect(namen.includes("Gemessen")).toBe(beideMengen);
+    expect(namen.includes("Abgerechnet")).toBe(beideMengen);
+    if (beideMengen) expect(text(el)).toContain("22,00 kWh");
+  });
+
+  it.each([
+    ["ab Laden", { anzeige_verbrauch: null, anzeige_ab_laden: "18.0" }, "-1.50", [/18,0/, /[−-]\s?1,5/], [/ab Reset/]],
+    ["nur ab Reset", { anzeige_verbrauch: "16.5", anzeige_ab_laden: null }, null, [/16,5/, /ab Reset/], [/[−+]\s?\d/]],
+    ["beide", { anzeige_verbrauch: "16.5", anzeige_ab_laden: "18.0" }, "-1.50", [/18,0/, /[−-]\s?1,5/], [/16,5/, /ab Reset/]],
+    ["kein Wert", { anzeige_verbrauch: null, anzeige_ab_laden: null }, null, [/^–$/], [/\d/]],
+  ])("test_p8_Spalte Bordcomputer: %s", async (_n, felder, abweichung, da, weg) => {
+    const { el } = await nurStrom([ladung(1, felder)], { werte: { l1: { abweichung } } });
+    const i = spalte(el, "bordcomputer");
+    expect(i).toBeGreaterThan(-1);
+    const zelle = zeileMit(el, "Urlaub")[i];
+    for (const muster of da) expect(zelle).toMatch(muster);
+    for (const muster of weg) expect(zelle).not.toMatch(muster);
+  });
+
+  it("test_p8_Einzelansicht zeigt beide Bordcomputerwerte und den Reset", async () => {
+    const { el } = await nurStrom([ladung(1, { anzeige_verbrauch: "16.5", anzeige_ab_laden: "18.0", anzeige_reset_km: 11987 })]);
+    await oeffneEintrag(el);
+    const t = text(el);
+    for (const wort of ["16,5", "18,0", "11.987"]) expect(t).toContain(wort);
+    expect(t).toMatch(/ab Reset/i);
+    expect(t).toMatch(/ab Laden/i);
+    expect(t).toMatch(/zurückgesetzt bei/i);
+  });
+
+  it("test_p8_am Handy steht der Verbrauch mit Einheit beim Eintrag", async () => {
+    const { el } = await nurStrom([ladung(1)], { narrow: true, werte: { l1: { kwh_100km: "19.50" } } });
+    const eintrag = suche(el, '[role="button"]').find((k) => k.textContent.includes("Urlaub"));
+    expect(eintrag.textContent.replace(/\s+/g, " ")).toMatch(/19,5 kWh\/100 km/);
+  });
+
+  it("test_p8_ohne berechnete Werte erscheinen die Ladevorgänge trotzdem", async () => {
+    const { el } = await nurStrom([ladung(1, { soc_vor: 11, soc_nach: 80 })], {
+      antworten: { ladungsliste: wirfFehler("nicht_bereit", "Servertext") },
+    });
+    const t = text(el);
+    expect(t).toContain("Urlaub");
+    expect(t).not.toMatch(/null|undefined|NaN|Servertext/);
+    expect(suche(el, '[role="alert"]')).toEqual([]);
+  });
+
+  it.each([
+    ["Elektro", nurStrom],
+    ["Plug-in-Hybrid", (l, o) => beide([], l, o)],
+  ])("test_p8_am Handy folgt der Ladestand nach der Ladeart, nicht beim Verbrauch (%s)", async (_n, oeffnen) => {
+    const { el } = await oeffnen([ladung(1, { soc_vor: 11, soc_nach: 80 })], { narrow: true });
+    const eintrag = suche(el, '[role="button"]').find((k) => k.textContent.includes("Urlaub"));
+    expect(eintrag.textContent.replace(/\s+/g, " ")).toContain("AC, 11 % – 80 %");
   });
 });

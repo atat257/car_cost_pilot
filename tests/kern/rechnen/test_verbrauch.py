@@ -385,11 +385,12 @@ def test_a8_bezug_der_anzeige_wirkt_nicht_mehr():
         ("hev", "benzin", False),
     ],
 )
-def test_stromverbrauch_nicht_berechnet(antrieb, kraftstoffart, hinweis):
+def test_hinweis_ladungen_fehlen(antrieb, kraftstoffart, hinweis):
     fz = fahrzeug(antrieb=antrieb, kraftstoffart=kraftstoffart)
     tk = [] if antrieb == "elektro" else tankungen_v()
     k = kz.kennzahlen(daten([besitz()], tk, fz=fz), HEUTE)
-    assert ("stromverbrauch_nicht_berechnet" in codes(k.hinweise)) is hinweis
+    assert ("ladungen_fehlen" in codes(k.hinweise)) is hinweis
+    assert "stromverbrauch_nicht_berechnet" not in codes(k.hinweise)
 
 
 def test_phev_kraftstoffverbrauch_wird_berechnet():

@@ -3,6 +3,7 @@ import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { betragZuCent } from "../eingabe.js";
 import { betrag, datum } from "../format.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
+import { formularstile } from "../stile.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 
 const nz = (n) => (n === 0 ? 0 : n);
@@ -15,6 +16,7 @@ export class Offen extends DialogeBasis {
 
   static styles = [
     DialogeBasis.styles,
+    formularstile,
     css`
       .eintraege .eintrag {
         display: grid;
@@ -193,6 +195,7 @@ export class Offen extends DialogeBasis {
         label: t.betrag,
         wert: f.betrag,
         modus: "decimal",
+        einheit: "€",
         pflicht: true,
         fehler: f.fehler.betrag ?? "",
         bei: (v) => this._setze("betrag", v),

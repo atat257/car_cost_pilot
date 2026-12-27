@@ -9,6 +9,9 @@ import {
   antwortenDetail,
   benziner,
   detail,
+  elektroKennzahlen,
+  hybridKennzahlen,
+  ohneZusatz,
   jahreswerte,
   kennzahlen,
   ohneKosten,
@@ -216,8 +219,9 @@ describe("Was ein Kilometer kostet", () => {
   });
 
   it.each([
-    ["stromverbrauch_nicht_berechnet", "Ohne Stromkosten"],
+    ["ladungen_fehlen", "Noch keine Ladevorgänge erfasst, Stromkosten fehlen"],
     ["restwert_fehlt", "Ohne Wertverlust, aktueller Wert fehlt"],
+    ["ladung_km_ungueltig", "Sein Teilstück zählt nicht im Verbrauch"],
   ])("Hinweis %s zeigt „%s“ und fehlt sonst", async (code, satz) => {
     const mit = await detail({ k: kennzahlen("f1", { hinweise: [{ code, bezug_id: null }] }) });
     expect(text(mit.el)).toContain(satz);
@@ -1051,5 +1055,175 @@ describe("Popups Kosten und Energie mit den eingebetteten Ansichten", () => {
     spaet.aufloesen({ eintraege: [{ id: "p1", datum: "2026-01-10", kategorie: "versicherung", betrag_cent: 98765 }] });
     await ruhe(8);
     expect(text(el)).not.toContain("987,65");
+  });
+});
+
+describe("Stromwerte in der Detailansicht", () => {
+  const grafiken = (el, titel) => suche(el, "svg").filter((s) => (s.getAttribute("aria-label") ?? "").startsWith(`${titel}:`));
+  const eltern = (e) => e.parentNode ?? e.host;
+  const alsTabelle = (e) => e.textContent.includes("Als Tabelle");
+
+  async function seite(felder, k, rest = {}) {
+    const r = await detail({ fahrzeuge: [benziner(1, felder)], k, ...rest });
+    await ruhe(10);
+    return r;
+  }
+  async function mitRecht(finanzen, felder, k) {
+    if (finanzen) return seite(felder, k);
+    delete k.kosten;
+    return seite(felder, k, { rechte: RECHTE.erfassen });
+  }
+  const mitEnergie = (k) => {
+    k.kosten.je_km.energie = 5.85;
+    return k;
+  };
+
+  it.each([true, false])("test_p7_Elektro, Finanzdetails %s: Stromverbrauch und Energiekosten", async (finanzen) => {
+    const { el } = await mitRecht(finanzen, ELEKTRISCH, mitEnergie(elektroKennzahlen()));
+    expect(text(el)).toContain("Verbrauch");
+    expect(ohneZusatz(text(el))).toContain("19,5 kWh/100 km");
+    expect(text(el)).not.toContain("L/100 km");
+    expect(text(el).includes("Energiekosten")).toBe(finanzen);
+    expect(ohneZusatz(text(el)).includes("5,85 €/100 km")).toBe(finanzen);
+  });
+
+  it.each([true, false])("test_p7_Plug-in-Hybrid, Finanzdetails %s: Paar und Energiekosten", async (finanzen) => {
+    const { el } = await mitRecht(finanzen, HYBRID, mitEnergie(hybridKennzahlen()));
+    expect(ohneZusatz(text(el))).toContain("2,5 L + ≈ 10,0 kWh/100 km");
+    expect(text(el).split("Kraftstoffverbrauch"), "nur noch die Überschrift des Diagramms").toHaveLength(2);
+    expect(text(el).includes("Energiekosten")).toBe(finanzen);
+    expect(ohneZusatz(text(el)).includes("5,85 €/100 km")).toBe(finanzen);
+  });
+
+  it("test_p7_Plug-in-Hybrid ohne Paar behält die bisherige Zeile", async () => {
+    const { el } = await seite(HYBRID, hybridKennzahlen(null));
+    expect(text(el).split("Kraftstoffverbrauch")).toHaveLength(3);
+    expect(text(el)).not.toMatch(/\+ ≈/);
+  });
+
+  it.each([
+    ["darunter", -1.4, /auf 1\.200 km, [−-]\s?1,4[^,]*gegenüber der Ladung, enthält Ladeverluste/],
+    ["darüber", 1.4, /auf 1\.200 km, \+\s?1,4[^,]*gegenüber der Ladung, enthält Ladeverluste/],
+  ])("test_p7_Bordcomputer mit Strecke und Abweichung %s", async (_n, abweichung, muster) => {
+    const strom = { anzeige_vorhanden: true, anzeige_kwh_100km: 17.6, anzeige_km: 1200, abweichung_kwh_100km: abweichung };
+    const { el } = await seite(ELEKTRISCH, elektroKennzahlen(strom));
+    expect(text(el)).toContain("Bordcomputer");
+    expect(text(el)).toContain("17,6");
+    expect(text(el).replace(/\s+/g, " ")).toMatch(muster);
+  });
+
+  it("test_p7_Bordcomputer ohne gedeckten Abschnitt", async () => {
+    const { el } = await seite(ELEKTRISCH, elektroKennzahlen({ anzeige_vorhanden: true }));
+    expect(text(el)).toContain("Bordcomputer");
+    expect(text(el)).toContain("Vergleich ab der nächsten Ladung");
+    expect(text(el)).toContain("–");
+  });
+
+  it.each([
+    ["Elektro ohne Wert", ELEKTRISCH, elektroKennzahlen],
+    ["Plug-in-Hybrid", HYBRID, () => hybridKennzahlen()],
+    ["Benziner", {}, () => kennzahlen("f1")],
+  ])("test_p7_kein „Bordcomputer“: %s", async (_n, felder, k) => {
+    const { el } = await seite(felder, k());
+    expect(text(el)).not.toContain("Bordcomputer");
+  });
+
+  it("test_p7_„Laden“ in den Balken und in der Tabelle zum Kalenderjahr", async () => {
+    const k = elektroKennzahlen();
+    k.kosten.kategorien.laden = { gezahlt_cent: 5000, angerechnet_cent: 5000 };
+    const jahre = jahreswerte(2);
+    for (const j of jahre) j.kategorien.laden = { gezahlt_cent: 5000, angerechnet_cent: 5000 };
+    const { el } = await seite(ELEKTRISCH, k, { antworten: { kalenderjahre: { eintraege: jahre } } });
+    expect(text(el)).toContain("Laden");
+    const dialoge = await tabellenDialoge(el);
+    expect(dialoge.some((x) => x.tabellen.includes("Laden"))).toBe(true);
+    const diagramm = grafiken(el, "Kosten je Kalenderjahr")[0];
+    expect(diagramm).toBeDefined();
+    expect(`${diagramm.getAttribute("aria-label")} ${diagramm.textContent} ${text(el)}`).toContain("Laden");
+  });
+
+  const ladung = (id, start, km) => ({
+    id,
+    fahrzeug_id: "f1",
+    start,
+    km,
+    wh_gemessen: 20000,
+    betrag_cent: 600,
+    soc_vor: null,
+    soc_nach: 100,
+    anzeige_verbrauch: null,
+    anzeige_ab_laden: null,
+    anzeige_reset_km: null,
+    erstellt_von: "u1",
+    tags: [],
+  });
+  const ladeAntworten = {
+    ladungen: { eintraege: [ladung("l1", "2026-03-01T10:00:00+01:00", 13000), ladung("l2", "2026-03-10T10:00:00+01:00", 13200), ladung("l3", "2026-03-20T10:00:00+01:00", 13400), ladung("l4", "2026-03-30T10:00:00+02:00", 13600)] },
+    ladungsliste: {
+      eintraege: ["l1", "l2", "l3", "l4"].map((id, i) => ({ nummer: i + 1, ladung_id: id, gefahren: 200, wh: 20000, cent_je_kwh: 30, kwh_100km: null, ausgeschlossen: false, abweichung: null })),
+    },
+  };
+  const teilstueck = (von, bis, kwh, ausgeschlossen) => ({ start_id: von, ende_id: bis, km: 200, wh: 36800, kwh_100km: kwh, ausgeschlossen });
+  const mitSegmenten = () => elektroKennzahlen({ segmente: [teilstueck("l1", "l2", 18.4, null), teilstueck("l2", "l3", 55, "energie_nicht_positiv"), teilstueck("l3", "l4", 18.4, null)] });
+  const beschriftungen = (el) => suche(el, "svg").map((s) => s.getAttribute("aria-label") ?? "");
+
+  it("test_p7_Elektro: „Strompreis“ und „Verbrauch“, ohne ausgeschlossene Teilstücke", async () => {
+    const { el } = await seite(ELEKTRISCH, mitSegmenten(), { antworten: ladeAntworten });
+    expect(grafiken(el, "Strompreis")).toHaveLength(1);
+    expect(grafiken(el, "Strompreis")[0].getAttribute("aria-label")).toContain("0,30");
+    expect(grafiken(el, "Verbrauch"), beschriftungen(el).join(" | ")).toHaveLength(1);
+    expect(grafiken(el, "Verbrauch")[0].getAttribute("aria-label")).toContain("18,4");
+    expect(grafiken(el, "Verbrauch")[0].getAttribute("aria-label")).not.toContain("55");
+    expect(grafiken(el, "Kraftstoffpreis")).toHaveLength(0);
+  });
+
+  it("test_p7_Plug-in-Hybrid: „Strompreis“ ja, Stromverbrauch-Diagramm nein", async () => {
+    const { el } = await seite(HYBRID, hybridKennzahlen(), { antworten: ladeAntworten });
+    expect(grafiken(el, "Strompreis")).toHaveLength(1);
+    expect(beschriftungen(el).filter((b) => b.includes("kWh/100"))).toEqual([]);
+  });
+
+  it("test_p7_Benziner: kein „Strompreis“, Ladungen werden nicht abgefragt", async () => {
+    const { el, aufrufe } = await seite({}, kennzahlen("f1"), { antworten: ladeAntworten });
+    expect(grafiken(el, "Strompreis")).toHaveLength(0);
+    expect(aufrufeVon(aufrufe, "ladungen")).toHaveLength(0);
+    expect(aufrufeVon(aufrufe, "ladungsliste")).toHaveLength(0);
+  });
+
+  it("test_p7_fällt die Ladeabfrage aus, zeigt nur dieser Bereich den Fehler", async () => {
+    const meldungen = (el) => suche(el, "[role=alert]").length;
+    const ohne = await seite(ELEKTRISCH, elektroKennzahlen(), { antworten: ladeAntworten });
+    const vorher = meldungen(ohne.el);
+    aufraeumen();
+    vorbereiten();
+    const fehler = wirfFehler("nicht_bereit", "Servertext xyz");
+    const { el } = await seite(ELEKTRISCH, elektroKennzahlen(), { antworten: { ladungen: fehler, ladungsliste: fehler } });
+    expect(meldungen(el)).toBeGreaterThan(vorher);
+    expect(grafiken(el, "Strompreis")).toHaveLength(0);
+    for (const titel of ueberschriften) expect(text(el), titel).toContain(titel);
+    expect(ohneZusatz(text(el))).toContain("19,5 kWh/100 km");
+  });
+
+  it("test_p7_ohne Kennzahlen gibt es kein Verbrauchsdiagramm, „Strompreis“ bleibt", async () => {
+    const { el } = await seite(ELEKTRISCH, elektroKennzahlen(), { antworten: { ...ladeAntworten, kennzahlen: wirfFehler("nicht_bereit", "Servertext xyz") } });
+    expect(grafiken(el, "Strompreis")).toHaveLength(1);
+    expect(grafiken(el, "Verbrauch")).toHaveLength(0);
+    expect(text(el)).not.toMatch(/NaN|undefined/);
+  });
+
+  it("test_p7_„Als Tabelle“ fehlt nur in „Was ein Kilometer kostet“", async () => {
+    const { el } = await seite(ELEKTRISCH, mitSegmenten(), { antworten: { ...ladeAntworten, kalenderjahre: { eintraege: jahreswerte(2) } } });
+    let bereich = suche(el, "h1, h2, h3, h4, [role=heading]").find((e) => e.textContent.includes("Was ein Kilometer kostet"));
+    expect(bereich).toBeDefined();
+    const hatUmschalter = (e) => [...e.querySelectorAll("button, [role=radio], [role=tab]")].some((b) => b.textContent.trim() === "Gesamt");
+    while (!hatUmschalter(bereich)) bereich = eltern(bereich);
+    expect(alsTabelle(bereich)).toBe(false);
+    for (const titel of ["Kosten je Kilometer", "Kosten je Kalenderjahr", "Strompreis", "Verbrauch"]) {
+      const [grafik] = grafiken(el, titel);
+      expect(grafik, titel).toBeDefined();
+      let e = grafik;
+      while (e && !alsTabelle(e)) e = eltern(e);
+      expect(e?.querySelectorAll("svg[aria-label*=':']"), titel).toHaveLength(1);
+    }
   });
 });

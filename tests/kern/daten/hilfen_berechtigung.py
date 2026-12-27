@@ -145,7 +145,8 @@ HINWEISE_ERFASSEN_ODER_FINANZDETAILS = frozenset(
         "km_nicht_monoton",
         "segment_km_ungueltig",
         "tankung_vor_referenz",
-        "stromverbrauch_nicht_berechnet",
+        "ladungen_fehlen",
+        "ladung_km_ungueltig",
         "tankvolumen_fehlt",
     }
 )

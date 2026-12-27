@@ -222,6 +222,7 @@ export class Diagramm extends LitElement {
     konfig: { attribute: false },
     sprache: {},
     schmal: { type: Boolean, reflect: true },
+    ganz: { type: Boolean },
     _cursor: { state: true },
     _tabelle: { state: true },
   };
@@ -287,7 +288,9 @@ export class Diagramm extends LitElement {
   }
 
   get _breite() {
-    return this.schmal ? 340 : 640;
+    // Über die ganze Breite (`ganz`) doppelt so breit gezeichnet, damit Höhe, Schrift und Strich denen der halben Karten gleichen.
+    if (this.schmal) return 340;
+    return this.ganz ? 1360 : 640;
   }
 
   _maus(ev) {

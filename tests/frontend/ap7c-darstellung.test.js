@@ -165,21 +165,17 @@ describe("Kostenband", () => {
     expect(norm(zeile(el, "Gesamt").textContent)).toContain("43,3");
   });
 
-  it("test_p13 der Umschalter „Gesamt“ wechselt Zahl, Zeilen, Einheit und Tabelle", async () => {
+  it("test_p13 der Umschalter „Gesamt“ wechselt Zahl, Zeilen und Einheit; das Band hat kein „Als Tabelle“", async () => {
     const { el } = await detail({ k: bandZahlen() });
     const jeKm = knopf(el, "Je km");
     const gesamt = knopf(el, "Gesamt");
     expect(jeKm.getAttribute("aria-pressed") ?? jeKm.getAttribute("aria-checked")).toBe("true");
-    const reihenfolge = alleElemente(el);
-    expect(reihenfolge.indexOf(gesamt)).toBeLessThan(reihenfolge.indexOf(tabellenKnoepfe(el)[0]));
+    expect(tabellenKnoepfe(suche(el, "ccp-kostenband")[0])).toHaveLength(0);
     gesamt.click();
     await ruhe(6);
     expect(norm(text(el))).toMatch(/8\.400,03 ?€/);
     expect(text(el)).not.toContain("Cent je Kilometer");
     expect(norm(zeile(el, "Kraftstoff").textContent)).toMatch(/1\.500,00 ?€/);
-    tabellenKnoepfe(el)[0].click();
-    await ruhe(6);
-    expect(norm(text(suche(el, "ccp-dialog").at(-1)))).toContain("1.500,00");
   });
 
   it("test_p13 „Gesamt“ ohne Wertverlust nimmt das passende Gesamtfeld", async () => {

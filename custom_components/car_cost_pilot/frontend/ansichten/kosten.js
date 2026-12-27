@@ -34,6 +34,25 @@ export class Kosten extends DialogeBasis {
       .werkzeuge ccp-auswahlfeld {
         min-width: 220px;
       }
+      /* Bis Tablet-Breite enger, damit Wahl, Filter und beide Schaltflächen in eine Zeile passen */
+      @media (max-width: 1100px) {
+        :host(:not([schmal])) .werkzeuge {
+          gap: 8px;
+        }
+        :host(:not([schmal])) .werkzeuge .luft {
+          display: none;
+        }
+        :host(:not([schmal])) .werkzeuge ccp-auswahlfeld {
+          flex: 1;
+          min-width: 150px;
+        }
+        :host(:not([schmal])) .werkzeuge .gruppe button {
+          padding: 0 7px;
+        }
+        :host(:not([schmal])) .werkzeuge .knopf {
+          padding-inline: 8px;
+        }
+      }
       :host([schmal]) .werkzeuge ccp-auswahlfeld {
         width: 100%;
       }
@@ -189,22 +208,10 @@ export class Kosten extends DialogeBasis {
     return w.anzahl || w.zeitraum;
   }
 
-  _bezeichnung(e, w, alsText = false) {
-    const t = this.t;
-    return html`${alsText
-        ? html`<b>${e.bezeichnung}</b>`
-        : html`<button
-            type="button"
-            class="knopf ohne"
-            @click=${(ev) => {
-              ev.stopPropagation();
-              this.oeffne("details", e);
-            }}
-          >
-            ${e.bezeichnung}
-          </button>`}${w.vorher ? html`<span class="marke">${t.vor_uebernahme}</span>` : nothing}${this._zusatz(w)
-        ? html` <small>${this._zusatz(w)}</small>`
-        : nothing}`;
+  _bezeichnung(e, w) {
+    return html`<b>${e.bezeichnung}</b>${w.vorher ? html`<span class="marke">${this.t.vor_uebernahme}</span>` : nothing}${this._zusatz(w)
+      ? html` <small>${this._zusatz(w)}</small>`
+      : nothing}`;
   }
 
   detailKoerper(e) {
@@ -278,19 +285,6 @@ export class Kosten extends DialogeBasis {
     </button>`;
   }
 
-  _detailsKnopf(e) {
-    return html`<button
-      type="button"
-      class="knopf ohne"
-      @click=${(ev) => {
-        ev.stopPropagation();
-        this.oeffne("details", e);
-      }}
-    >
-      ${this.t.details}
-    </button>`;
-  }
-
   _tabelle(sichtbar, fahrzeug) {
     const t = this.t;
     return html`<div class="tabelle">
@@ -309,8 +303,12 @@ export class Kosten extends DialogeBasis {
         <tbody>
           ${sichtbar.map((e) => {
             const w = this._werte(e, fahrzeug);
-            return html`<tr @click=${() => this.oeffne("details", e)}>
-              <td>${w.datum}${this._detailsKnopf(e)}</td>
+            return html`<tr
+              tabindex="0"
+              @click=${() => this.oeffne("details", e)}
+              @keydown=${(ev) => this._eintragTaste(ev, e)}
+            >
+              <td>${w.datum}</td>
               <td>${this._bezeichnung(e, w)}</td>
               <td>${w.kategorie}${w.unterart ? html`<small>${w.unterart}</small>` : nothing}</td>
               <td class="r">${w.km}</td>
@@ -345,7 +343,7 @@ export class Kosten extends DialogeBasis {
         >
           <span class="leise zahl">${w.datum}</span>
           <b class="r zahl">${w.betrag}</b>
-          <span class="ganz">${this._bezeichnung(e, w, true)}</span>
+          <span class="ganz">${this._bezeichnung(e, w)}</span>
           <span class="leise ganz">${w.kategorie}${w.unterart ? ` / ${w.unterart}` : ""}</span>
         </div>`;
       })}
@@ -381,6 +379,7 @@ export class Kosten extends DialogeBasis {
           : fahrzeugwahl({ fahrzeuge: waehlbar, gewaehlt: this._wahl, bei: (id) => this._waehleNutzer(id), t, heute: this.heute })}
         <ccp-auswahlfeld
           art="auswahl"
+          kompakt
           .sprache=${this.sprache}
           .beschriftung=${t.kategorie}
           .wert=${this._filter}

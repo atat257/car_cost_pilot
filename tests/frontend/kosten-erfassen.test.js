@@ -7,6 +7,7 @@ import {
   benziner,
   fehlertext,
   feld,
+  feldumgebung,
   istGewaehlt,
   istPflicht,
   knopf,
@@ -371,6 +372,39 @@ describe("Art des Betrags", () => {
     await kostenFuellen(el, { kategorie: "einnahme", betrag: "0" });
     await kostenSpeichern(el);
     expect(Object.is(werteVon(aufrufe).betrag_cent, 0)).toBe(true);
+  });
+});
+
+describe("Einheit an den Betragsfeldern", () => {
+  it.each([
+    ["ohne Wiederholung", false],
+    ["mit „Regelmäßig wiederholen“", true],
+  ])("test_p9_Betrag trägt „€“ %s", async (_n, wiederholen) => {
+    const { el } = await formularOeffnen({ rechte: RECHTE.admin });
+    await kostenFuellen(el);
+    if (wiederholen) {
+      umschalten(schalter(el, "Regelmäßig wiederholen"));
+      await ruhe(4);
+    }
+    expect(feldumgebung(feld(el, "Betrag"))).toContain("€");
+  });
+
+  it("test_p9_jede Position und die Summe tragen „€“, der Wert steht nicht doppelt darunter", async () => {
+    const { el, aufrufe } = await formularOeffnen();
+    await kostenFuellen(el, { betrag: undefined });
+    await posAnlegen(el, [
+      { bezeichnung: "Eins", betrag: "10,00" },
+      { bezeichnung: "Zwei", betrag: "2,50" },
+    ]);
+    const betraege = posBetraege(el);
+    expect(betraege).toHaveLength(2);
+    for (const c of betraege) expect(feldumgebung(c)).toContain("€");
+    const summe = feldumgebung(feld(el, "Summe der Positionen"));
+    expect(summe).toContain("€");
+    expect(summe).not.toMatch(/\d[,.]\d{2}\s*€/);
+    await kostenSpeichern(el);
+    expect(werteVon(aufrufe).betrag_cent).toBe(1250);
+    expect(werteVon(aufrufe).positionen.map((p) => p.betrag_cent)).toEqual([1000, 250]);
   });
 });
 

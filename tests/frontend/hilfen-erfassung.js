@@ -205,6 +205,19 @@ export function fehlertext(ctrl) {
   return ids.map((id) => wurzel.getElementById?.(id)?.textContent ?? "").join(" ").trim();
 }
 
+/** Text rund um ein Eingabefeld ohne Beschriftungen: dort steht die Einheit. */
+export function feldumgebung(ctrl) {
+  let bereich = ctrl;
+  while (bereich.parentElement && bereich.parentElement.querySelectorAll("input, select, textarea").length === 1) {
+    bereich = bereich.parentElement;
+  }
+  const kopie = bereich.cloneNode(true);
+  for (const marke of kopie.querySelectorAll("label")) {
+    for (const k of [...marke.childNodes]) if (!k.querySelector?.("input") && k.localName !== "input") k.remove();
+  }
+  return norm(kopie.textContent);
+}
+
 export function tiefsterFokus() {
   let a = document.activeElement;
   while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;

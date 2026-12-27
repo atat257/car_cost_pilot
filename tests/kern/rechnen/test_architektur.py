@@ -30,6 +30,8 @@ from .bausteine import (
 )
 from .test_ansichten import fall_jahre, fall_verlauf, haushalt_daten
 from .test_kosten import fall_k
+from .test_strom import daten as strom_daten
+from .test_strom import ladung_zeile
 from .test_verbrauch import tankungen_v
 
 RECHNEN = (
@@ -362,8 +364,14 @@ def _alle_codes_ausloesen():
             ],
         ),
         "nachzahlung_nicht_berechnet": daten([besitz(km_modell="staffel")]),
-        "stromverbrauch_nicht_berechnet": daten(
+        "ladungen_fehlen": daten(
             [besitz()], fz=fahrzeug(antrieb="elektro", kraftstoffart="strom")
+        ),
+        "ladung_km_ungueltig": strom_daten(
+            [
+                ladung_zeile("2030-02-01", 11_000),
+                ladung_zeile("2030-02-05", 11_000),
+            ]
         ),
         "tankvolumen_fehlt": daten(
             [besitz()],

@@ -63,7 +63,7 @@ KATEGORIEN = (
     "einnahme_energie",
 )
 UNTERHALT_KATEGORIEN = KATEGORIEN[:8]
-ALLE_KATEGORIEN = (*KATEGORIEN, "tanken")
+ALLE_KATEGORIEN = (*KATEGORIEN, "tanken", "laden")
 
 _zaehler = itertools.count(1)
 

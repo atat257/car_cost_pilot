@@ -1,8 +1,8 @@
 // AB-53: Ladevorgang erfassen. Alle Daten sind erfunden. Die Ansicht wird über ihre Adresse
 // erreicht, Felder über ihre Beschriftung, Schaltflächen über ihren Text.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode } from "./hilfen.js";
-import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, ungueltig } from "./hilfen-erfassung.js";
+import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode, energieEintrag } from "./hilfen.js";
+import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, umschalten, ungueltig } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { ELEKTRISCH, HYBRID } from "./hilfen-fahrzeuge.js";
 
@@ -44,6 +44,219 @@ async function fuellen(el) {
 }
 
 const speichernKnopf = (el) => knopf(el, "Ladevorgang speichern") ?? knopf(el, "Speichern");
+
+describe("Bordcomputer im Ladeformular", () => {
+  const vollgeladen = async (el) => {
+    umschalten(schalter(el, "Vollgeladen"));
+    await ruhe(4);
+  };
+  const gesendet = (aufrufe) => aufrufeVon(aufrufe, "ladung_speichern");
+  async function absenden(el) {
+    speichernKnopf(el).click();
+    await ruhe(10);
+  }
+  async function phev(antworten) {
+    const r = await erfassen(benziner(1, HYBRID), antworten);
+    await ladevorgangWaehlen(r.el);
+    return r;
+  }
+
+  it("test_p13_Elektro hat zwei Felder in beiden Stellungen, Umschalten behält die Werte", async () => {
+    const { el } = await erfassen(benziner(1, ELEKTRISCH));
+    expect(feld(el, "Ladestand vorher")).toBeDefined();
+    setze(el, "Ab Reset", "17,8");
+    setze(el, "Ab Laden", "18,1");
+    for (const an of [true, false]) {
+      await vollgeladen(el);
+      expect(feld(el, "Ab Reset").value, `Vollgeladen ${an}`).toBe("17,8");
+      expect(feld(el, "Ab Laden").value, `Vollgeladen ${an}`).toBe("18,1");
+      expect(feld(el, "Ladestand vorher") === undefined).toBe(an);
+    }
+    expect(text(el)).toContain("Bordcomputer, kWh/100 km");
+  });
+
+  it.each([
+    ["aus", false],
+    ["an", true],
+  ])("test_p13_Elektro sendet beide Werte bei Vollgeladen %s", async (_n, an) => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    setze(el, "Ab Reset", "17,8");
+    setze(el, "Ab Laden", "18,1");
+    if (an) await vollgeladen(el);
+    await absenden(el);
+    expect(gesendet(aufrufe)[0].werte).toMatchObject({ anzeige_verbrauch: "17.8", anzeige_ab_laden: "18.1" });
+  });
+
+  it.each([
+    ["aus", false],
+    ["an", true],
+  ])("test_p13_Plug-in-Hybrid hat ein Feld und sendet es bei Vollgeladen %s", async (_n, an) => {
+    const { el, aufrufe } = await phev({ ladung_speichern: { id: "l1" } });
+    for (const n of ["Ab Reset", "Ab Laden", "Zähler zurückgesetzt bei"]) expect(feld(el, n), n).toBeUndefined();
+    await fuellen(el);
+    setze(el, "Bordcomputer", "16,5");
+    if (an) await vollgeladen(el);
+    expect(feld(el, "Bordcomputer").value).toBe("16,5");
+    await absenden(el);
+    expect(gesendet(aufrufe)[0].werte.anzeige_verbrauch).toBe("16.5");
+  });
+
+  async function hinweisTexte(el) {
+    const infos = suche(el, "button, summary, [tabindex]").filter((e) =>
+      /ⓘ|Hinweis|Info/.test(`${e.textContent} ${e.getAttribute("aria-label") ?? ""}`),
+    );
+    for (const i of infos) i.click();
+    await ruhe(4);
+    const attribute = suche(el, "[aria-label], [title]").map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("title") ?? ""}`);
+    return `${text(el)} ${attribute.join(" ")}`.replace(/\s+/g, " ");
+  }
+
+  it("test_p13_Text am ⓘ beim Elektrofahrzeug, „Volltanken“ kommt nicht vor", async () => {
+    const { el } = await erfassen(benziner(1, ELEKTRISCH));
+    const t = await hinweisTexte(el);
+    expect(t).toContain("Ab Reset: Langzeitwert, den Zähler nicht zurücksetzen.");
+    expect(t).toContain("Ab Laden: Verbrauch seit der letzten Ladung, vor dem Anstecken ablesen.");
+    expect(t).toContain("Einer von beiden genügt, sie dürfen sich abwechseln.");
+    expect(t).toMatch(/Wurde der Zähler doch zurückgesetzt, unten .Zähler zurückgesetzt bei. ausfüllen\./);
+    expect(t).not.toContain("Volltanken");
+  });
+
+  it("test_p13_Text am ⓘ beim Plug-in-Hybrid, „Volltanken“ kommt nicht vor", async () => {
+    const { el } = await phev();
+    const t = await hinweisTexte(el);
+    expect(t).toContain("Nur einen sicher richtigen Wert eintragen, im Zweifel leer lassen. Er wird nur angezeigt.");
+    expect(t).not.toContain("Volltanken");
+  });
+
+  it("test_p13_Zähler-Reset steht zuerst im aufklappbaren Bereich und wird gesendet", async () => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    const bereich = suche(el, "details").find((d) => d.textContent.includes("Zähler-Reset, Land, Währung, Tags, Kommentar"));
+    expect(bereich).toBeDefined();
+    expect(bereich.querySelector("input, select, textarea")).toBe(feld(el, "Zähler zurückgesetzt bei"));
+    expect(text(el)).toContain("Nur einmal nach einem Reset eintragen");
+    await fuellen(el);
+    setze(el, "Zähler zurückgesetzt bei", "12400");
+    await absenden(el);
+    expect(gesendet(aufrufe)[0].werte.anzeige_reset_km).toBe(12400);
+  });
+
+  it("test_p13_Reset über dem Kilometerstand ist ein Fehler am Feld", async () => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    setze(el, "Zähler zurückgesetzt bei", "12501");
+    await absenden(el);
+    expect(ungueltig(el)).toEqual([feld(el, "Zähler zurückgesetzt bei")]);
+    expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
+  const HINWEIS = /Ab Reset. passt nicht zum letzten Eintrag\. Wurde der Zähler zurückgesetzt\?/;
+  const vorher = (extra = {}) => ({
+    id: "l0",
+    fahrzeug_id: "f1",
+    start: "2026-11-05T10:00:00+01:00",
+    km: 17676,
+    wh_gemessen: 30000,
+    betrag_cent: 900,
+    soc_vor: null,
+    soc_nach: null,
+    anzeige_verbrauch: "17.8",
+    anzeige_ab_laden: null,
+    anzeige_reset_km: null,
+    erstellt_von: "u1",
+    tags: [],
+    ...extra,
+  });
+
+  it.each([
+    ["17,5 passt", {}, "17916", { "Ab Reset": "17,5" }, false],
+    ["18,3 passt", {}, "17916", { "Ab Reset": "18,3" }, false],
+    ["17,0 passt nicht", {}, "17916", { "Ab Reset": "17,0" }, true],
+    ["19,0 passt nicht", {}, "17916", { "Ab Reset": "19,0" }, true],
+    ["22,0 passt nicht", {}, "17916", { "Ab Reset": "22,0" }, true],
+    ["nur „ab Laden“", {}, "17916", { "Ab Laden": "45" }, false],
+    ["voriger Eintrag nur „ab Laden“", { anzeige_verbrauch: null, anzeige_ab_laden: "17.8" }, "17916", { "Ab Reset": "22" }, false],
+    ["Kilometerstand nicht größer", {}, "17676", { "Ab Reset": "22" }, false],
+    ["Zählerstart aus eingetragenem Reset", { anzeige_reset_km: 12000 }, "17916", { "Ab Reset": "19,0" }, false],
+    ["Reset ab dem vorigen Stand eingetragen", {}, "17916", { "Ab Reset": "22", "Zähler zurückgesetzt bei": "17700" }, false],
+  ])("test_p13_Hinweis auf vergessenen Reset: %s", async (_n, eintrag, km, eingaben, erwartet) => {
+    const { el } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), { ladungen: { eintraege: [vorher(eintrag)] } });
+    setze(el, "Kilometerstand", km);
+    for (const [name, wert] of Object.entries(eingaben)) setze(el, name, wert);
+    await ruhe(6);
+    expect(HINWEIS.test(text(el))).toBe(erwartet);
+  });
+
+  const aelter = () => vorher({ id: "l-alt", start: "2026-10-05T10:00:00+02:00", km: 17200, anzeige_verbrauch: "30" });
+
+  it.each([
+    ["jüngster zuerst", [vorher(), aelter()]],
+    ["ältester zuerst", [aelter(), vorher()]],
+  ])("test_p13_verglichen wird mit dem jüngsten Wert „ab Reset“ (%s)", async (_n, eintraege) => {
+    const { el } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), { ladungen: { eintraege } });
+    setze(el, "Kilometerstand", "17916");
+    setze(el, "Ab Reset", "17,5");
+    await ruhe(6);
+    expect(text(el)).not.toMatch(HINWEIS);
+  });
+
+  it.each([
+    ["ein Feld", ["Ab Reset"]],
+    ["beide Felder", ["Ab Reset", "Ab Laden"]],
+  ])("test_p13_ungültige Eingabe wird am Feld gemeldet und nicht gesendet: %s", async (_n, namen) => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    for (const name of namen) setze(el, name, "abc");
+    await absenden(el);
+    expect(ungueltig(el)).toEqual(namen.map((n) => feld(el, n)));
+    for (const name of namen) expect(feld(el, name).getAttribute("aria-describedby"), name).toBeTruthy();
+    expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
+  it.each([
+    ["mit beiden Werten", { anzeige_ab_laden: "45.0", anzeige_reset_km: 1800 }, "45.0", "1800"],
+    ["ohne beide Werte", {}, "", ""],
+  ])("test_p13_Bearbeiten übernimmt „Ab Laden“ und den Zähler-Reset: %s", async (_n, extra, laden, reset) => {
+    const eintraege = [vorher(extra)];
+    const { el } = await rahmen({
+      route: adr("tankungen"),
+      rechte: RECHTE.beides,
+      fahrzeuge: [benziner(1, ELEKTRISCH)],
+      antworten: { ladungen: { eintraege } },
+      warteAuf: "Testwagen 1",
+    });
+    await ruhe(8);
+    energieEintrag(el).click();
+    await ruhe(6);
+    knopf(el, "Bearbeiten").click();
+    await ruhe(8);
+    expect(feld(el, "Ab Laden").value.replace(",", ".")).toBe(laden);
+    expect(feld(el, "Zähler zurückgesetzt bei").value).toBe(reset);
+  });
+
+  it("test_p13_ungültiger Zähler-Reset ist ein Fehler am Feld", async () => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH), { ladung_speichern: { id: "l1" } });
+    await fuellen(el);
+    setze(el, "Zähler zurückgesetzt bei", "abc");
+    await absenden(el);
+    expect(ungueltig(el)).toEqual([feld(el, "Zähler zurückgesetzt bei")]);
+    expect(gesendet(aufrufe)).toHaveLength(0);
+  });
+
+  it("test_p13_der Hinweis sperrt das Speichern nicht", async () => {
+    const { el, aufrufe } = await erfassen(benziner(1, ELEKTRISCH, { km_beginn: 12 }), {
+      ladungen: { eintraege: [vorher()] },
+      ladung_speichern: { id: "l1" },
+    });
+    await fuellen(el);
+    setze(el, "Kilometerstand", "17916");
+    setze(el, "Ab Reset", "22");
+    await ruhe(6);
+    expect(text(el)).toMatch(HINWEIS);
+    await absenden(el);
+    expect(gesendet(aufrufe)).toHaveLength(1);
+  });
+});
 
 describe("AB-53 Ladeformular", () => {
   it("test_ab53 Elektro zeigt das Ladeformular statt des Hinweistextes", async () => {
