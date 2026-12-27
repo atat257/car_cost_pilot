@@ -288,7 +288,12 @@ async def test_p3_haushalt_zwischenspeicher(umgebung, freezer):
     eingabe = await umgebung.eingabe("kostenposten_speichern", "admin")
     # Vor dem Zeitsprung verbinden: danach ist das Zugriffstoken abgelaufen.
     await umgebung.client("admin")
-    freezer.move_to(datetime(2030, 4, 14, 21, 30, tzinfo=UTC))  # 23:30 Ortszeit
+    abends = datetime(2030, 4, 14, 21, 30, tzinfo=UTC)  # 23:30 Ortszeit
+    freezer.move_to(abends)
+    # Der Sprung überholt den geplanten Lauf der täglichen Aufgabe: ihn abwarten,
+    # sonst leert er den Zwischenspeicher zwischen den Abrufen.
+    async_fire_time_changed(umgebung.hass, abends)
+    await umgebung.hass.async_block_till_done(wait_background_tasks=True)
     vorher = await gesamt()
     await _an_der_schicht_vorbei(umgebung)
     assert await gesamt() == vorher

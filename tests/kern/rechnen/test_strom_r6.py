@@ -368,7 +368,7 @@ def test_p4_jahr_der_ladung_in_der_zeitzone(start, jahr):
     geladen = {2030: 30000, 2031: 0}
     geladen[jahr] += 7000
     assert {j: w.geladen_wh for j, w in jahre.items()} == geladen
-    anderes = 2061 - jahr
+    anderes = 4061 - jahr
     assert jahre[jahr].real_kwh_100km == sechs("3.5")
     assert jahre[anderes].real_kwh_100km is None
 
