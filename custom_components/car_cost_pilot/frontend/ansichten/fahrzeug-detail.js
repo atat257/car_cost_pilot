@@ -277,7 +277,7 @@ export class FahrzeugDetail extends DialogeBasis {
     if (!gruppen.size) return nothing;
     const zeilen = [...gruppen].flatMap(([code, liste]) => {
       const einzeln = liste.slice(0, 3).map((h) => {
-        const bezug = arten[code] ? this._bezug({ arten: arten[code], id: h.ref }) : null;
+        const bezug = arten[code] ? this._bezug({ arten: arten[code], id: h.bezug_id }) : null;
         return bezug ? `${bezug}: ${t.hinweis[code]}` : t.hinweis[code];
       });
       if (liste.length > 3) einzeln.push(`${t.hinweis[code]} (${t.hinweis_weitere.replace("{n}", liste.length - 3)})`);
