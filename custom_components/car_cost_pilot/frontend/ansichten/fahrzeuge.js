@@ -35,6 +35,8 @@ export class Fahrzeuge extends AnsichtBasis {
         outline: 2px solid var(--ccp-akzent);
         outline-offset: 2px;
       }
+      .kopfknoepfe { display: flex; gap: 8px; margin-left: auto; }
+      a.knopf { text-decoration: none; }
       .kopfzeile {
         display: flex;
         flex-wrap: wrap;
@@ -103,10 +105,15 @@ export class Fahrzeuge extends AnsichtBasis {
         bei: (an) =>
           this.dispatchEvent(new CustomEvent("ccp-inaktive-schalten", { detail: { an }, bubbles: true, composed: true })),
       })}
+      <div class="kopfknoepfe">
+        ${this._daten?.fahrzeuge.length >= 2
+          ? html`<a class="knopf" href="/car_cost_pilot/vergleich">${this.t.vergleichen}</a>`
+          : nothing}
         ${this.rechte?.verwalten
           ? html`<button type="button" class="knopf" @click=${() => (this._neu = true)}>${this.t.plus_fahrzeug}</button>`
           : nothing}
       </div>
+    </div>
       ${this._neu
         ? html`<ccp-verwaltung-fahrzeuge
             .nurNeu=${true}
@@ -197,8 +204,8 @@ export class Fahrzeuge extends AnsichtBasis {
   _hinweise(k) {
     const t = this.t;
     const codes = k.hinweise.map((h) => h.code);
-    return html`${codes.includes("restwert_fehlt") ? html`<small>${t.ohne_wertverlust_fehlt}</small>` : nothing}
-      ${codes.includes("ladungen_fehlen") ? html`<small>${t.ladungen_fehlen}</small>` : nothing}`;
+    return html`${codes.includes("restwert_fehlt") ? html`<small>${t.hinweis.restwert_fehlt}</small>` : nothing}
+      ${codes.includes("ladungen_fehlen") ? html`<small>${t.hinweis.ladungen_fehlen}</small>` : nothing}`;
   }
 }
 

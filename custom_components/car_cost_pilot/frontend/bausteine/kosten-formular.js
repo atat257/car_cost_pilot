@@ -547,6 +547,7 @@ export class KostenFormular extends LitElement {
         bei: (id) => this._setze("fid", id),
         t,
         heute: tag,
+        sprache: this.sprache,
       })}
       ${this._fehler.fid ? html`<span class="fehlertext">${t[this._fehler.fid]}</span>` : nothing}
     </div>`;

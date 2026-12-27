@@ -85,3 +85,11 @@ export function mengeneinheit(kraftstoffart) {
   if (kraftstoffart === "cng") return "kg";
   return kraftstoffart === "strom" ? "kWh" : "L";
 }
+
+/** Tag und Monat ohne Jahr, etwa für angebrochene Kalenderjahre. */
+export function tagMonat(iso, sprache) {
+  const [jahr, monat, tag] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat(sprache, { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(
+    new Date(Date.UTC(jahr, monat - 1, tag)),
+  );
+}

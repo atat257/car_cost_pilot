@@ -9,6 +9,20 @@ import { umschaltgruppe } from "./wahl.js";
 // Von diesen Zeilen erscheint höchstens die zur Besitzart passende.
 const NUR_BEI_BESITZ = { wertverlust: "kauf", leasing_miete: "leasing_miete", dienstwagen: "dienstwagen" };
 
+/** Kostenzeilen eines Fahrzeugs: Ausgaben absteigend nach Betrag, Einnahmen getrennt. */
+export function kostenzeilen(kosten, besitzart, mit, t) {
+  const passt = (name) => !(name in NUR_BEI_BESITZ) || NUR_BEI_BESITZ[name] === besitzart;
+  const alle = Object.entries(kosten.kategorien)
+    .filter(([name, k]) => passt(name) && (k.angerechnet_cent !== 0 || k.gezahlt_cent !== 0))
+    .map(([name, k]) => ({ schluessel: name, name: kategorieName(t, name), cent: k.angerechnet_cent }));
+  const verlust = kosten.wertverlust.wertverlust_cent;
+  if (mit && passt("wertverlust") && verlust !== 0 && verlust !== null) {
+    alle.push({ schluessel: "wertverlust", name: t.kat_wertverlust, cent: verlust });
+  }
+  const ausgaben = alle.filter((z) => !z.schluessel.startsWith("einnahme")).sort((a, b) => b.cent - a.cent);
+  return { ausgaben, einnahmen: alle.filter((z) => z.schluessel.startsWith("einnahme")) };
+}
+
 export class Kostenband extends LitElement {
   static properties = {
     sprache: {},
@@ -51,19 +65,6 @@ export class Kostenband extends LitElement {
     this._jeKm = true;
   }
 
-  _zeilen(t, mit) {
-    const passt = (name) => !(name in NUR_BEI_BESITZ) || NUR_BEI_BESITZ[name] === this.besitzart;
-    const alle = Object.entries(this.kosten.kategorien)
-      .filter(([name, k]) => passt(name) && (k.angerechnet_cent !== 0 || k.gezahlt_cent !== 0))
-      .map(([name, k]) => ({ schluessel: name, name: kategorieName(t, name), cent: k.angerechnet_cent }));
-    const verlust = this.kosten.wertverlust.wertverlust_cent;
-    if (mit && passt("wertverlust") && verlust !== 0 && verlust !== null) {
-      alle.push({ schluessel: "wertverlust", name: t.kat_wertverlust, cent: verlust });
-    }
-    const ausgaben = alle.filter((z) => !z.schluessel.startsWith("einnahme")).sort((a, b) => b.cent - a.cent);
-    return { ausgaben, einnahmen: alle.filter((z) => z.schluessel.startsWith("einnahme")) };
-  }
-
   /** Wert einer Zeile in der gewählten Darstellung; ohne gefahrene Strecke gibt es keinen Wert je Kilometer. */
   _wert(cent) {
     if (!this._jeKm) return betrag(cent, this.sprache);
@@ -91,7 +92,7 @@ export class Kostenband extends LitElement {
     const je = mit ? k.je_km.gesamt : k.je_km.gesamt_ohne_wertverlust;
     const summe = mit || !kauf ? k.gesamt_cent : k.gesamt_ohne_wertverlust_cent;
     const einheit = this._jeKm ? t.cent_km_kurz : "€";
-    const { ausgaben, einnahmen } = this._zeilen(t, mit);
+    const { ausgaben, einnahmen } = kostenzeilen(k, this.besitzart, mit, t);
     const balken = ausgaben.filter((z) => z.cent > 0);
     const basis = balken.reduce((s, z) => s + z.cent, 0);
     const anteil = (cent) => (cent > 0 ? `${dezimal((100 * cent) / basis, 0, 0, this.sprache)} %` : "");

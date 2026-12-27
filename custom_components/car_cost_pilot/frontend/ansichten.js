@@ -4,6 +4,7 @@ import "./ansichten/kosten.js";
 import "./ansichten/offen.js";
 import "./ansichten/tanken.js";
 import "./ansichten/tankungen.js";
+import "./ansichten/vergleich.js";
 import "./ansichten/verwaltung.js";
 
 const offenRecht = (rechte) => rechte.erfassen && rechte.finanzdetails;
@@ -14,6 +15,13 @@ export const ANSICHTEN = [
     titel: "ansicht_fahrzeuge",
     symbol: "auto",
     element: "ccp-fahrzeuge",
+    recht: (rechte) => rechte.erfassen || rechte.finanzdetails,
+  },
+  {
+    kennung: "vergleich",
+    titel: "vergleich_titel",
+    symbol: "auto",
+    element: "ccp-vergleich",
     recht: (rechte) => rechte.erfassen || rechte.finanzdetails,
   },
   {
@@ -53,7 +61,7 @@ export const ANSICHTEN = [
   },
 ];
 
-/** Einträge der Navigation: fünf feste Ansichten; „Offene Posten“ erreicht man über „Kosten“. */
+/** Einträge der Navigation: fünf feste Ansichten; „Offene Posten“ und „Vergleich“ erreicht man über „Kosten“ und „Fahrzeuge“. */
 export function navigationsEintraege(rechte) {
-  return ANSICHTEN.filter((a) => a.kennung !== "offen" && a.recht(rechte));
+  return ANSICHTEN.filter((a) => !["offen", "vergleich"].includes(a.kennung) && a.recht(rechte));
 }

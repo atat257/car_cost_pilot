@@ -54,6 +54,7 @@ export function erzeugeApi(holeHass) {
     postenBestaetigen: (eintragId, felder = {}) =>
       befehl("posten_bestaetigen", { eintrag_id: eintragId, ...felder }),
     vergleich: () => befehl("vergleich"),
+    haushalt: (mitVergangenen) => befehl("haushalt", { mit_vergangenen: mitVergangenen }),
     kennzahlen: (fahrzeugId) => befehl("kennzahlen", { fahrzeug_id: fahrzeugId }),
     verlauf: (fahrzeugId) => befehl("verlauf", { fahrzeug_id: fahrzeugId }),
     kalenderjahre: (fahrzeugId) => befehl("kalenderjahre", { fahrzeug_id: fahrzeugId }),
