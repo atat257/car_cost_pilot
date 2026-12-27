@@ -96,7 +96,8 @@ describe("Kennzahlen", () => {
     for (const u of ueberschriften) expect(t).not.toContain(u);
     expect(t).toContain("6,60");
     expect(t).toContain("Kraftstoffpreis");
-    for (const name of ["verlauf", "kalenderjahre", "restwerte"]) expect(aufrufeVon(aufrufe, name)).toEqual([]);
+    for (const name of ["verlauf", "restwerte"]) expect(aufrufeVon(aufrufe, name)).toEqual([]);
+    expect(aufrufeVon(aufrufe, "kalenderjahre")).toHaveLength(1);
   });
 
   it("bei Leasing steht die Prognose bei Rückgabe neben der vereinbarten Laufleistung", async () => {
@@ -931,6 +932,12 @@ describe("Foto, Verbrauch aus dem Füllstand und Wertverlauf", () => {
     const dialoge = suche(el, "ccp-dialog");
     expect(dialoge).toHaveLength(1);
     expect(dialoge[0].titel).toBe("Wertverlauf");
+    // Der Titel steht sichtbar nur im Kopf des Dialogs.
+    const titel = alleElemente(dialoge[0]).filter(
+      (e) => !["title", "desc", "style"].includes(e.localName) &&
+        [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim() === "Wertverlauf"),
+    );
+    expect(titel).toHaveLength(1);
     const knoepfe = suche(el, "button").filter((b) => b.textContent.trim() === "Wert eintragen");
     expect(knoepfe.length).toBe(vorhanden ? 2 : 0);
   });

@@ -56,7 +56,8 @@ describe("Diagramme der Detailansicht", () => {
 
   it("test_p10 die Tabelle enthält dieselben Werte wie das Diagramm und steht nur im Dialog", async () => {
     const { el } = await detail({ antworten: { kalenderjahre: { eintraege: jahreswerte(3) } } });
-    expect(suche(el, "table")).toEqual([]);
+    // Außerhalb der Dialoge steht nur die Tabelle der Karte „Jahre im Überblick“.
+    expect(suche(el, "table").filter((t) => !t.textContent.includes("Gefahrene km"))).toEqual([]);
     const dialoge = await tabellenDialoge(el);
     expect(dialoge.length).toBeGreaterThan(0);
     for (const d of dialoge) expect(d.inhalt).toContain("– Tabelle");

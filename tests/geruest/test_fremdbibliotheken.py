@@ -1,4 +1,4 @@
-"""Eingebettete Fremdbibliotheken Lit und uPlot (Architektur §4, §6.5; S12).
+"""Eingebettete Fremdbibliothek Lit (Architektur §4, §6.5; S12).
 
 Feste Versionen, Lizenzdateien, SHA-256-Prüfsummen mit automatischem Test, kein CDN.
 Die Prüfsummen stehen in `frontend/vendor/SHA256SUMS` im Format von `sha256sum`
@@ -72,7 +72,7 @@ def abweichungen(verzeichnis: Path) -> list[str]:
 # Prüfsummentest der eingebetteten Bibliotheken
 
 
-@pytest.mark.parametrize("bibliothek", ["lit", "uplot"])
+@pytest.mark.parametrize("bibliothek", ["lit"])
 def test_bibliothek_mit_lizenzdatei_eingebettet(bibliothek):
     ordner = VENDOR / bibliothek
     namen = [pfad.name.upper() for pfad in ordner.rglob("*") if pfad.is_file()]

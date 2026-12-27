@@ -157,6 +157,9 @@ export const jahreswerte = (anzahl = 5, extra = {}) =>
     je_monat: 40000,
     liter_ml: 600000,
     real_l_100km: 6.6,
+    geladen_wh: 0,
+    real_kwh_100km: null,
+    mix: null,
     ...extra,
   }));
 
