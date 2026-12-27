@@ -72,7 +72,10 @@ export class Vergleich extends AnsichtBasis {
       .nebeneinander tr > td { border-bottom: 1px solid var(--ccp-rand); }
       .nebeneinander tbody:last-child tr:last-child > * { border-bottom: 0; }
       .nebeneinander td .zahl b { font-weight: inherit; }
-      :host([schmal]) .nebeneinander thead td { width: 36%; }
+      /* Zahl und Einheit dürfen sich trennen, sonst ragt der Verbrauch in die Nachbarspalte. */
+      .nebeneinander td .zahl { white-space: normal; }
+      .nebeneinander td .zahl small { white-space: nowrap; }
+      :host([schmal]) .nebeneinander thead td { width: 43%; }
       :host([schmal]) .nebeneinander th, :host([schmal]) .nebeneinander td { padding-left: 4px; padding-right: 4px; }
       :host([schmal]) .nebeneinander thead th { font-size: 12px; }
       .stern { color: var(--ccp-akzent); }
@@ -108,7 +111,7 @@ export class Vergleich extends AnsichtBasis {
   _gewaehlte() {
     if (!this._daten) return [];
     const { fahrzeuge, kennzahlen } = this._daten;
-    const liste = [...new Set((this.unterpfad ?? "").split("/"))]
+    const liste = [...new Set(this.unterpfad.split("/"))]
       .map((id) => fahrzeuge.find((f) => String(f.id) === id))
       .filter((f) => f && kennzahlen.has(f.id))
       .slice(0, HOECHSTENS);
@@ -374,9 +377,8 @@ export class Vergleich extends AnsichtBasis {
     };
     if (!this.rechte?.finanzdetails) return [nutzung];
 
-    const kosten = (feld, art) => ks.map((k) => zahlOderNull(k.kosten?.[feld][art]));
+    const kosten = (feld, art) => ks.map((k) => zahlOderNull(k.kosten[feld][art]));
     const jeFahrzeug = fahrzeuge.map((f, i) => {
-      if (!ks[i].kosten) return new Map();
       const { ausgaben, einnahmen } = kostenzeilen(ks[i].kosten, f.besitz?.art, this._mit && f.besitz?.art === "kauf", t);
       return new Map([...ausgaben, ...einnahmen].map((z) => [z.schluessel, z]));
     });
@@ -384,8 +386,8 @@ export class Vergleich extends AnsichtBasis {
     const kategoriezeilen = [...kategorien].map(([schluessel, name]) => {
       const werte = fahrzeuge.map((f, i) => {
         const k = ks[i];
-        const fehlt = schluessel === "wertverlust" && this._mit && f.besitz?.art === "kauf" && k.kosten?.wertverlust.wertverlust_cent === null;
-        if (!k.kosten || !(k.km.gefahren > 0) || fehlt) return null;
+        const fehlt = schluessel === "wertverlust" && this._mit && f.besitz?.art === "kauf" && k.kosten.wertverlust.wertverlust_cent === null;
+        if (!(k.km.gefahren > 0) || fehlt) return null;
         return (jeFahrzeug[i].get(schluessel)?.cent ?? 0) / k.km.gefahren;
       });
       return {

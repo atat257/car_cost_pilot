@@ -103,7 +103,7 @@ export class FahrzeugDetail extends DialogeBasis {
       if (istKauf(f)) bereich("restwerte", () => this.api.restwerte(f.id));
     }
     // Die Kalenderjahre braucht „Jahre im Überblick“ mit jedem Recht an den Kennzahlen.
-    if (r.finanzdetails || r.erfassen) bereich("kalenderjahre", () => this.api.kalenderjahre(f.id));
+    bereich("kalenderjahre", () => this.api.kalenderjahre(f.id));
     if (!istElektro(f)) bereich("tankungen", () => this.api.tankungen(f.id));
     if (laedtStrom(f)) {
       // Ladungen und die je Ladung errechneten Werte zusammen; fällt eines aus, fehlt nur dieser Bereich.
