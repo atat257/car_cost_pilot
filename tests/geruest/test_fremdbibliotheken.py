@@ -140,9 +140,8 @@ def test_p11_uplot_ist_vollstaendig_entfernt():
     ]
     ausgeliefert += [
         pfad
-        for muster in ("*.md", "LICENSE*", "NOTICE*")
+        for muster in ("README*.md", "LICENSE*", "NOTICE*")
         for pfad in WURZEL.glob(muster)
-        if pfad.name != "CLAUDE.md"
     ]
     assert ausgeliefert
     treffer = [

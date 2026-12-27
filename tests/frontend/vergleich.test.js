@@ -1,6 +1,6 @@
 // Vergleich: Übersicht mit Haushalt und Sortierung, Nebeneinander (Pflichtprüfungen 6 und 7). Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { alleElemente, aufraeumen, linkMitText, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { alleElemente, aufraeumen, linkMitText, RECHTE, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
 import { benziner, feld, istGewaehlt, knopf, setze } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { ELEKTRISCH, HYBRID, kennzahlen, mischwerte, stromwerte, vergleich } from "./hilfen-fahrzeuge.js";
@@ -369,5 +369,87 @@ describe("Vergleich: Nebeneinander", () => {
     expect(t()).not.toContain("Gesamt, ct/km");
     expect(nebeneinanderKnopf(sicht())).toBeTruthy();
     expect(reihenfolge(t())).toEqual(["Bravo", "Alpha", "Charlie"]);
+  });
+});
+
+// ------------------------------------------------------------------ fehlende Werte, Handy, Adresswechsel
+describe("Vergleich: fehlende Werte und Handy", () => {
+  const OHNE_VERBRAUCH = { ...K.f1, verbrauch: { segmente: [], real_l_100km: null, anzeige_l_100km: null, preis_je_liter_cent: null } };
+
+  it("test_p06 Adresswechsel: von der Übersicht nebeneinander und zurück", async () => {
+    const { el, t } = await auf();
+    setzeRoute(el, adr("vergleich/f1/f2"));
+    await ruhe(8);
+    expect(zahlen(kostenzeilen(t()).jeKm)).toEqual([40.2, 30.3]);
+    setzeRoute(el, adr("vergleich"));
+    await ruhe(8);
+    expect(t()).toContain("Haushalt");
+    expect(t()).not.toContain("Gesamt, ct/km");
+  });
+
+  it("test_p06 Haushalt: fehlende Werte als Strich, ein Fahrzeug in der Einzahl", async () => {
+    const leer = { gesamt: null, gesamt_ohne_wertverlust: null, unterhalt: null, energie: null };
+    const antwort = () => ({
+      fahrzeuge: [{ fahrzeug_id: "f1", aktiv: true }],
+      summe_aktiv: summe(0, 0, 0, 0, 0, { je_monat: leer, je_jahr: leer, fahrleistung_jahr: null }),
+      summe_alle: null,
+    });
+    const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO], antworten: { haushalt: antwort } });
+    expect(t()).toContain("1 aktives Fahrzeug");
+    expect(suche(sicht(), "dd").map((d) => text(d).trim().split(" ")[0])).toEqual(["–", "–", "–", "–"]);
+  });
+
+  it("test_p06 „Ohne Wertverlust“ gilt auch für „Bisher gesamt“", async () => {
+    const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO, ECHO] });
+    await inaktive(sicht());
+    await klick(knopf(sicht(), "Ohne Wertverlust"));
+    expect(t()).toContain("44.444,00");
+    expect(t()).not.toContain("99.999,00");
+  });
+
+  it("test_p06 Hybrid ohne Ladeanschluss heißt nach Sorte und Antrieb; ohne Verbrauch steht ein Strich", async () => {
+    const golf = auto(1, "Golf", { antrieb: "hev" });
+    const { sicht } = await auf({ fahrzeuge: [golf, BRAVO], antworten: { vergleich: vergleich([OHNE_VERBRAUCH, K.f2]) } });
+    const reihe = text(zeile(sicht(), "Golf"));
+    expect(reihe).toContain("Benzin");
+    expect(reihe).toContain("Hybrid");
+    expect(reihe).toContain("–");
+  });
+
+  it("test_p06 am Handy: ohne Verbrauch ein Strich, nicht berechenbare Fahrzeuge ohne Auswahl", async () => {
+    const antworten = { vergleich: vergleich([OHNE_VERBRAUCH, K.f2]) };
+    const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO, FOXTROT], narrow: true, antworten });
+    expect(t()).toContain("noch nicht berechenbar");
+    expect(t()).toContain("–");
+    expect(suche(sicht(), "li input[type=checkbox]")).toHaveLength(2);
+  });
+
+  it("test_p06 am Handy ohne Finanzdetails: Fahrleistung statt Kosten", async () => {
+    const { t } = await auf({ narrow: true, rechte: RECHTE.erfassen });
+    expect(reihenfolge(t())).toEqual(["Bravo", "Charlie", "Alpha"]);
+    expect(t()).toContain("km/Jahr");
+    expect(t()).not.toContain("€");
+  });
+
+  it("test_p07 „Ohne Wertverlust“ gilt auch nebeneinander", async () => {
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2" });
+    await klick(knopf(sicht(), "Ohne Wertverlust"));
+    expect(zahlen(kostenzeilen(t()).jeKm)).toEqual([20.1, 25.5]);
+  });
+
+  it("test_p07 ohne Verbrauch steht in der Zeile ein Strich", async () => {
+    const antworten = { vergleich: vergleich([OHNE_VERBRAUCH, K.f2]) };
+    const { t } = await auf({ pfad: "vergleich/f1/f2", antworten });
+    expect(abschnitt(abschnitt(t(), "Nutzung"), "Verbrauch")).toContain("–");
+  });
+
+  it.each([
+    ["zwei", "vergleich/f1/f2", [40.2, 30.3]],
+    ["drei", "vergleich/f1/f2/f3", [40.2, 30.3, 50.4]],
+  ])("test_p07 am Handy, %s Fahrzeuge: jede Zeile mit Namen und allen Werten", async (_n, pfad, jeKm) => {
+    const { t } = await auf({ pfad, narrow: true });
+    expect(zahlen(kostenzeilen(t()).jeKm)).toEqual(jeKm);
+    for (const teil of ["Alpha", "Bravo", "Nutzung", "In Besitz", "Verbrauch"]) expect(t()).toContain(teil);
+    expect(anzahlNiedrigste(t())).toBe(4);
   });
 });

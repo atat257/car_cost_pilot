@@ -91,6 +91,20 @@ describe("Umschaltgruppe und Fahrzeugwahl", () => {
   });
 });
 
+describe("Fahrzeugwahl mit vielen Fahrzeugen", () => {
+  it("nutzt das Auswahlfeld, meldet die Kennung und lässt das Ereignis nicht weiter", () => {
+    const viele = Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, name: `Wagen ${i}`, antrieb: "benzin" }));
+    const gemeldet = [];
+    let aussen = 0;
+    const div = zeige(fahrzeugwahl({ fahrzeuge: viele, gewaehlt: "f0", bei: (w) => gemeldet.push(w), t: T }));
+    div.addEventListener("ccp-geaendert", () => (aussen += 1));
+    expect(div.querySelector("button[aria-pressed]")).toBeNull();
+    div.firstElementChild.dispatchEvent(new CustomEvent("ccp-geaendert", { detail: { wert: "f3" }, bubbles: true, composed: true }));
+    expect(gemeldet).toEqual(["f3"]);
+    expect(aussen).toBe(0);
+  });
+});
+
 describe("Chips", () => {
   it("erlauben Mehrfachauswahl, zeigen die Wahl und melden Klicks", () => {
     const gemeldet = [];
