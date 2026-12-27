@@ -116,6 +116,8 @@ STECKER = (
         "restwerte": (
             (date(2026, 6, 30), 3_080_000),
             (date(2026, 11, 30), 2_930_000),
+            # Liegt vor dem Kauf: zählt nicht und zeigt die Karte „Hinweise“.
+            (date(2025, 12, 20), 3_310_000),
         ),
         "abstand": 4,
         "strecke": 128,
