@@ -258,6 +258,7 @@ BILD_SPEICHERN = _schema(
     }
 )
 VERGLEICH = _schema({vol.Optional("fahrzeug_ids"): vol.All(LISTE, [KENNUNG])})
+HAUSHALT = _schema({vol.Optional("mit_vergangenen", default=False): WAHRHEIT})
 AUSWAHLLISTE = _schema(
     {
         vol.Required("liste"): vol.In(_LISTEN),

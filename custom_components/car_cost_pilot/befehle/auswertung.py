@@ -89,6 +89,30 @@ def _vergleich(a: Anfrage, daten: dict) -> dict:
     return {"eintraege": _filtern(a, "vergleich", werte)}
 
 
+def _haushalt(a: Anfrage, daten: dict) -> dict:
+    mit_vergangenen = daten["mit_vergangenen"]
+
+    def berechnen() -> dict:
+        werte = asdict(
+            kennzahlen.haushalt(
+                [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in _berechenbare(a)],
+                a.heute,
+                mit_vergangenen,
+            )
+        )
+        werte["fahrzeuge"] = [
+            {
+                "fahrzeug_id": eintrag["kennzahlen"]["fahrzeug_id"],
+                "aktiv": eintrag["aktiv"],
+            }
+            for eintrag in werte["fahrzeuge"]
+        ]
+        return werte
+
+    werte = _gespeichert(a, ("haushalt", mit_vergangenen, a.heute), berechnen)
+    return _filtern(a, "haushalt", werte)
+
+
 def _tankungsliste(a: Anfrage, daten: dict) -> dict:
     zeilen = kennzahlen.tankungsliste(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
     werte = als_json([asdict(zeile) for zeile in zeilen])
@@ -112,6 +136,7 @@ BEFEHLE = {
     "tankungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _tankungsliste),
     "ladungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _ladungsliste),
     "vergleich": Befehl("kennzahlen_lesen", schema.VERGLEICH, _vergleich),
+    "haushalt": Befehl("haushalt_lesen", schema.HAUSHALT, _haushalt),
     "verlauf": Befehl("kosten_lesen", schema.FAHRZEUG_PFLICHT, _verlauf),
     "kalenderjahre": Befehl(
         "kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _kalenderjahre

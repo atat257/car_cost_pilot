@@ -333,6 +333,8 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
     beginn = auswertung.besitz.beginn
     segmente = auswertung.verbrauch(stichtag)[0].segmente
     datum_je_tankung = {t.id: t.datum for t in auswertung.tankungen}
+    fahrzeug = auswertung.fahrzeug
+    ladungen = [lv for lv in auswertung.ladungen if lv.datum <= stichtag]
 
     def stand(tag: date) -> tuple[dict[str, Kategoriewert], int | None, int]:
         if tag < beginn:
@@ -384,6 +386,17 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
                     t.menge_ml for t in auswertung.tankungen if von <= t.datum <= bis
                 ),
                 real_l_100km=None if real is None else satz(real),
+                geladen_wh=sum(lv.wh for lv in ladungen if von <= lv.datum <= bis),
+                real_kwh_100km=strom.verbrauch_im_zeitraum(
+                    ladungen, fahrzeug.akku_netto_wh, von, bis
+                )
+                if fahrzeug.antrieb == "elektro"
+                else None,
+                mix=strom.mischwerte(
+                    ladungen, auswertung.tankungen, im_jahr, fahrzeug.akku_netto_wh
+                )
+                if fahrzeug.antrieb == "phev"
+                else None,
             )
         )
     return jahre

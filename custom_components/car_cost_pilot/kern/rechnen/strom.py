@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
+from datetime import date
 from fractions import Fraction
 from itertools import pairwise
 
@@ -75,11 +76,9 @@ def abweichung_ab_laden(vorher: Ladung, ladung: Ladung, akku_wh: int | None):
     )
 
 
-def _segmente(
-    ladungen: Sequence[Ladung], akku_wh: int | None
-) -> tuple[list[Ladesegment], list[Hinweis]]:
+def _teilstuecke(ladungen: Sequence[Ladung], akku_wh: int | None):
+    """Teilstücke zwischen Ladungen mit Ladestand, mit exakter Energie."""
     punkte = [i for i, lv in enumerate(ladungen) if lv.soc_nach is not None]
-    segmente, meldungen = [], []
     for a, b in pairwise(punkte):
         start, ende = ladungen[a], ladungen[b]
         km = ende.km - start.km
@@ -87,9 +86,34 @@ def _segmente(
         grund = None
         if km <= 0:
             grund = "km_nicht_positiv"
-            meldungen.append(Hinweis("ladung_km_ungueltig", ende.id))
         elif wh <= 0:
             grund = "energie_nicht_positiv"
+        yield start, ende, km, wh, grund
+
+
+def verbrauch_im_zeitraum(
+    ladungen: Sequence[Ladung], akku_wh: int | None, von: date, bis: date
+):
+    """kWh/100 km über die gültigen Teilstücke, die im Zeitraum enden."""
+    stuecke = [
+        (km, wh)
+        for _, ende, km, wh, grund in _teilstuecke(ladungen, akku_wh)
+        if grund is None and von <= ende.datum <= bis
+    ]
+    if not stuecke:
+        return None
+    return satz(
+        sum(wh for _, wh in stuecke) / Fraction(10 * sum(k for k, _ in stuecke))
+    )
+
+
+def _segmente(
+    ladungen: Sequence[Ladung], akku_wh: int | None
+) -> tuple[list[Ladesegment], list[Hinweis]]:
+    segmente, meldungen = [], []
+    for start, ende, km, wh, grund in _teilstuecke(ladungen, akku_wh):
+        if grund == "km_nicht_positiv":
+            meldungen.append(Hinweis("ladung_km_ungueltig", ende.id))
         segmente.append(
             Ladesegment(
                 start_id=start.id,
