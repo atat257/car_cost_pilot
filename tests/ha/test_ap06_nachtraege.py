@@ -14,8 +14,10 @@ from .hilfen_ha import roh
 from .hilfen_ws import (
     BEFEHLE,
     PROFILE,
+    Abweichungen,
     Umgebung,
     darf,
+    ergebnis,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
@@ -133,32 +135,34 @@ def test_b22_admin_befehle_sind_nicht_leer():
     )
 
 
-@pytest.mark.parametrize("profil", NICHT_ADMINS)
-@pytest.mark.parametrize("befehl", ADMIN_BEFEHLE)
-async def test_b22_nicht_admin_ohne_abruf_der_benutzerliste(
-    umgebung, benutzerabrufe, profil, befehl
-):
-    daten = await umgebung.eingabe(befehl, profil)
-    benutzerabrufe[0] = 0
-    await umgebung.erwarte("unauthorized", befehl, profil, **daten)
-    assert benutzerabrufe[0] == 0
+async def _ohne_abruf(umgebung, benutzerabrufe, faelle, erwartet: str) -> None:
+    abweichungen = Abweichungen()
+    for befehl, profil in faelle:
+        with abweichungen.fall(befehl, profil):
+            daten = await umgebung.eingabe(befehl, profil)
+            benutzerabrufe[0] = 0
+            antwort = await umgebung.ws(profil, befehl, **daten)
+            abweichungen.pruefe(befehl, profil, erwartet, ergebnis(antwort))
+            abweichungen.pruefe(befehl, profil, 0, benutzerabrufe[0])
+    abweichungen.melden()
 
 
-@pytest.mark.parametrize(
-    ("profil", "befehl"),
-    [(p, b) for p in NICHT_ADMINS for b in LESEBEFEHLE_NICHT_ADMIN if darf(p, b)],
-)
+async def test_b22_nicht_admin_ohne_abruf_der_benutzerliste(umgebung, benutzerabrufe):
+    faelle = [(b, p) for b in ADMIN_BEFEHLE for p in NICHT_ADMINS]
+    await _ohne_abruf(umgebung, benutzerabrufe, faelle, "unauthorized")
+
+
 async def test_b22_erlaubte_befehle_der_nicht_admins_rufen_keine_benutzerliste_ab(
-    umgebung, benutzerabrufe, profil, befehl
+    umgebung, benutzerabrufe
 ):
-    daten = await umgebung.eingabe(befehl, profil)
-    benutzerabrufe[0] = 0
-    await umgebung.ok(befehl, profil, **daten)
-    assert benutzerabrufe[0] == 0
+    faelle = [
+        (b, p) for p in NICHT_ADMINS for b in LESEBEFEHLE_NICHT_ADMIN if darf(p, b)
+    ]
+    await _ohne_abruf(umgebung, benutzerabrufe, faelle, "ok")
 
 
 async def test_b22_admin_ruft_benutzerliste_weiterhin_ab(umgebung, benutzerabrufe):
     benutzerabrufe[0] = 0
-    ergebnis = await umgebung.ok("berechtigungen")
-    assert ergebnis is not None
+    antwort = await umgebung.ok("berechtigungen")
+    assert antwort is not None
     assert benutzerabrufe[0] >= 1

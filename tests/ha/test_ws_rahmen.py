@@ -15,12 +15,15 @@ from .hilfen_ha import DOMAIN, zeilen_der_integration
 from .hilfen_ws import (
     BEFEHLE,
     FEHLENDE_ID,
+    NAMEN,
     PRAEFIX,
     PROFILE,
     TEXTE,
+    Abweichungen,
     Umgebung,
     Zaehler,
     darf,
+    ergebnis,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
@@ -53,57 +56,187 @@ async def test_befehle_ohne_eintrag_registriert_und_nicht_bereit(hass, hass_ws_c
     }
 
 
-@pytest.mark.parametrize("befehl", list(BEFEHLE))
-async def test_nicht_geladener_eintrag(umgebung, befehl):
+async def test_nicht_geladener_eintrag(umgebung):
     """Schritt 0 kommt vor der Rechteprüfung."""
     for profil in ("admin", "ohne"):
         await umgebung.client(profil)
-    eingabe = await umgebung.eingabe(befehl, "admin") if befehl == "rechte" else {}
     await umgebung.hass.config_entries.async_unload(umgebung.eintrag.entry_id)
-    for profil in ("admin", "ohne"):
-        await umgebung.erwarte("nicht_bereit", befehl, profil, **eingabe)
+    abweichungen = Abweichungen()
+    for befehl in BEFEHLE:
+        for profil in ("admin", "ohne"):
+            with abweichungen.fall(befehl, profil):
+                antwort = await umgebung.ws(profil, befehl)
+                abweichungen.pruefe(befehl, profil, "nicht_bereit", ergebnis(antwort))
+    abweichungen.melden()
+
+
+# -------------------------------------------------------------------- Sammelhilfe
+@pytest.mark.parametrize(
+    "falsch", [(), ("ohne",), ("ohne", "admin")], ids=["keine", "eine", "zwei"]
+)
+def test_p1_selbsttest_sammelhilfe_meldet_genau_die_falschen_erwartungen(falsch):
+    abweichungen = Abweichungen()
+    for profil in NAMEN:
+        erwartet = "unauthorized" if profil in falsch else "ok"
+        abweichungen.pruefe("rechte", profil, erwartet, ergebnis({"success": True}))
+    if not falsch:
+        abweichungen.melden()
+        return
+    with pytest.raises(AssertionError) as fehler:
+        abweichungen.melden()
+    assert str(fehler.value).splitlines()[1:] == [
+        f"rechte / {profil}: erwartet 'unauthorized', tatsächlich 'ok'"
+        for profil in falsch
+    ]
+
+
+def test_p1_selbsttest_abbruch_eines_falls_beendet_die_pruefung_nicht():
+    abweichungen = Abweichungen()
+    with abweichungen.fall("rechte", "ohne"):
+        raise KeyError("x")
+    with abweichungen.fall("rechte", "admin"):
+        abweichungen.pruefe("rechte", "admin", 1, 2)
+    assert abweichungen.meldungen == [
+        "rechte / ohne: Abbruch KeyError: 'x'",
+        "rechte / admin: erwartet 1, tatsächlich 2",
+    ]
+
+
+def test_p1_selbsttest_fester_fehlertext_gehoert_zum_ergebnis():
+    fehler = {"code": "unauthorized", "message": "anders"}
+    assert ergebnis({"success": False, "error": fehler}) != "unauthorized"
+    fehler["message"] = TEXTE["unauthorized"]
+    assert ergebnis({"success": False, "error": fehler}) == "unauthorized"
 
 
 # -------------------------------------------------------------------- Rechtematrix
-@pytest.mark.parametrize("profil", list(PROFILE))
+NUR_ADMIN = (
+    "fahrzeug_speichern",
+    "fahrzeug_loeschen",
+    "besitz_speichern",
+    "besitz_loeschen",
+    "regel_speichern",
+    "regel_loeschen",
+    "papierkorb",
+    "papierkorb_wiederherstellen",
+    "papierkorb_endgueltig_loeschen",
+    "berechtigungen",
+    "berechtigung_speichern",
+    "berechtigung_entfernen",
+    "protokoll",
+    "auswahlliste_speichern",
+    "auswahlwert_umbenennen",
+)
+ERLAUBT = {befehl: {"admin"} for befehl in NUR_ADMIN} | {
+    "auswahllisten": {"admin", "erfassen", "finanz", "beide"},
+    "verlauf": {"admin", "finanz", "beide"},
+}
+
+
+def test_erwartung_der_matrix_wie_festgelegt():
+    assert {b: {p for p in PROFILE if darf(p, b)} for b in ERLAUBT} == ERLAUBT
+
+
+def _bestand(vorher: dict, nachher: dict) -> str:
+    return "Bestand unverändert" if vorher == nachher else "Bestand verändert"
+
+
 @pytest.mark.parametrize("befehl", list(BEFEHLE))
-async def test_matrix(umgebung, befehl, profil):
-    eingabe = await umgebung.eingabe(befehl, profil)
-    if not darf(profil, befehl):
-        await umgebung.erwarte("unauthorized", befehl, profil, **eingabe)
-    elif befehl == "import_ausfuehren":
-        await umgebung.erwarte("ungueltige_daten", befehl, profil, **eingabe)
-    else:
-        await umgebung.ok(befehl, profil, **eingabe)
+async def test_matrix(umgebung, befehl):
+    """Alle Benutzer nacheinander; die berechtigten Schreiber zuletzt."""
+    abweichungen = Abweichungen()
+    for profil in NAMEN:
+        with abweichungen.fall(befehl, profil):
+            eingabe = await umgebung.eingabe(befehl, profil)
+            vorher = await umgebung.dump()
+            if not darf(profil, befehl):
+                erwartet = "unauthorized"
+            elif befehl == "import_ausfuehren":
+                erwartet = "ungueltige_daten"
+            else:
+                erwartet = "ok"
+            antwort = await umgebung.ws(profil, befehl, **eingabe)
+            abweichungen.pruefe(befehl, profil, erwartet, ergebnis(antwort))
+            if erwartet == "unauthorized":
+                abweichungen.pruefe(
+                    befehl,
+                    profil,
+                    "Bestand unverändert",
+                    _bestand(vorher, await umgebung.dump()),
+                )
+    abweichungen.melden()
 
 
 FALSCHE_EINGABEN = (
+    {},
     {"unbekannt_x": 1},
     {"werte": 5, "fahrzeug_id": 17, "eintrag_id": [], "tabelle": "protokoll"},
     {"werte": {"erstellt_von": "x"}, "import_id": None, "seite": -1},
 )
 
 
-@pytest.mark.parametrize("befehl", [b for b in BEFEHLE if b != "rechte"])
-async def test_ohne_recht_immer_unauthorized(umgebung, befehl):
+async def test_ohne_recht_immer_unauthorized(umgebung):
     """Die Eingabeprüfung läuft erst nach der Rechteprüfung."""
-    for profil in PROFILE:
-        if darf(profil, befehl):
-            continue
-        for eingabe in FALSCHE_EINGABEN:
-            await umgebung.erwarte("unauthorized", befehl, profil, **eingabe)
+    abweichungen = Abweichungen()
+    vorher = await umgebung.dump()
+    for befehl in BEFEHLE:
+        for profil in PROFILE:
+            if darf(profil, befehl):
+                continue
+            for eingabe in FALSCHE_EINGABEN:
+                with abweichungen.fall(befehl, f"{profil} {eingabe}"):
+                    antwort = await umgebung.ws(profil, befehl, **eingabe)
+                    abweichungen.pruefe(
+                        befehl, profil, "unauthorized", ergebnis(antwort)
+                    )
+        with abweichungen.fall(befehl, "alle"):
+            nachher = await umgebung.dump()
+            abweichungen.pruefe(
+                befehl, "alle", "Bestand unverändert", _bestand(vorher, nachher)
+            )
+            vorher = nachher
+    abweichungen.melden()
 
 
-@pytest.mark.parametrize("befehl", list(BEFEHLE))
+SCHREIBEND = (
+    "_speichern",
+    "_loeschen",
+    "_umbenennen",
+    "_bestaetigen",
+    "_entfernen",
+    "_wiederherstellen",
+    "_ausfuehren",
+)
+LESEND = [b for b in BEFEHLE if not b.endswith(SCHREIBEND)]
+
+
+async def test_ein_auftrag_im_datenbank_thread_je_lesendem_befehl(
+    umgebung, monkeypatch
+):
+    abweichungen = Abweichungen()
+    eingaben = {}
+    for befehl in LESEND:
+        with abweichungen.fall(befehl, "admin"):
+            eingaben[befehl] = await umgebung.eingabe(befehl, "admin")
+    await umgebung.client("admin")
+    zaehler = Zaehler(monkeypatch)
+    for befehl, eingabe in eingaben.items():
+        with abweichungen.fall(befehl, "admin"):
+            zaehler.anzahl = 0
+            await umgebung.ws("admin", befehl, **eingabe)
+            # `rechte` darf ohne Auftrag auskommen.
+            if befehl != "rechte" or zaehler.anzahl > 1:
+                abweichungen.pruefe(befehl, "admin", 1, zaehler.anzahl)
+    abweichungen.melden()
+
+
+@pytest.mark.parametrize("befehl", [b for b in BEFEHLE if b.endswith(SCHREIBEND)])
 async def test_ein_auftrag_im_datenbank_thread(umgebung, monkeypatch, befehl):
     eingabe = await umgebung.eingabe(befehl, "admin")
     await umgebung.client("admin")
     zaehler = Zaehler(monkeypatch)
     await umgebung.ws("admin", befehl, **eingabe)
-    if befehl == "rechte":
-        assert zaehler.anzahl <= 1
-    else:
-        assert zaehler.anzahl == 1
+    assert zaehler.anzahl == 1
 
 
 async def test_rechte_werden_je_anfrage_frisch_gelesen(umgebung):
