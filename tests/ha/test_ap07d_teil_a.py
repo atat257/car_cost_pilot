@@ -16,7 +16,7 @@ REFERENZ = Path(__file__).with_name("referenz_ap07d_verbrenner.json")
 JETZT = "2026-12-25T12:00:00+01:00"
 VERBRENNER = ("Musterkombi", "Stadtflitzer", "Erdgaskombi", "Altwagen")
 ABFRAGEN = ("kennzahlen", "verlauf", "kalenderjahre", "tankungsliste")
-NEUE_SCHLUESSEL = ("laden", "strom", "mix")
+NEUE_SCHLUESSEL = ("laden", "strom", "mix", "geladen_wh", "real_kwh_100km")
 
 
 @pytest.fixture
@@ -188,3 +188,66 @@ async def test_p3_vergleich_jahre_und_verlauf_stimmen_ueberein(demo, name):
     for feld in ("gesamt_cent", "gesamt_ohne_wertverlust_cent"):
         assert letzter[feld] == kosten[feld], feld
     assert letzter["je_km"] == kosten["je_km"]["gesamt"]
+
+
+# ------------------------------------- Demodaten Haushalt und Jahreswerte
+AKTIV = {
+    "Musterkombi",
+    "Stadtflitzer",
+    "Erdgaskombi",
+    "Pendlerlimousine",
+    "Stromer",
+}
+
+
+async def test_p3_haushalt_demodaten(demo):
+    namen = {kennung: name for name, kennung in (await _nach_name(demo)).items()}
+
+    ohne = await demo.ok("haushalt")
+    assert set(ohne) == {"fahrzeuge", "summe_aktiv", "summe_alle"}
+    assert all(set(e) == {"fahrzeug_id", "aktiv"} for e in ohne["fahrzeuge"])
+    assert {namen[e["fahrzeug_id"]] for e in ohne["fahrzeuge"]} == AKTIV
+    assert len(ohne["fahrzeuge"]) == len(AKTIV)
+    assert all(e["aktiv"] for e in ohne["fahrzeuge"])
+    assert ohne["summe_alle"] is None
+
+    summe = ohne["summe_aktiv"]
+    assert summe["je_monat"]["gesamt"] == "211229.021778"
+    assert summe["je_jahr"]["gesamt"] == "2534748.261344"
+    assert summe["je_jahr"]["gesamt_ohne_wertverlust"] == "1491764.470065"
+    assert summe["je_jahr"]["energie"] == "481592.164584"
+    assert summe["fahrleistung_jahr"] == "62256.405327"
+
+    mit = await demo.ok("haushalt", mit_vergangenen=True)
+    assert {namen[e["fahrzeug_id"]]: e["aktiv"] for e in mit["fahrzeuge"]} == {
+        **dict.fromkeys(AKTIV, True),
+        "Altwagen": False,
+    }
+    assert mit["summe_aktiv"] == summe
+    assert mit["summe_alle"]["gesamt_cent"] == 4_490_427
+    assert mit["summe_alle"]["gefahren"] == 111_450
+
+
+# (geladen_wh, real_kwh_100km, (km, l_100km, kwh_100km)); sonst (0, None, None)
+JAHRE_SOLL = {
+    ("Stromer", 2025): (719_489, "19.831496", None),
+    ("Stromer", 2026): (2_776_365, "19.461708", None),
+    ("Pendlerlimousine", 2026): (1_087_492, None, (9_256, "2.549190", "10.024946")),
+}
+
+
+async def test_p4_jahreswerte_demodaten(demo):
+    gesehen, abweichungen = set(), []
+    for name, fz in (await _nach_name(demo)).items():
+        for j in (await demo.ok("kalenderjahre", fahrzeug_id=fz))["eintraege"]:
+            schluessel = (name, j["jahr"])
+            gesehen.add(schluessel)
+            mix = j["mix"] and tuple(
+                j["mix"][f] for f in ("km", "l_100km", "kwh_100km")
+            )
+            ist = (j["geladen_wh"], j["real_kwh_100km"], mix)
+            soll = JAHRE_SOLL.get(schluessel, (0, None, None))
+            if ist != soll:
+                abweichungen.append((schluessel, soll, ist))
+    assert set(JAHRE_SOLL) <= gesehen
+    assert abweichungen == []

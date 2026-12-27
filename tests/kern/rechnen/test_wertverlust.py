@@ -194,6 +194,52 @@ def test_ohne_doppelten_messpunkt_kein_hinweis():
     assert "restwert_doppelt" not in codes(wv([kauf()], rw).hinweise)
 
 
+# ------------------------------------------------------- Bezug der Hinweise
+def _bezuege(k, code: str) -> list:
+    return sorted(h.bezug_id for h in k.hinweise if h.code == code)
+
+
+def test_p5_restwert_fehlt_nennt_den_besitz():
+    b = kauf()
+    assert _bezuege(wv([b]), "restwert_fehlt") == [b.id]
+
+
+@pytest.mark.parametrize("restwerte", [(), ("2030-06-01",)], ids=["ohne", "mit"])
+def test_p5_verkaufspreis_fehlt_nennt_den_besitz(restwerte):
+    b = kauf(ende="2031-06-30")
+    rw = [restwert(tag, 2_000_000) for tag in restwerte]
+    assert _bezuege(wv([b], rw), "verkaufspreis_fehlt") == [b.id]
+
+
+@pytest.mark.parametrize("anzahl", [2, 3])
+def test_p5_restwert_doppelt_nennt_jeden_verworfenen_messpunkt(anzahl):
+    """Bei gleichem Datum gilt der zuletzt angelegte Messpunkt."""
+    punkte = [
+        restwert(
+            "2031-01-01",
+            2_000_000 + 100_000 * n,
+            erstellt_am=datetime(2031, 1, 2 + n, 9, 0, tzinfo=UTC),
+        )
+        for n in range(anzahl)
+    ]
+    verworfen = sorted(p.id for p in punkte[:-1])
+    for reihenfolge in (punkte, punkte[::-1], punkte[1:] + punkte[:1]):
+        k = wv([kauf()], reihenfolge, heute="2031-01-01")
+        assert k.kosten.wertverlust.restwert_cent == punkte[-1].wert_cent
+        assert _bezuege(k, "restwert_doppelt") == verworfen
+        assert _bezuege(k, "restwert_ignoriert") == []
+
+
+def test_p5_restwert_ignoriert_nennt_jeden_messpunkt():
+    punkte = [
+        restwert("2029-06-01", 1_000_000),
+        restwert("2029-12-31", 1_100_000),
+        restwert("2030-01-01", 1_200_000),
+    ]
+    k = wv([kauf()], [*punkte, restwert("2031-01-01", 2_400_000)])
+    assert _bezuege(k, "restwert_ignoriert") == sorted(p.id for p in punkte)
+
+
 # ------------------------------------------------------------------ Veraltet
 def test_restwert_genau_zwoelf_monate_alt_nicht_veraltet():
     k = wv([kauf()], [restwert("2031-01-01", 2_400_000)], heute="2032-01-01")

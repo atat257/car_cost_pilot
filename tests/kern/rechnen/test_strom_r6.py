@@ -51,6 +51,8 @@ def rechne(
     posten=(),
     stichtag=None,
     liste=False,
+    jahre=False,
+    heute=HEUTE,
     **fahrzeug,
 ):
     art = {
@@ -77,6 +79,8 @@ def rechne(
         MEZ,
         ladungen=list(ladungen),
     )
+    if jahre:
+        return {j.jahr: j for j in kennzahlen.kalenderjahre(daten, heute)}
     if liste:
         return kennzahlen.ladungsliste(daten, HEUTE)
     return kennzahlen.kennzahlen(daten, HEUTE, stichtag=stichtag)
@@ -324,6 +328,108 @@ def test_p5_heimladeerstattung_senkt_energiekosten():
     mit = mix(mixladungen(), posten=[erstattung])
     assert mit.kosten.je_km["energie"] < ohne.kosten.je_km["energie"]
     assert mit.mix == ohne.mix
+
+
+# --- Werte je Kalenderjahr ---
+
+
+def _jahreswerte(jahre: dict) -> dict:
+    return {jahr: (j.geladen_wh, j.real_kwh_100km, j.mix) for jahr, j in jahre.items()}
+
+
+def test_p4_verbrauch_je_jahr_teilstueck_zaehlt_im_endjahr():
+    zeilen = [
+        l("2030-12-01", 10000, 30000),
+        l("2030-12-20", 10200, 40000),
+        l("2031-01-10", 10450, 45000),
+        l("2031-02-10", 10950, 80000),
+        # ohne Strecke: das Teilstück ist ausgeschlossen
+        l("2031-03-01", 10950, 5000),
+        # ein Jahr nur mit einem ausgeschlossenen Teilstück
+        l("2032-01-05", 10950, 6000),
+    ]
+    jahre = rechne(zeilen, jahre=True, heute=date(2033, 3, 1))
+    assert _jahreswerte(jahre) == {
+        2030: (70000, sechs("20"), None),
+        2031: (130000, sechs("16.666667"), None),
+        2032: (6000, None, None),
+        2033: (0, None, None),
+    }
+
+
+@pytest.mark.parametrize(
+    ("start", "jahr"),
+    [("2030-12-31T22:59:00+00:00", 2030), ("2030-12-31T23:00:00+00:00", 2031)],
+    ids=["kurz_vor_mitternacht", "mitternacht"],
+)
+def test_p4_jahr_der_ladung_in_der_zeitzone(start, jahr):
+    zeilen = [l("2030-12-01", 10000, 30000), l("2030-12-31", 10200, 7000, start=start)]
+    jahre = rechne(zeilen, jahre=True, heute=date(2031, 3, 1))
+    geladen = {2030: 30000, 2031: 0}
+    geladen[jahr] += 7000
+    assert {j: w.geladen_wh for j, w in jahre.items()} == geladen
+    anderes = 2061 - jahr
+    assert jahre[jahr].real_kwh_100km == sechs("3.5")
+    assert jahre[anderes].real_kwh_100km is None
+
+
+def test_p4_summe_der_jahre_gleich_alle_ladungen():
+    zufall = random.Random(4711)
+    for lauf in range(20):
+        tage = sorted(
+            date.fromordinal(date(2030, 1, 1).toordinal() + zufall.randrange(1095))
+            for _ in range(zufall.randrange(1, 12))
+        )
+        mengen = [zufall.randrange(1, 90000) for _ in tage]
+        zeilen = [
+            l(tag.isoformat(), 10000 + 100 * n, wh, id=f"ld-{n}")
+            for n, (tag, wh) in enumerate(zip(tage, mengen, strict=True))
+        ]
+        jahre = rechne(zeilen, jahre=True, heute=date(2032, 12, 31))
+        assert sum(j.geladen_wh for j in jahre.values()) == sum(mengen), lauf
+
+
+@pytest.mark.parametrize(
+    ("soc_vor_2030", "wh"),
+    [(50, (6000, 16000)), (40, (7200, 14800))],
+    ids=["ohne_ausgleich", "mit_ausgleich"],
+)
+def test_p4_mischverbrauch_je_jahr(soc_vor_2030, wh):
+    tankungen = [
+        tanke("2030-12-01", 5000, 40000),
+        tanke("2030-12-20", 5500, 30000),
+        tanke("2031-01-15", 6000, 20000),
+        tanke("2031-02-15", 7000, 40000),
+    ]
+    ladungen = [
+        l("2030-11-30", 4950, 8000, 50),
+        l("2030-12-10", 5200, 6000, soc_vor_2030),
+        # nach der letzten Volltankung 2030, gehört zur Strecke 2031
+        l("2030-12-25", 5700, 7000, 50),
+        l("2031-02-01", 6500, 9000, 50),
+    ]
+    jahre = rechne(
+        ladungen,
+        antrieb="phev",
+        akku=12000,
+        tankungen=tankungen,
+        jahre=True,
+        heute=date(2032, 3, 1),
+    )
+    assert {j: (w.geladen_wh, w.real_kwh_100km) for j, w in jahre.items()} == {
+        2030: (21000, None),
+        2031: (9000, None),
+        2032: (0, None),
+    }
+    assert jahre[2032].mix is None
+    erwartet = {
+        2030: (500, 30000, wh[0], sechs("6"), sechs(Decimal(wh[0]) / 5000)),
+        2031: (1500, 60000, wh[1], sechs("4"), sechs(Decimal(wh[1]) / 15000)),
+    }
+    for jahr, soll in erwartet.items():
+        m = jahre[jahr].mix
+        assert (m.km, m.menge_ml, m.wh, m.l_100km, m.kwh_100km) == soll, jahr
+        assert m.ladestand_beruecksichtigt is True
 
 
 # --- Bordcomputervergleich ---

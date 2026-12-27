@@ -50,7 +50,18 @@ KOSTENFELDER_JAHR = frozenset(
     }
 )
 BLEIBT_JAHR = frozenset(
-    {"jahr", "von", "bis", "tage", "km", "liter_ml", "real_l_100km"}
+    {
+        "jahr",
+        "von",
+        "bis",
+        "tage",
+        "km",
+        "liter_ml",
+        "real_l_100km",
+        "geladen_wh",
+        "real_kwh_100km",
+        "mix",
+    }
 )
 
 # Tabelle „Filter für Rechenergebnisse“: ohne Recht, nur Erfassen, mit Finanzdetails
@@ -120,9 +131,21 @@ def _eingaben() -> dict:
         "kalenderjahre": [
             dataclasses.asdict(j) for j in kz.kalenderjahre(fall_jahre(), heute_j)
         ],
-        "haushalt": dataclasses.asdict(
+        "haushalt": _haushalt_antwort(
             kz.haushalt(haushalt_daten(), d("2031-01-01"), mit_vergangenen=True)
         ),
+    }
+
+
+def _haushalt_antwort(haushalt) -> dict:
+    """Form der Antwort: je Fahrzeug nur Kennung und Zustand, dazu die Summen."""
+    return {
+        "fahrzeuge": [
+            {"fahrzeug_id": e.kennzahlen.fahrzeug_id, "aktiv": e.aktiv}
+            for e in haushalt.fahrzeuge
+        ],
+        "summe_aktiv": dataclasses.asdict(haushalt.summe_aktiv),
+        "summe_alle": dataclasses.asdict(haushalt.summe_alle),
     }
 
 
@@ -298,27 +321,18 @@ def test_unbekannter_hinweis_code_entfernt(name, unbekannt):
 
 
 @pytest.mark.parametrize("name", PROFIL_NAMEN)
-def test_unbekannter_code_in_vergleich_und_haushalt_entfernt(eingaben, name):
+def test_unbekannter_code_in_vergleich_entfernt(eingaben, name):
     rechte = profil(name).rechte
     vergleich = copy.deepcopy(eingaben["vergleich"])
     vergleich[1]["hinweise"].append({"code": "neu_in_7b", "bezug_id": None})
-    haushalt = copy.deepcopy(eingaben["haushalt"])
-    haushalt["fahrzeuge"][0]["kennzahlen"]["hinweise"].append(
-        {"code": "neu_in_7b", "bezug_id": None}
-    )
-    vorher_v = copy.deepcopy(vergleich)
-    vorher_h = copy.deepcopy(haushalt)
-    ergebnis_v = B.ergebnis_filtern("vergleich", vergleich, rechte)
-    ergebnis_h = B.ergebnis_filtern("haushalt", haushalt, rechte)
-    assert vergleich == vorher_v
-    assert haushalt == vorher_h
-    for ergebnis in (ergebnis_v, ergebnis_h):
-        if ergebnis is not None:
-            assert "neu_in_7b" not in alle_hinweis_codes(ergebnis)
+    vorher = copy.deepcopy(vergleich)
+    ergebnis = B.ergebnis_filtern("vergleich", vergleich, rechte)
+    assert vergleich == vorher
+    if ergebnis is not None:
+        assert "neu_in_7b" not in alle_hinweis_codes(ergebnis)
     if rechte.finanzdetails:
         # Bekannte Hinweise bleiben vollständig.
-        assert als_listen(ergebnis_v) == als_listen(eingaben["vergleich"])
-        assert als_listen(ergebnis_h) == als_listen(eingaben["haushalt"])
+        assert als_listen(ergebnis) == als_listen(eingaben["vergleich"])
 
 
 # --------------------------------------------------------- Unbekannte Art

@@ -9,10 +9,11 @@ import pytest
 
 from custom_components.car_cost_pilot.kern.daten import papierkorb, zugriff
 
-from .hilfen_ha import kontext
+from .hilfen_ha import kontext, roh
 from .hilfen_ws import (
     BESITZ,
     FAHRZEUG,
+    Umgebung,
     anlegen,
     posten,
     regel,
@@ -668,3 +669,46 @@ async def test_erfassen_liefert_tankung_vollstaendig(umgebung):
         "tankung_speichern", "erfassen", werte=tankung(a, "2025-07-09", 13000)
     )
     assert neu["betrag_cent"] == 7_000
+
+
+async def test_p3_haushalt_ohne_und_mit_fahrzeugen(hass, hass_ws_client, freezer):
+    """Kein Fahrzeug; dann zaehlt nur das reale, uebernommene ausserhalb Papierkorb."""
+    freezer.move_to("2026-12-25T12:00:00+01:00")
+    umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
+
+    async def neu(name: str, **besitz) -> str:
+        werte = FAHRZEUG | {"name": name}
+        fz = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+        if besitz:
+            werte = BESITZ | {"fahrzeug_id": fz} | besitz
+            await umgebung.ok("besitz_speichern", werte=werte)
+        return fz
+
+    leer = await umgebung.ok("haushalt")
+    assert leer["fahrzeuge"] == []
+    assert leer["summe_aktiv"]["gesamt_cent"] == 0
+    assert leer["summe_alle"] is None
+    leer = await umgebung.ok("haushalt", mit_vergangenen=True)
+    assert leer["fahrzeuge"] == []
+    assert leer["summe_alle"]["gesamt_cent"] == 0
+
+    echt = await neu("Testwagen Echt", beginn="2025-01-10")
+    await neu("Testwagen Ohne Besitz")
+    await neu("Testwagen Geplant", beginn="2027-03-01")
+    szenario = await neu("Testwagen Szenario", beginn="2025-01-10")
+    weg = await neu("Testwagen Weg", beginn="2025-01-10")
+    for fz in (echt, szenario, weg):
+        await umgebung.ok("kostenposten_speichern", werte=posten(fz, "2025-07-02"))
+    await umgebung.ok("fahrzeug_loeschen", eintrag_id=weg)
+    await roh(hass, "UPDATE fahrzeug SET typ = 'szenario' WHERE id = ?", (szenario,))
+
+    einzeln = await umgebung.ok("kennzahlen", fahrzeug_id=echt)
+    for mit in (False, True):
+        antwort = await umgebung.ok("haushalt", mit_vergangenen=mit)
+        assert antwort["fahrzeuge"] == [{"fahrzeug_id": echt, "aktiv": True}]
+        gesamt = antwort["summe_aktiv"]["gesamt_cent"]
+        assert gesamt == einzeln["kosten"]["gesamt_cent"]
+
+    await umgebung.erwarte("invalid_format", "haushalt", mit_vergangenen="vielleicht")
+    await umgebung.erwarte("invalid_format", "haushalt", unbekannt=1)
+    await umgebung.schliessen()

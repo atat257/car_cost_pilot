@@ -224,27 +224,14 @@ def test_hinweise_ohne_doppelte_und_sortiert():
     ]
     kp = [posten("2030-03-01", "einnahme", 100, id="kp-z")]
     k = kz.kennzahlen(daten([b], tk, kp), d("2031-01-01"))
-    # Bezug von `restwert_fehlt` und `verkaufspreis_fehlt` legt AP2 nicht fest.
-    assert [h.code for h in k.hinweise] == [
-        "einnahme_positiv",
-        "km_nicht_monoton",
-        "km_nicht_monoton",
-        "restwert_fehlt",
-        "tankung_vor_referenz",
-        "tankung_vor_referenz",
-        "verkaufspreis_fehlt",
-    ]
-    mit_bezug = [
-        (h.code, h.bezug_id)
-        for h in k.hinweise
-        if h.code not in ("restwert_fehlt", "verkaufspreis_fehlt")
-    ]
-    assert mit_bezug == [
+    assert [(h.code, h.bezug_id) for h in k.hinweise] == [
         ("einnahme_positiv", "kp-z"),
         ("km_nicht_monoton", "tk-a"),
         ("km_nicht_monoton", "tk-c"),
+        ("restwert_fehlt", b.id),
         ("tankung_vor_referenz", "tk-a"),
         ("tankung_vor_referenz", "tk-b"),
+        ("verkaufspreis_fehlt", b.id),
     ]
     assert all(isinstance(h, typen.Hinweis) for h in k.hinweise)
 

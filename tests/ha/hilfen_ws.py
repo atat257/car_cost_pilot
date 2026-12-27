@@ -88,6 +88,7 @@ BEFEHLE = {
     "tankungsliste": "belege_lesen",
     "ladungsliste": "belege_lesen",
     "vergleich": "kennzahlen_lesen",
+    "haushalt": "haushalt_lesen",
     "kalenderjahre": "kennzahlen_lesen",
     "einstellungen": "einstellungen_verwalten",
     "einstellungen_speichern": "einstellungen_verwalten",
@@ -135,6 +136,7 @@ def darf(profil: str, befehl: str) -> bool:
         "offene_posten_bestaetigen": erfassen and finanz,
         "finanzstammdaten_lesen": finanz,
         "kosten_lesen": finanz,
+        "haushalt_lesen": finanz,
     }.get(BEFEHLE[befehl], verwalten)
 
 
