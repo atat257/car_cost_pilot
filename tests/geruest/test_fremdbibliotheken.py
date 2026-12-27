@@ -127,6 +127,32 @@ def test_erkennung_von_modulangaben(quelltext, angaben):
     assert MODULANGABE.findall(quelltext) == angaben
 
 
+# uPlot ist entfernt
+
+
+def test_p11_uplot_ist_vollstaendig_entfernt():
+    """Keine Datei, keine Prüfsumme und keine Nennung in ausgelieferten Texten."""
+    assert not (VENDOR / "uplot").exists()
+    ausgeliefert = [
+        pfad
+        for pfad in (WURZEL / "custom_components").rglob("*")
+        if pfad.is_file() and "__pycache__" not in pfad.parts
+    ]
+    ausgeliefert += [
+        pfad
+        for muster in ("*.md", "LICENSE*", "NOTICE*")
+        for pfad in WURZEL.glob(muster)
+        if pfad.name != "CLAUDE.md"
+    ]
+    assert ausgeliefert
+    treffer = [
+        pfad.relative_to(WURZEL).as_posix()
+        for pfad in ausgeliefert
+        if "uplot" in pfad.name.lower() or b"uplot" in pfad.read_bytes().lower()
+    ]
+    assert treffer == []
+
+
 # Der Prüfsummentest erkennt Veränderungen (erfundene Dateien)
 
 
