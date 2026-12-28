@@ -336,6 +336,11 @@ def _kalenderjahre(werte: Iterable[Mapping[str, Any]], rechte: Rechte) -> list[d
     return [_ohne(jahr, weg) for jahr in werte]
 
 
+def _zeitraum(werte: Iterable[Mapping[str, Any]], rechte: Rechte) -> list[dict]:
+    weg = () if rechte.finanzdetails else ("kosten",)
+    return [_ohne(eintrag, weg) for eintrag in werte]
+
+
 def _abbildung(werte: Mapping[str, Any], rechte: Rechte) -> dict:
     return dict(werte)
 
@@ -349,6 +354,7 @@ _ERGEBNISFILTER = MappingProxyType(
         "verlauf": (Anforderung.FINANZDETAILS, _zeilen),
         "kalenderjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
         "haushalt": (Anforderung.FINANZDETAILS, _abbildung),
+        "zeitraum": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeitraum),
     }
 )
 

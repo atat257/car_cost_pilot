@@ -6,16 +6,18 @@ Alle Ansichten rechnen mit derselben Auswertung eines Besitzes zu einem Stichtag
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from typing import NamedTuple
 
 from . import kosten, strom, verbrauch
 from .km import Kilometerverlauf, km_monotonie
 from .typen import (
     Besitz,
     Fahrzeugdaten,
-    Haushaltsfahrzeug,
+    Haushaltssumme,
     Haushaltswerte,
     Hinweis,
     Jahreswerte,
@@ -28,20 +30,34 @@ from .typen import (
     Mischwerte,
     Segment,
     Stromwerte,
-    SummeAktiv,
-    SummeAlle,
     Tankung,
     Tankungszeile,
     UngueltigeEingabe,
     Verlaufspunkt,
     Wertverlustwerte,
+    Zeitraumkilometer,
+    Zeitraumstrom,
+    Zeitraumverbrauch,
+    Zeitraumwerte,
     Zeitwerte,
 )
 from .wertverlust import Restwertkurve
 from .zahlen import satz
-from .zeit import TAGE_JE_MONAT, besitzmonate, besitztage, tag_im_monat
+from .zeit import TAGE_JE_JAHR, TAGE_JE_MONAT, besitzmonate, besitztage, tag_im_monat
 
-_HAUSHALT_BLOECKE = ("gesamt", "gesamt_ohne_wertverlust", "unterhalt", "energie")
+# Darunter gibt es im Zeitraum keine hochgerechneten Werte.
+_MINDEST_TAGE = 28
+
+
+class _Abschnitt(NamedTuple):
+    """Werte zwischen zwei Tagen, beide eingeschlossen."""
+
+    kategorien: dict[str, Kategoriewert]
+    wertverlust_cent: int | None
+    km: int
+    real_l_100km: Fraction | None
+    real_kwh_100km: Decimal | None
+    mix: Mischwerte | None
 
 
 def beendet(besitz: Besitz, stichtag: date) -> bool:
@@ -148,6 +164,65 @@ class _Auswertung:
             ladungen, self.tankungen, segmente, fahrzeug.akku_netto_wh
         )
         return Stromwerte([], None, False, None, None, preis), mix, meldungen
+
+    def stand(
+        self, tag: date, stichtag: date
+    ) -> tuple[dict[str, Kategoriewert], int | None, int]:
+        """Kategorien, Wertverlust und Kilometerstand am Ende eines Tages."""
+        if tag < self.besitz.beginn:
+            leer = dict.fromkeys(kosten.KATEGORIEN, Kategoriewert(0, 0))
+            verlust = None if self.kurve is None else 0
+            return leer, verlust, self.besitz.km_beginn
+        return (
+            self.kategorien(tag),
+            self.wertverlust(tag).wertverlust_cent,
+            self.kilometer.km_am(tag, stichtag),
+        )
+
+    def abschnitt(
+        self, von: date, bis: date, stichtag: date, segmente: Sequence[Segment]
+    ) -> _Abschnitt:
+        """Differenz der Stände und die Verbräuche, die im Abschnitt enden."""
+        alt, verlust_alt, km_alt = self.stand(von - timedelta(days=1), stichtag)
+        neu, verlust_neu, km_neu = self.stand(bis, stichtag)
+        werte = {
+            name: Kategoriewert(
+                neu[name].gezahlt_cent - alt[name].gezahlt_cent,
+                neu[name].angerechnet_cent - alt[name].angerechnet_cent,
+            )
+            for name in kosten.KATEGORIEN
+        }
+        datum_je_tankung = {t.id: t.datum for t in self.tankungen}
+        darin = [s for s in segmente if von <= datum_je_tankung[s.ende_id] <= bis]
+        fahrzeug = self.fahrzeug
+        ladungen = [lv for lv in self.ladungen if lv.datum <= stichtag]
+        return _Abschnitt(
+            kategorien=werte,
+            wertverlust_cent=None if verlust_neu is None else verlust_neu - verlust_alt,
+            km=km_neu - km_alt,
+            real_l_100km=verbrauch.real(darin),
+            real_kwh_100km=strom.verbrauch_im_zeitraum(
+                ladungen, fahrzeug.akku_netto_wh, von, bis
+            )
+            if fahrzeug.antrieb == "elektro"
+            else None,
+            mix=strom.mischwerte(
+                ladungen, self.tankungen, darin, fahrzeug.akku_netto_wh
+            )
+            if fahrzeug.antrieb == "phev"
+            else None,
+        )
+
+    def fahrleistung_jahr(
+        self, von: date, bis: date, stichtag: date, km: int
+    ) -> Decimal | None:
+        """Kilometer je Tage bis zur letzten Messung, höchstens bis `bis`."""
+        punkte = self.kilometer.bis(stichtag)
+        ende = min(bis, max(p.datum for p in punkte))
+        # Außer dem Beginn muss eine Messung vorliegen.
+        if len(punkte) == 1 or ende < von:
+            return None
+        return satz(Fraction(km, besitztage(von, ende)) * TAGE_JE_JAHR)
 
     def kennzahlen(self, stichtag: date) -> Kennzahlen:
         besitz = self.besitz
@@ -332,40 +407,16 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
     auswertung, stichtag = _massgeblich(daten, heute)
     beginn = auswertung.besitz.beginn
     segmente = auswertung.verbrauch(stichtag)[0].segmente
-    datum_je_tankung = {t.id: t.datum for t in auswertung.tankungen}
-    fahrzeug = auswertung.fahrzeug
-    ladungen = [lv for lv in auswertung.ladungen if lv.datum <= stichtag]
-
-    def stand(tag: date) -> tuple[dict[str, Kategoriewert], int | None, int]:
-        if tag < beginn:
-            leer = dict.fromkeys(kosten.KATEGORIEN, Kategoriewert(0, 0))
-            verlust = None if auswertung.kurve is None else 0
-            return leer, verlust, auswertung.besitz.km_beginn
-        return (
-            auswertung.kategorien(tag),
-            auswertung.wertverlust(tag).wertverlust_cent,
-            auswertung.kilometer.km_am(tag, stichtag),
-        )
 
     jahre = []
     for jahr in range(beginn.year, stichtag.year + 1):
         von = max(date(jahr, 1, 1), beginn)
         bis = min(date(jahr, 12, 31), stichtag)
-        alt, verlust_alt, km_alt = stand(von - timedelta(days=1))
-        neu, verlust_neu, km_neu = stand(bis)
-        werte = {
-            name: Kategoriewert(
-                neu[name].gezahlt_cent - alt[name].gezahlt_cent,
-                neu[name].angerechnet_cent - alt[name].angerechnet_cent,
-            )
-            for name in kosten.KATEGORIEN
-        }
-        verlust = None if verlust_neu is None else verlust_neu - verlust_alt
-        summen = kosten.bloecke(werte, verlust)
+        teil = auswertung.abschnitt(von, bis, stichtag, segmente)
+        summen = kosten.bloecke(teil.kategorien, teil.wertverlust_cent)
         tage = (bis - von).days + 1
-        km = km_neu - km_alt
-        im_jahr = [s for s in segmente if von <= datum_je_tankung[s.ende_id] <= bis]
-        real = verbrauch.real(im_jahr)
+        km = teil.km
+        real = teil.real_l_100km
         jahre.append(
             Jahreswerte(
                 jahr=jahr,
@@ -373,8 +424,8 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
                 bis=bis,
                 tage=tage,
                 km=km,
-                kategorien=werte,
-                wertverlust_cent=verlust,
+                kategorien=teil.kategorien,
+                wertverlust_cent=teil.wertverlust_cent,
                 unterhalt_cent=summen["unterhalt"],
                 unterhalt_ohne_wertverlust_cent=summen["unterhalt_ohne_wertverlust"],
                 energie_cent=summen["energie"],
@@ -386,20 +437,62 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
                     t.menge_ml for t in auswertung.tankungen if von <= t.datum <= bis
                 ),
                 real_l_100km=None if real is None else satz(real),
-                geladen_wh=sum(lv.wh for lv in ladungen if von <= lv.datum <= bis),
-                real_kwh_100km=strom.verbrauch_im_zeitraum(
-                    ladungen, fahrzeug.akku_netto_wh, von, bis
-                )
-                if fahrzeug.antrieb == "elektro"
-                else None,
-                mix=strom.mischwerte(
-                    ladungen, auswertung.tankungen, im_jahr, fahrzeug.akku_netto_wh
-                )
-                if fahrzeug.antrieb == "phev"
-                else None,
+                geladen_wh=sum(
+                    lv.wh for lv in auswertung.ladungen if von <= lv.datum <= bis
+                ),
+                real_kwh_100km=teil.real_kwh_100km,
+                mix=teil.mix,
             )
         )
     return jahre
+
+
+def zeitraum(
+    daten: Fahrzeugdaten, heute: date, von: date | None, bis: date | None
+) -> Zeitraumwerte | None:
+    """Werte zwischen zwei Tagen, auf den Besitz begrenzt; sonst `None`."""
+    if not any(b.beginn <= heute for b in daten.besitze):
+        return None
+    auswertung, stichtag = _massgeblich(daten, heute)
+    beginn = auswertung.besitz.beginn
+    von = beginn if von is None else max(von, beginn)
+    bis = stichtag if bis is None else min(bis, stichtag)
+    if von > bis:
+        return None
+
+    segmente = auswertung.verbrauch(stichtag)[0].segmente
+    teil = auswertung.abschnitt(von, bis, stichtag, segmente)
+    tage = besitztage(von, bis)
+    werte = kosten.kostenwerte(
+        teil.kategorien,
+        replace(auswertung.wertverlust(bis), wertverlust_cent=teil.wertverlust_cent),
+        [],
+        tage,
+        teil.km,
+    )
+    fahrleistung = None
+    if tage >= _MINDEST_TAGE:
+        fahrleistung = auswertung.fahrleistung_jahr(von, bis, stichtag, teil.km)
+    else:
+        leer = dict.fromkeys(werte.je_tag)
+        werte = replace(werte, je_tag=leer, je_monat=leer, je_jahr=leer)
+
+    fahrzeug = auswertung.fahrzeug
+    real = teil.real_l_100km
+    return Zeitraumwerte(
+        fahrzeug_id=fahrzeug.id,
+        aktiv=not beendet(auswertung.besitz, heute),
+        von=von,
+        bis=bis,
+        zeit=Zeitwerte(tage, besitzmonate(von, bis)),
+        km=Zeitraumkilometer(teil.km, fahrleistung),
+        kosten=werte,
+        verbrauch=Zeitraumverbrauch(None if real is None else satz(real)),
+        strom=Zeitraumstrom(teil.real_kwh_100km, fahrzeug.akku_netto_wh is None)
+        if fahrzeug.antrieb == "elektro"
+        else None,
+        mix=teil.mix,
+    )
 
 
 def vergleich(liste: Sequence[Fahrzeugdaten], heute: date) -> list[Kennzahlen]:
@@ -407,57 +500,41 @@ def vergleich(liste: Sequence[Fahrzeugdaten], heute: date) -> list[Kennzahlen]:
     return [kennzahlen(daten, heute) for daten in liste]
 
 
-def _summe(werte) -> Decimal:
-    return sum((w for w in werte if w is not None), Decimal("0.000000"))
+def _haushaltssumme(werte: Sequence[Zeitraumwerte], bis: date) -> Haushaltssumme | None:
+    if not werte:
+        return None
+    von = min(z.von for z in werte)
+    gesamt = sum(z.kosten.gesamt_cent for z in werte)
+    ohne = sum(z.kosten.gesamt_ohne_wertverlust_cent for z in werte)
+    tage = besitztage(von, bis)
+
+    def je_monat(cent: int) -> Decimal | None:
+        if tage < _MINDEST_TAGE:
+            return None
+        return satz(Fraction(cent, tage) * TAGE_JE_MONAT)
+
+    return Haushaltssumme(
+        von=von,
+        bis=bis,
+        fahrzeuge=len(werte),
+        gesamt_cent=gesamt,
+        gesamt_ohne_wertverlust_cent=ohne,
+        energie_cent=sum(z.kosten.energie_cent for z in werte),
+        gefahren=sum(z.km.gefahren for z in werte),
+        je_monat=je_monat(gesamt),
+        je_monat_ohne_wertverlust=je_monat(ohne),
+    )
 
 
 def haushalt(
-    liste: Sequence[Fahrzeugdaten], heute: date, mit_vergangenen: bool = False
+    liste: Sequence[Fahrzeugdaten], heute: date, von: date | None, bis: date | None
 ) -> Haushaltswerte:
-    """Alle Fahrzeuge des Haushalts mit Summen."""
-    eintraege = []
-    for daten in liste:
-        if not any(b.beginn <= heute for b in daten.besitze):
-            continue
-        auswertung, stichtag = _massgeblich(daten, heute)
-        aktiv = not beendet(auswertung.besitz, heute)
-        if aktiv or mit_vergangenen:
-            schluessel = (not aktiv, auswertung.besitz.beginn, daten.fahrzeug.id)
-            eintraege.append(
-                (
-                    schluessel,
-                    Haushaltsfahrzeug(auswertung.kennzahlen(stichtag), aktiv),
-                )
-            )
-    fahrzeuge = [eintrag for _, eintrag in sorted(eintraege, key=lambda e: e[0])]
-
-    aktive = [e.kennzahlen for e in fahrzeuge if e.aktiv]
-    summe_aktiv = SummeAktiv(
-        je_monat={
-            block: _summe(k.kosten.je_monat[block] for k in aktive)
-            for block in _HAUSHALT_BLOECKE
-        },
-        je_jahr={
-            block: _summe(k.kosten.je_jahr[block] for k in aktive)
-            for block in _HAUSHALT_BLOECKE
-        },
-        fahrleistung_monat=_summe(k.km.fahrleistung_monat for k in aktive),
-        fahrleistung_jahr=_summe(k.km.fahrleistung_jahr for k in aktive),
-        gesamt_cent=sum(k.kosten.gesamt_cent for k in aktive),
-        gefahren=sum(k.km.gefahren for k in aktive),
+    """Summen des Zeitraums über die aktiven und über alle Fahrzeuge."""
+    ende = heute if bis is None else min(bis, heute)
+    werte = [
+        z for daten in liste if (z := zeitraum(daten, heute, von, bis)) is not None
+    ]
+    return Haushaltswerte(
+        aktive=_haushaltssumme([z for z in werte if z.aktiv], ende),
+        alle=_haushaltssumme(werte, ende),
     )
-    summe_alle = None
-    if mit_vergangenen:
-        alle = [e.kennzahlen for e in fahrzeuge]
-        summe_alle = SummeAlle(
-            gesamt_cent=sum(k.kosten.gesamt_cent for k in alle),
-            gesamt_ohne_wertverlust_cent=sum(
-                k.kosten.gesamt_ohne_wertverlust_cent for k in alle
-            ),
-            gezahlt={
-                name: sum(k.kosten.kategorien[name].gezahlt_cent for k in alle)
-                for name in kosten.KATEGORIEN
-            },
-            gefahren=sum(k.km.gefahren for k in alle),
-        )
-    return Haushaltswerte(fahrzeuge, summe_aktiv, summe_alle)

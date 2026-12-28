@@ -235,9 +235,10 @@ class Kostenwerte:
     gesamt_ohne_wertverlust_cent: int
     offen_anzahl: int
     offen_summe_cent: int
-    je_tag: dict[str, Decimal]
-    je_monat: dict[str, Decimal]
-    je_jahr: dict[str, Decimal]
+    # Im Zeitraum unter 28 Tagen ohne Wert
+    je_tag: dict[str, Decimal | None]
+    je_monat: dict[str, Decimal | None]
+    je_jahr: dict[str, Decimal | None]
     je_km: dict[str, Decimal | None]
 
 
@@ -371,31 +372,56 @@ class Jahreswerte:
 
 
 @dataclass(frozen=True, slots=True)
-class Haushaltsfahrzeug:
-    kennzahlen: Kennzahlen
-    aktiv: bool
-
-
-@dataclass(frozen=True, slots=True)
-class SummeAktiv:
-    je_monat: dict[str, Decimal]
-    je_jahr: dict[str, Decimal]
-    fahrleistung_monat: Decimal
-    fahrleistung_jahr: Decimal
-    gesamt_cent: int
+class Zeitraumkilometer:
     gefahren: int
+    fahrleistung_jahr: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
-class SummeAlle:
+class Zeitraumverbrauch:
+    real_l_100km: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class Zeitraumstrom:
+    """`naeherung`: Die Akkukapazität fehlt."""
+
+    real_kwh_100km: Decimal | None
+    naeherung: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Zeitraumwerte:
+    """Feldnamen wie `Kennzahlen`; `zeit` gilt für den Zeitraum."""
+
+    fahrzeug_id: str
+    aktiv: bool
+    von: date
+    bis: date
+    zeit: Zeitwerte
+    km: Zeitraumkilometer
+    kosten: Kostenwerte
+    verbrauch: Zeitraumverbrauch
+    strom: Zeitraumstrom | None
+    mix: Mischwerte | None
+
+
+@dataclass(frozen=True, slots=True)
+class Haushaltssumme:
+    von: date
+    bis: date
+    fahrzeuge: int
     gesamt_cent: int
     gesamt_ohne_wertverlust_cent: int
-    gezahlt: dict[str, int]
+    energie_cent: int
     gefahren: int
+    je_monat: Decimal | None
+    je_monat_ohne_wertverlust: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
 class Haushaltswerte:
-    fahrzeuge: list[Haushaltsfahrzeug]
-    summe_aktiv: SummeAktiv
-    summe_alle: SummeAlle | None
+    """`aktive` ohne beendeten Besitz, `alle` mit; ohne Fahrzeug `None`."""
+
+    aktive: Haushaltssumme | None
+    alle: Haushaltssumme | None
