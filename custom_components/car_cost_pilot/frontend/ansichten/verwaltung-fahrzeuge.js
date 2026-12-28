@@ -33,6 +33,9 @@ const PROFIL = {
 };
 
 /** Diagnose FIX-013: unterscheidet alte und neu aufgebaute Ansichten. */
+// Bei reinen Bildtypen öffnet Android den System-Fotowähler, dessen Dateien manchmal nicht lesbar sind;
+// ein zusätzlicher Nicht-Bildtyp führt zur normalen Dateiauswahl (FIX-013).
+const fotoTypen = () => `image/*,.heic,.heif${/Android/.test(navigator.userAgent) ? ",application/x-ccp-foto" : ""}`;
 let diagnoseNr = 0;
 
 export class VerwaltungFahrzeuge extends VerwaltungBasis {
@@ -338,7 +341,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       ${bild ? html`<img class="foto vorschau" src=${bild} alt=${this._w.name} />` : nothing}
       <input
         type="file"
-        accept="image/*,.heic,.heif"
+        accept=${fotoTypen()}
         hidden
         @change=${(e) => this._fotoGewaehlt(e)}
         @cancel=${(e) => this._diagnose(`cancel: Anzahl ${e.target.files?.length ?? 0}, Feld im Dokument ${e.target.isConnected ? "ja" : "nein"}`)}
