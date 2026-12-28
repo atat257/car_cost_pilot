@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 WURZEL = Path(__file__).resolve().parents[2]
 RECHENKERN = "custom_components/car_cost_pilot/kern/rechnen"
@@ -173,6 +174,40 @@ def test_ci_prueft_mit_zweigabdeckung_und_schwelle_100():
     assert "hassfest" in ci
     assert "hacs/action" in ci
     assert "bash .github/scripts/mutationstest.sh" in ci
+
+
+def test_ci_wiederholt_die_hacs_pruefung_genau_einmal():
+    """Fehlschlag der HACS-Prüfung: ein zweiter Versuch nach 30 Sekunden."""
+    ci = (WURZEL / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    job = yaml.safe_load(ci)["jobs"]["hacs"]
+    assert "continue-on-error" not in job
+    schritte = job["steps"]
+    pruefungen = [
+        nr
+        for nr, schritt in enumerate(schritte)
+        if schritt.get("uses", "").startswith("hacs/action@")
+    ]
+    assert len(pruefungen) == 2
+    erster, zweiter = (schritte[nr] for nr in pruefungen)
+    warten = [
+        nr
+        for nr, schritt in enumerate(schritte)
+        if schritt.get("run", "").strip() == "sleep 30"
+    ]
+    assert len(warten) == 1
+    assert pruefungen[0] < warten[0] < pruefungen[1]
+
+    assert erster.get("id")
+    assert erster.get("continue-on-error") is True
+    assert "if" not in erster
+    bedingung = f"steps.{erster['id']}.outcome == 'failure'"
+    assert schritte[warten[0]].get("if") == bedingung
+    assert zweiter.get("if") == bedingung
+    assert "continue-on-error" not in zweiter
+
+    assert re.fullmatch(r"hacs/action@[0-9a-f]{40}", erster["uses"])
+    assert zweiter["uses"] == erster["uses"]
+    assert erster["with"] == zweiter["with"] == {"category": "integration"}
 
 
 # .gitignore: Daten und lokale Pfade
