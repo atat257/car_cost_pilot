@@ -18,24 +18,26 @@ export const haushaltStile = css`
 `;
 
 /** `h` ist die Antwort { aktive, alle }, { fehler: true } oder während des Ladens undefined. */
-export function haushaltskarte({ h, mit = true, inaktivAnzeigen, sprache, steuerung = nothing }) {
+export function haushaltskarte({ h, mit = true, inaktivAnzeigen, auswahl = false, sprache, steuerung = nothing }) {
   const t = texte(sprache);
   return html`<section class="karte haushalt">
     <div class="haushaltkopf"><h2>${t.haushalt}</h2>${steuerung}</div>
-    ${h ? inhalt(h, mit, inaktivAnzeigen, sprache, t) : nothing}
+    ${h ? inhalt(h, mit, inaktivAnzeigen, auswahl, sprache, t) : nothing}
   </section>`;
 }
 
-function inhalt(h, mit, inaktivAnzeigen, sprache, t) {
+// Gewählte Fahrzeuge zählen alle, auch inaktive.
+function inhalt(h, mit, inaktivAnzeigen, auswahl, sprache, t) {
   if (h.fehler) return html`<p class="meldung fehler" role="alert">${t.bereich_fehler}</p>`;
-  const s = inaktivAnzeigen ? h.alle : h.aktive;
-  const ohne = inaktivAnzeigen ? 0 : (h.alle?.fahrzeuge ?? 0) - (h.aktive?.fahrzeuge ?? 0);
+  const s = inaktivAnzeigen || auswahl ? h.alle : h.aktive;
+  const ohne = inaktivAnzeigen || auswahl ? 0 : (h.alle?.fahrzeuge ?? 0) - (h.aktive?.fahrzeuge ?? 0);
   const ausgelassen = ohne === 0 ? "" : ohne === 1 ? t.ohne_inaktive_eins : t.ohne_inaktive.replace("{n}", ohne);
   if (!s) return html`<p class="haushaltfuss">${[t.keine_daten_zeitraum, ausgelassen].filter(Boolean).join(", ")}</p>`;
   const geld = (x) => betrag(x, sprache);
   const wert = (name, inhalt) => html`<div><dt>${name}</dt><dd>${inhalt}</dd></div>`;
   const jeMonat = mit ? s.je_monat : s.je_monat_ohne_wertverlust;
-  const fuss = (s.fahrzeuge === 1 ? t.haushalt_fuss_eins : t.haushalt_fuss)
+  const [eins, viele] = auswahl ? [t.haushalt_fuss_wahl_eins, t.haushalt_fuss_wahl] : [t.haushalt_fuss_eins, t.haushalt_fuss];
+  const fuss = (s.fahrzeuge === 1 ? eins : viele)
     .replace("{von}", datum(s.von, sprache))
     .replace("{bis}", datum(s.bis, sprache))
     .replace("{n}", s.fahrzeuge);

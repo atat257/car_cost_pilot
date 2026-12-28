@@ -80,8 +80,10 @@ export class Fahrzeuge extends AnsichtBasis {
   async _ladeHaushalt() {
     if (this.unterpfad || !this.rechte?.finanzdetails) return;
     const nr = ++this._hNr;
-    const von = this._bereich === "jahr" ? `${this.heute.slice(0, 4)}-01-01` : tageZurueck(this.heute, 364);
-    const antwort = await this.api.haushalt({ von }).catch(() => ({ fehler: true }));
+    // „Gesamter Zeitraum“ sendet weder „von“ noch „bis“.
+    const zeitraum = this._bereich === "gesamt" ? {}
+      : { von: this._bereich === "jahr" ? `${this.heute.slice(0, 4)}-01-01` : tageZurueck(this.heute, 364) };
+    const antwort = await this.api.haushalt(zeitraum).catch(() => ({ fehler: true }));
     if (nr === this._hNr) this._haushalt = antwort;
   }
 
@@ -182,7 +184,7 @@ export class Fahrzeuge extends AnsichtBasis {
       inaktivAnzeigen: this.inaktivAnzeigen,
       sprache: this.sprache,
       steuerung: umschaltgruppe({
-        eintraege: [{ wert: "jahr", text: t.aktuelles_jahr }, { wert: "tage", text: t.letzte_365 }],
+        eintraege: [{ wert: "jahr", text: t.aktuelles_jahr }, { wert: "tage", text: t.letzte_365 }, { wert: "gesamt", text: t.zeitraum_gesamt }],
         gewaehlt: this._bereich,
         bei: (w) => {
           this._bereich = w;

@@ -100,7 +100,10 @@ def _grenzen(daten: dict) -> tuple[date | None, date | None]:
 
 # Ohne Speicher: Frei wählbare Zeiträume würden ihn ungebremst füllen.
 def _haushalt(a: Anfrage, daten: dict) -> dict:
-    liste = [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in _berechenbare(a)]
+    ids = _berechenbare(a)
+    if "fahrzeuge" in daten:
+        ids = [fahrzeug_id for fahrzeug_id in ids if fahrzeug_id in daten["fahrzeuge"]]
+    liste = [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in ids]
     werte = kennzahlen.haushalt(liste, a.heute, *_grenzen(daten))
     return _filtern(a, "haushalt", als_json(asdict(werte)))
 
@@ -143,7 +146,7 @@ BEFEHLE = {
     "tankungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _tankungsliste),
     "ladungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _ladungsliste),
     "vergleich": Befehl("kennzahlen_lesen", schema.VERGLEICH, _vergleich),
-    "haushalt": Befehl("haushalt_lesen", schema.ZEITRAUM, _haushalt),
+    "haushalt": Befehl("haushalt_lesen", schema.HAUSHALT, _haushalt),
     "zeitraum": Befehl("kennzahlen_lesen", schema.ZEITRAUM, _zeitraum),
     "verlauf": Befehl("kosten_lesen", schema.FAHRZEUG_PFLICHT, _verlauf),
     "kalenderjahre": Befehl(

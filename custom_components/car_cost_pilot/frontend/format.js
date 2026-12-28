@@ -99,3 +99,10 @@ export function tagMonat(iso, sprache) {
     new Date(Date.UTC(jahr, monat - 1, tag)),
   );
 }
+
+/** Kosten je Strecke aus ct/km: je km mit drei, je 100 km mit zwei Nachkommastellen; „–“ ohne Einheit. */
+export function jeStrecke(ctJeKm, je100, einheit, sprache) {
+  if (ctJeKm === null) return "–";
+  const stellen = je100 ? 2 : 3;
+  return `${dezimal(je100 ? ctJeKm : ctJeKm / 100, stellen, stellen, sprache)} ${einheit}`;
+}
