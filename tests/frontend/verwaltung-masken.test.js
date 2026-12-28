@@ -924,6 +924,23 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(bildbefehle(aufrufe)).toHaveLength(0);
   });
 
+  /*
+   * FIX-013: Bei reinen Bildtypen öffnet Chrome ab Android 13 den System-Fotowähler, dessen Dateien
+   * nicht lesbar sein können. Ein zusätzlicher Nicht-Bildtyp führt zur normalen Dateiauswahl.
+   */
+  const BILDTYPEN = ["image/*", ".heic", ".heif"];
+  it.each([
+    ["Android Chrome", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", ["application/x-ccp-foto"]],
+    ["Android Companion App", "Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Home Assistant/2026.12.1", ["application/x-ccp-foto"]],
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", []],
+    ["Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36", []],
+  ])("FIX-013 Dateiauswahl fuer das Fahrzeugfoto unter %s", async (_name, kennung, zusatz) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(kennung);
+    const { el } = await bearbeiten();
+    const accept = suche(el, "input[type=file]")[0].getAttribute("accept");
+    expect(accept.split(",").map((t) => t.trim()).sort()).toEqual([...BILDTYPEN, ...zusatz].sort());
+  });
+
   it("test_p5_ausschnitt_aendern_nutzt_die_gewaehlte_datei_ohne_befehl", async () => {
     zeichne();
     leser();
