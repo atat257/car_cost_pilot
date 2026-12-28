@@ -87,7 +87,7 @@ describe("Laden", () => {
     const el = await oeffne(hass, { route: adr("fahrzeuge") });
     await warte(el, (t) => t.includes("Testwagen 1"));
     const breit = suche(el, "button");
-    expect(breit.map((b) => b.textContent.replace(/\s+/g, " ").trim())).toEqual(["+ Fahrzeug", "Aktuelles Jahr", "Letzte 365 Tage"]);
+    expect(breit.map((b) => b.textContent.replace(/\s+/g, " ").trim())).toEqual(["+ Fahrzeug", "Aktuelles Jahr", "Letzte 365 Tage", "Gesamter Zeitraum"]);
     el.narrow = true;
     await warte(el, (t) => t.includes("+ Fahrzeug") && t.includes("Testwagen 1"));
     const namen = suche(el, "button").map((b) => (b.getAttribute("aria-label") ?? b.textContent).replace(/\s+/g, " ").trim());

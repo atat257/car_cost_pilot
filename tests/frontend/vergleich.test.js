@@ -510,6 +510,16 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
     for (const wert of [6.6, 19.5, 2.5]) expect(mitStern).not.toContain(wert);
   });
 
+  it("test_k1_6 Elektroauto ohne Verbrauchswert: Strich ohne Einheit, kein Stern", async () => {
+    const leer = { ...K.f3, strom: stromwerte({ real_kwh_100km: null }) };
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f3", antworten: { vergleich: vergleich([K.f1, leer]) } });
+    const reihe = abschnitt(abschnitt(t(), "Energie", "Kosten je Kilometer nach Kategorie"), "Verbrauch");
+    expect(reihe).toMatch(/6,60? L/);
+    expect(reihe).toContain("–");
+    expect(reihe).not.toContain("kWh");
+    expect(sterne(sicht())).not.toContain(6.6);
+  });
+
   it.each([
     ["am PC", false],
     ["am Handy", true],
