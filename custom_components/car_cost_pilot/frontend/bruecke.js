@@ -45,6 +45,23 @@ export function einmalNeuLaden(stand) {
   return true;
 }
 
+/** Vorübergehend zu FIX-013: Diagnosezeilen überstehen ein Neuladen der Seite; Speicherfehler zählen nicht. */
+export function diagnoseLesen() {
+  try {
+    return JSON.parse(window.sessionStorage.getItem("car_cost_pilot_diagnose") ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function diagnoseSchreiben(zeilen) {
+  try {
+    window.sessionStorage.setItem("car_cost_pilot_diagnose", JSON.stringify(zeilen));
+  } catch {
+    // Speichern ist entbehrlich
+  }
+}
+
 /** Wechselt die Adresse und meldet es Home Assistant. */
 export function navigiere(adresse, ersetzen) {
   if (ersetzen) window.history.replaceState(null, "", adresse);

@@ -3,6 +3,7 @@ import { LitElement, css, html, nothing } from "./vendor/lit/lit-all.min.js";
 import "./ansichten/kein-zugriff.js";
 import { ANSICHTEN, navigationsEintraege } from "./ansichten.js";
 import { erzeugeApi } from "./api.js";
+import { diagnose } from "./bausteine/diagnose.js";
 import { beobachteBreite, einmalNeuLaden, menueUmschalten, navigiere, neuLaden, standAus } from "./bruecke.js";
 import { heute } from "./format.js";
 import { grundstile, knoepfe, rahmen, variablen } from "./stile.js";
@@ -90,6 +91,7 @@ class CarCostPilotPanel extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    diagnose("Panel: eingehängt");
     this._trenneBreite = beobachteBreite(this, (breite) => {
       this._breite = breite;
     });
@@ -98,6 +100,7 @@ class CarCostPilotPanel extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    diagnose("Panel: entfernt");
     this._trenneBreite();
     document.removeEventListener("visibilitychange", this._sichtbar);
   }

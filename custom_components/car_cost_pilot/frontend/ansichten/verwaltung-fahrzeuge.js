@@ -3,6 +3,7 @@ import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText, schalterfeld } from "../formular.js";
 import { betragZuCent, dezimalText, kilometer, mengeZuMl } from "../eingabe.js";
 import { betrag, datum, mengeneinheit, zustand } from "../format.js";
+import { diagnose, diagnoseBeobachten, diagnoseZeilen } from "../bausteine/diagnose.js";
 import { fotoLesen, fotoZuschneiden } from "../bausteine/foto.js";
 import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
@@ -30,6 +31,9 @@ const PROFIL = {
   kostenposten: ["unterart", "km", "durchgefuehrt_von", "bemerkung"],
   wartung: ["unterart", "km", "durchgefuehrt_von", "bemerkung"],
 };
+
+/** Diagnose FIX-013: unterscheidet alte und neu aufgebaute Ansichten. */
+let diagnoseNr = 0;
 
 export class VerwaltungFahrzeuge extends VerwaltungBasis {
   static properties = {
@@ -79,6 +83,14 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       :host([schmal]) td .foto {
         width: 100%;
       }
+      .diagnose {
+        margin: 8px 0 0;
+        padding: 8px;
+        border: 1px solid var(--ccp-rand);
+        font: 12px/1.5 monospace;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+      }
       .aktivschalter {
         margin: 0 0 8px;
       }
@@ -105,6 +117,21 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._aktiv = null;
     this._zuschnitt = null;
     this._fotoNr = 0;
+    this._diagnoseNr = ++diagnoseNr;
+  }
+
+  connectedCallback() {
+    this._diagnoseAus = diagnoseBeobachten(() => this.requestUpdate());
+    super.connectedCallback();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._diagnoseAus();
+  }
+
+  _diagnose(text) {
+    diagnose(`#${this._diagnoseNr} ${text}`);
   }
 
   async lade() {
@@ -118,6 +145,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   schliesse() {
     const offen = !!this._dialog;
     super.schliesse();
+    if (offen) this._diagnose("Fahrzeugdialog geschlossen");
     this._besitz = null;
     this._besitzNeu = null;
     this._aktiv = null;
@@ -137,6 +165,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._datei = null;
     this._zuschnitt = null;
     this._fotoNr += 1;
+    this._diagnose(`Fahrzeugdialog geöffnet (${f ? "ändern" : "neu"})`);
     this._profilGeaendert = false;
     this._besitz = null;
     this._besitzNeu = null;
@@ -230,14 +259,21 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   async _fotoGewaehlt(ev) {
-    const datei = ev.target.files?.[0];
-    ev.target.value = "";
+    const feld = ev.target;
+    const datei = feld.files?.[0];
+    const info = datei ? `${Math.round(datei.size / 1024)} KB, ${datei.type || "ohne Typ"}, ` : "";
+    this._diagnose(`change: Anzahl ${feld.files?.length ?? 0}, ${info}Feld im Dokument ${feld.isConnected ? "ja" : "nein"}`);
+    feld.value = "";
     if (!datei) return;
     this._fotoFehler = null;
     const nr = ++this._fotoNr;
     try {
-      this._zeigeZuschnitt(nr, await fotoLesen(datei), datei);
+      this._diagnose(`Einlesen ${nr}: Beginn`);
+      const bild = await fotoLesen(datei);
+      this._diagnose(`Einlesen ${nr}: Ende, ${bild.width}x${bild.height}`);
+      this._zeigeZuschnitt(nr, bild, datei);
     } catch (err) {
+      this._diagnose(`Einlesen ${nr}: Fehler ${this.t.vw.foto_fehler[err.message] ? err.message : err.name}`);
       this._fotoFehler = this.t.vw.foto_fehler[err.message];
     }
     this.requestUpdate();
@@ -245,8 +281,16 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
 
   /** Ein inzwischen überholtes Bild (neue Wahl, anderes Fahrzeug) wird nur freigegeben. */
   _zeigeZuschnitt(nr, bild, datei) {
-    if (nr !== this._fotoNr) return bild.close();
+    if (nr !== this._fotoNr) {
+      this._diagnose(`Bild ${nr} verworfen (überholt durch ${this._fotoNr})`);
+      return bild.close();
+    }
     this._zuschnitt = { bild, datei };
+    this._diagnose(`Ausschnitt-Dialog wird geöffnet (Bild ${nr}, Ansicht im Dokument ${this.isConnected ? "ja" : "nein"})`);
+    this.updateComplete.then(() => {
+      const da = !!this.renderRoot.querySelector("ccp-foto-zuschnitt");
+      this._diagnose(`Ausschnitt-Dialog aufgebaut: ${da ? "ja" : "nein"}`);
+    });
   }
 
   /** „Ausschnitt ändern“: die in diesem Dialog gewählte Datei, sonst das gespeicherte große Foto. */
@@ -290,9 +334,22 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     return html`<div class="feld ganz">
       <span class="leise">${t.vw.foto} ${t.optional}</span>
       ${bild ? html`<img class="foto vorschau" src=${bild} alt=${this._w.name} />` : nothing}
-      <input type="file" accept="image/*,.heic,.heif" hidden @change=${(e) => this._fotoGewaehlt(e)} />
+      <input
+        type="file"
+        accept="image/*,.heic,.heif"
+        hidden
+        @change=${(e) => this._fotoGewaehlt(e)}
+        @cancel=${(e) => this._diagnose(`cancel: Anzahl ${e.target.files?.length ?? 0}, Feld im Dokument ${e.target.isConnected ? "ja" : "nein"}`)}
+      />
       <div>
-        <button type="button" class="knopf" @click=${() => this.renderRoot.querySelector("input[type=file]").click()}>
+        <button
+          type="button"
+          class="knopf"
+          @click=${() => {
+            this._diagnose("Klick: Foto wählen");
+            this.renderRoot.querySelector("input[type=file]").click();
+          }}
+        >
           ${t.vw.foto_waehlen}
         </button>
         ${bild
@@ -312,6 +369,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
           : nothing}
       </div>
       ${this._fotoFehler ? html`<span class="fehlertext" role="alert">${this._fotoFehler}</span>` : nothing}
+      <div class="diagnose">Diagnose FIX-013
+${diagnoseZeilen().join("\n")}</div>
     </div>`;
   }
 
@@ -627,6 +686,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
           @ccp-uebernehmen=${(ev) => this._ausschnittUebernehmen(ev.detail)}
           @ccp-schliessen=${(ev) => {
             ev.stopPropagation();
+            this._diagnose("Ausschnitt-Dialog geschlossen ohne Übernahme");
             this._zuschnitt = null;
           }}
         ></ccp-foto-zuschnitt>`

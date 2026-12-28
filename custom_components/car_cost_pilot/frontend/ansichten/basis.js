@@ -1,4 +1,5 @@
 // Gemeinsame Grundlage der Ansichten: Laden, Fehler, Erneut versuchen, späte Antworten verwerfen.
+import { diagnose } from "../bausteine/diagnose.js";
 import { LitElement, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { grundstile } from "../stile.js";
 import { texte } from "../texte.js";
@@ -29,11 +30,13 @@ export class AnsichtBasis extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    diagnose(`Ansicht eingehängt: ${this.localName}`);
     this.lade();
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    diagnose(`Ansicht entfernt: ${this.localName}`);
     // Antworten, die nach dem Entfernen eintreffen, werden verworfen.
     this._nr += 1;
   }
