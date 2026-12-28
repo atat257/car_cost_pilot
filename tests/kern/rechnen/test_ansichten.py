@@ -439,20 +439,26 @@ def test_p2_ohne_grenzen_gleich_kennzahlen(fall):
 
 
 @pytest.mark.parametrize(
-    ("von", "bis"),
+    ("von", "bis", "km"),
     [
-        ("2030-07-01", "2030-07-01"),  # ein Tag, Übernahmetag
-        ("2030-07-02", "2030-12-31"),
-        ("2031-03-01", "2031-03-31"),  # periodisierter Posten über beide Grenzen
-        ("2031-06-01", "2031-07-31"),  # Restwert-Messpunkt im Zeitraum
-        ("2031-10-01", "2031-12-31"),
+        ("2030-07-01", "2030-07-01", 0),  # ein Tag, Übernahmetag
+        # 13.000 (31.12., zwischen 12.000 und 14.000) − 10.000
+        ("2030-07-02", "2030-12-31", 3000),
+        # periodisierter Posten über beide Grenzen:
+        # 14.000 + 1.000 × 30/65 → 14.462; 12.000 + 2.000 × 119/120 → 13.983
+        ("2031-03-01", "2031-03-31", 479),
+        # Restwert-Messpunkt im Zeitraum:
+        # 15.000 + 3.000 × 87/119 → 17.193; 15.000 + 3.000 × 26/119 → 15.655
+        ("2031-06-01", "2031-07-31", 1538),
+        ("2031-10-01", "2031-12-31", 0),  # nach der letzten Messung
     ],
 )
-def test_p2_stand_am_letzten_tag_minus_vortag(von, bis):
+def test_p2_stand_am_letzten_tag_minus_vortag(von, bis, km):
+    """Der km-Stand eines Tages ist zwischen zwei Messungen interpoliert (R2)."""
     daten_ = fall_jahre()
     ende, vortag = _stand(daten_, d(bis)), _stand(daten_, d(von) - TAG)
-    soll = tuple(a - b for a, b in zip(ende, vortag, strict=True))
-    assert _werte(_zr(daten_, von, bis)) == soll
+    kosten = (a - b for a, b in zip(ende[:3], vortag[:3], strict=True))
+    assert _werte(_zr(daten_, von, bis)) == (*kosten, km)
 
 
 def test_p2_beginn_am_uebernahmetag_und_am_tag_danach():
@@ -651,11 +657,11 @@ def _zwei_mit_kosten():
 
 @pytest.mark.parametrize("von", [None, "2029-01-01", "2030-01-01"])
 def test_p3_haushalt_je_monat_vom_ersten_besitztag(von):
-    """36.000 ct über die drei Monate Januar bis März."""
+    """36.000 ct über 90 Tage (Januar bis März): × 30,4375 / 90 (R1)."""
     summe = _haushalt(_zwei_mit_kosten(), von, "2030-03-31").aktive
     assert summe.von == d("2030-01-01")
-    assert summe.je_monat == Decimal("12000.000000")
-    assert summe.je_monat_ohne_wertverlust == Decimal("12000.000000")
+    assert summe.je_monat == Decimal("12175.000000")
+    assert summe.je_monat_ohne_wertverlust == Decimal("12175.000000")
 
 
 @pytest.mark.parametrize(("bis", "vorhanden"), [("01-27", False), ("01-28", True)])
