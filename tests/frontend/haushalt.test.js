@@ -45,7 +45,7 @@ const inaktive = (el) => klick(feld(el, "Inaktive Fahrzeuge anzeigen") ?? knopf(
 
 /** Die vier Werte der Karte in der vorgegebenen Reihenfolge. */
 const werte = (kosten, energie, km, monat) =>
-  new RegExp(`Kosten im Zeitraum ${kosten} € davon Energie ${energie} € Gefahren ${km} km Ø je Monat ${monat}`);
+  new RegExp(`Kosten im Zeitraum ${kosten} € davon Energiekosten ${energie} € Gefahren ${km} km Ø Kosten pro Monat ${monat}`);
 
 describe.each([
   ["Fahrzeuge", "fahrzeuge"],
@@ -76,7 +76,7 @@ describe("Karte „Haushalt“: Fußzeile und Sonderfälle", () => {
   it("test_p05 unter 28 Tagen steht beim Durchschnitt ein Strich mit Begründung", async () => {
     const kurz = { fahrzeuge: 2, je_monat: null, je_monat_ohne_wertverlust: null };
     const { el } = await start({ antwort: haushaltAntwort(kurz, kurz) });
-    expect(karteText(el)).toMatch(/Ø je Monat – Durchschnitt ab 28 Tagen/);
+    expect(karteText(el)).toMatch(/Ø Kosten pro Monat – Durchschnitt ab 28 Tagen/);
     expect(karteText(el)).toContain("39.461,95");
   });
 
@@ -86,7 +86,7 @@ describe("Karte „Haushalt“: Fußzeile und Sonderfälle", () => {
   ])("test_p05 keine Daten im Zeitraum, %s", async (_n, antwort, zusatz) => {
     const { el } = await start({ antwort });
     expect(karteText(el).trim()).toContain(`keine Daten im Zeitraum${zusatz}`);
-    for (const teil of ["Kosten im Zeitraum", "Ø je Monat", "€"]) expect(karteText(el)).not.toContain(teil);
+    for (const teil of ["Kosten im Zeitraum", "Ø Kosten pro Monat", "€"]) expect(karteText(el)).not.toContain(teil);
     if (!zusatz) expect(karteText(el)).not.toContain("ohne");
   });
 
@@ -169,6 +169,21 @@ describe("Startseite: Haushalt", () => {
     await inaktive(el);
     expect(karteText(el)).toContain("39.461,95");
     expect(haushaltAufrufe(aufrufe)).toHaveLength(1);
+  });
+});
+
+describe("Startseite: Namen der Kosten wie im Vergleich", () => {
+  it.each([
+    ["de", "am PC", false, "davon Energiekosten", "Ø Kosten pro Monat"],
+    ["de", "am Handy", true, "davon Energiekosten", "Ø Kosten pro Monat"],
+    ["en", "am PC", false, "of which energy costs", "Ø cost per month"],
+    ["en", "am Handy", true, "of which energy costs", "Ø cost per month"],
+  ])("test_k3_1 Haushaltskarte %s %s: Energiekosten und Kosten pro Monat", async (language, _n, narrow, energie, monat) => {
+    const { el } = await start({ narrow, hass: { language } });
+    const titel = language === "de" ? "Haushalt" : "Household";
+    const inhalt = text(suche(el, "h2").find((h) => text(h).trim() === titel)?.closest("section"));
+    expect(inhalt).toContain(energie);
+    expect(inhalt).toContain(monat);
   });
 });
 
