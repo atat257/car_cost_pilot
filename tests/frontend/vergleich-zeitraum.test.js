@@ -153,6 +153,14 @@ describe("Vergleich mit Zeitraum: Lage und wählbarer Bereich", () => {
     expect(grenzen()).toEqual(erwartet);
   });
 
+  it("test_p07 hat kein Fahrzeug Werte, gibt es keine frühere Grenze", async () => {
+    const { sicht } = await auf({ fahrzeuge: [PLAN, OFFEN] });
+    expect(datumsfelder(sicht).map((f) => [f.getAttribute("min"), f.max])).toEqual([
+      [null, "2026-12-25"],
+      [null, "2026-12-25"],
+    ]);
+  });
+
   it("test_p07 ein eingetippter früherer Tag gilt, die Fußzeile nennt den Beginn aus der Antwort", async () => {
     const antwort = haushaltAntwort({ von: "2024-12-15" });
     const { sicht, t, aufrufe } = await auf({ antworten: { haushalt: antwort } });
@@ -207,6 +215,17 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     await ruhe(8);
     expect(t()).toContain("44,4");
     expect(t()).not.toContain("77,7");
+  });
+
+  it("test_p07 eine überholte, gescheiterte Anfrage zeigt keine Meldung", async () => {
+    const erste = aufschiebbar();
+    const zeitraum = (msg) => (msg.bis ? { eintraege: IM_ZEITRAUM } : erste.versprechen);
+    const { sicht, t } = await auf({ antworten: { zeitraum } });
+    await jahr2025(sicht);
+    erste.ablehnen(new Error("Servertext"));
+    await ruhe(8);
+    expect(suche(sicht(), '[role="alert"]')).toEqual([]);
+    expect(t()).toContain("44,4");
   });
 
   it.each([
