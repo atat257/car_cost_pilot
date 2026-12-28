@@ -68,6 +68,11 @@ def test_schluessel_in_der_von_hassfest_verlangten_reihenfolge():
     assert schluessel[2:] == sorted(schluessel[2:])
 
 
+def test_kategorien_mit_hauptkategorie_zuerst():
+    """HACS warnt ohne `categories`; der erste Eintrag ist die Hauptkategorie."""
+    assert _manifest().get("categories") == ["vehicles_transport.cars_evs", "finance"]
+
+
 def test_pflichtdateien_der_integration():
     for name in ("__init__.py", "const.py", "config_flow.py", "manifest.json"):
         assert (INTEGRATION / name).is_file(), name
