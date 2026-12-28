@@ -284,7 +284,7 @@ export class Vergleich extends AnsichtBasis {
               eintraege: [{ wert: "km", text: t.euro_km }, { wert: "100", text: t.euro_100km }],
               gewaehlt: this._je100 ? "100" : "km",
               bei: (w) => (this._je100 = w === "100"),
-              beschriftung: t.sort_je_km,
+              beschriftung: this._nameJeStrecke(),
             })
           : nothing}
       </div>
@@ -356,6 +356,11 @@ export class Vergleich extends AnsichtBasis {
     return jeStrecke(ctJeKm, this._je100, einheit.replace(" ", "\u00a0"), this.sprache);
   }
 
+  /** Name der Kosten je Strecke, passend zum Schalter; gilt für jede Darstellung. */
+  _nameJeStrecke() {
+    return this._je100 ? this.t.spalte_kosten_100km : this.t.spalte_kosten_km;
+  }
+
   _spalten() {
     const t = this.t;
     const euro = (cent) => (cent === null ? null : cent / 100);
@@ -363,12 +368,12 @@ export class Vergleich extends AnsichtBasis {
     const leistung = { schluessel: "fahrleistung", titel: t.fahrleistung, wahl: t.fahrleistung, wert: (z) => this._mitEinheit(z.werte.fahrleistung, 0, t.km_jahr) };
     if (!this.rechte?.finanzdetails) return [leistung, verbrauch];
     return [
-      { schluessel: "je_km", titel: this._je100 ? t.spalte_kosten_100km : t.spalte_kosten_km, wahl: t.sort_je_km, stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
-      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.kosten_im_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
-      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.kosten_im_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
+      { schluessel: "je_km", titel: this._nameJeStrecke(), wahl: this._nameJeStrecke(), stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
+      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.spalte_kosten_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
+      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.spalte_kosten_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
       leistung,
       verbrauch,
-      { schluessel: "energie", titel: t.spalte_energiekosten, wahl: t.sort_energie, wert: (z) => this._jeStrecke(z.werte.energie) },
+      { schluessel: "energie", titel: t.spalte_energiekosten, wahl: t.spalte_energiekosten, wert: (z) => this._jeStrecke(z.werte.energie) },
     ];
   }
 
@@ -456,7 +461,7 @@ export class Vergleich extends AnsichtBasis {
               : fin
                 ? html`<b>${wert("je_km", z)}</b>
                     <div>${wert("monat", z)}</div>
-                    <div>${t.spalte_energie} ${wert("energie", z)}</div>`
+                    <div>${t.spalte_energiekosten} ${wert("energie", z)}</div>`
                 : html`<b>${wert("fahrleistung", z)}</b>`}
           </div>
         </li>`)}
@@ -560,15 +565,15 @@ export class Vergleich extends AnsichtBasis {
       {
         name: t.gruppe_kosten,
         zeilen: [
-          gewertet(t.zeile_gesamt, kosten("je_km", gesamt), (w) => this._jeStrecke(w)),
-          gewertet(t.zeile_monat, kosten("je_monat", gesamt), geld),
-          gewertet(t.zeile_jahr, kosten("je_jahr", gesamt), geld),
-          gewertet(t.zeile_energie, kosten("je_km", "energie"), (w) => this._jeStrecke(w)),
+          gewertet(this._nameJeStrecke(), kosten("je_km", gesamt), (w) => this._jeStrecke(w)),
+          gewertet(t.spalte_kosten_monat, kosten("je_monat", gesamt), geld),
+          gewertet(t.spalte_kosten_jahr, kosten("je_jahr", gesamt), geld),
+          gewertet(t.spalte_energiekosten, kosten("je_km", "energie"), (w) => this._jeStrecke(w)),
           verbrauch,
         ],
       },
       {
-        name: t.gruppe_kategorien,
+        name: t.gruppe_kategorien.replace("{name}", this._nameJeStrecke()),
         zeilen: kategoriezeilen.filter((z) => !z.leer).sort((a, b) => a.einnahme - b.einnahme || b.summe - a.summe),
       },
       nutzung,
