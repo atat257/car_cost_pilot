@@ -39,11 +39,11 @@ def test_km_am_mehrere_messungen_am_selben_datum_hoechster_stand(km_tankung, km_
     assert sum(j.km for j in jahre) == kz.kennzahlen(fall, heute).km.gefahren == 2_600
 
 
-def test_km_am_nicht_monoton_hoechster_bis_dahin_erreichter_stand():
+def test_km_am_zu_niedriger_stand_ist_kein_stuetzpunkt():
     """Stand fällt am 01.07.2030 auf 10.500 unter 10.800 vom 01.04.2030.
 
-    Je Datum gilt der bis dahin höchste Stand: 01.07.2030 → 10.800.
-    km_am(31.12.2030) = 10.800 + (12.600 − 10.800) × 183 / 365 = 11.702,47 → 11.702.
+    Er zählt nicht als Messung: interpoliert wird zwischen 01.04.2030 und 01.07.2031.
+    km_am(31.12.2030) = 10.800 + (12.600 − 10.800) × 274 / 456 = 11.881,58 → 11.882.
     """
     fall = daten(
         [besitz(beginn="2030-01-01", km_beginn=10_000)],
@@ -55,8 +55,8 @@ def test_km_am_nicht_monoton_hoechster_bis_dahin_erreichter_stand():
     )
     heute = d("2031-12-31")
     jahre = kz.kalenderjahre(fall, heute)
-    assert jahre[0].km == 1_702
-    assert jahre[1].km == 898
+    assert jahre[0].km == 1_882
+    assert jahre[1].km == 718
     assert sum(j.km for j in jahre) == kz.kennzahlen(fall, heute).km.gefahren
 
 

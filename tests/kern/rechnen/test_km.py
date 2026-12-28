@@ -3,11 +3,14 @@ Monotonie. `km_am` wird über die Kalenderjahre geprüft (`test_ansichten.py`)."
 
 from __future__ import annotations
 
+import random
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 
 from custom_components.car_cost_pilot.kern.rechnen import kennzahlen as kz
+from custom_components.car_cost_pilot.kern.rechnen import km, typen
 
 from .bausteine import besitz, codes, d, daten, hinweis_paare, posten, tankung
 from .test_kosten import HEUTE, fall_k
@@ -42,18 +45,134 @@ def _k(tk=(), kp=(), heute="2030-03-31", **besitzangaben):
     return kz.kennzahlen(daten([b], tk, kp), d(heute))
 
 
-def test_hoechster_km_und_letzte_messung_getrennt():
-    """KM aktuell = höchster Stand; Fahrleistung aus der zeitlich letzten Messung."""
-    t = tankung("2030-02-01", 12_000, 40_000, 7000)
-    p = posten("2030-02-10", "wartung", 9000, km=11_900)
-    k = _k([t], [p])
-    assert k.km.km_aktuell == 12_000
-    assert k.km.gefahren == 2_000
-    assert k.km.fahrleistung_tag == Decimal("46.341463")  # 1.900 / 41
-    assert k.km.fahrleistung_monat == Decimal("1410.518293")
-    assert k.km.fahrleistung_jahr == Decimal("16926.219512")
-    assert ("km_nicht_monoton", p.id) in hinweis_paare(k.hinweise)
-    assert ("km_nicht_monoton", t.id) not in hinweis_paare(k.hinweise)
+@pytest.mark.parametrize(
+    ("messungen", "zu_niedrig", "aktuell", "leistung", "prognose", "am_15_februar"),
+    [
+        (
+            [("2030-02-01", 12_000), ("2030-02-10", 11_900)],
+            [1],
+            12_000,
+            ("62.500000", "1902.343750", "22828.125000"),  # 2.000 / 32
+            32_813,
+            12_000,
+        ),
+        (
+            [("2030-02-01", 12_000), ("2030-03-01", 1_200)],
+            [1],
+            12_000,
+            ("62.500000", "1902.343750", "22828.125000"),
+            32_813,
+            12_000,
+        ),
+        ([("2030-02-01", 1_200)], [0], 10_000, (None, None, None), None, 10_000),
+        (
+            [("2030-02-01", 12_000), ("2030-02-10", 11_900), ("2030-03-01", 14_000)],
+            [1],
+            14_000,
+            ("66.666667", "2029.166667", "24350.000000"),  # 4.000 / 60
+            34_333,
+            13_000,
+        ),
+    ],
+)
+def test_p1_zu_niedrige_staende_zaehlen_nicht_als_messung(
+    messungen, zu_niedrig, aktuell, leistung, prognose, am_15_februar
+):
+    """Gemeldet, ohne Wirkung auf Fahrleistung, Prognose und Interpolation; der Betrag
+    des Belegs zählt weiter."""
+    (tag, stand), *weitere = messungen
+    tk = [tankung(tag, stand, 40_000, 7000)]
+    kp = [posten(datum, "wartung", 9000, km=wert) for datum, wert in weitere]
+    k = _k(tk, kp, ende="2030-12-31", ende_geplant=True)
+    belege = [*tk, *kp]
+    assert k.km.km_aktuell == aktuell
+    assert k.km.gefahren == aktuell - 10_000
+    assert (
+        k.km.fahrleistung_tag,
+        k.km.fahrleistung_monat,
+        k.km.fahrleistung_jahr,
+    ) == tuple(None if w is None else Decimal(w) for w in leistung)
+    assert k.km.prognose_ende == prognose
+    assert hinweis_paare(k.hinweise) >= {
+        ("km_nicht_monoton", belege[i].id) for i in zu_niedrig
+    }
+    assert {h.bezug_id for h in k.hinweise if h.code == "km_nicht_monoton"} == {
+        belege[i].id for i in zu_niedrig
+    }
+    assert k.kosten.kategorien["tanken"].gezahlt_cent == 7000
+    assert k.kosten.kategorien["wartung"].gezahlt_cent == 9000 * len(kp)
+    verlauf = km.Kilometerverlauf(
+        d("2030-01-01"),
+        10_000,
+        [typen.Messpunkt(d(datum), wert) for datum, wert in messungen],
+    )
+    assert verlauf.km_am(d("2030-02-15"), d("2030-03-31")) == am_15_februar
+
+
+def _zufallsmessungen(zufall: random.Random) -> list[typen.Messpunkt]:
+    """Ungeordnete Stände; wenige Tage, damit mehrere auf denselben Tag fallen."""
+    tage = (0, 1, 5, 5, 20, 31, 31, 45, 60, 89)
+    return [
+        typen.Messpunkt(
+            d("2030-01-01") + timedelta(days=zufall.choice(tage)),
+            zufall.randrange(9_000, 20_000, 100),
+            f"mp-{i}",
+        )
+        for i in range(zufall.randint(1, 8))
+    ]
+
+
+def _zaehlende(messungen) -> tuple[set[str], set[str]]:
+    """Je Tag nach Stand: (zählende, unter einem früheren Stand liegende) Kennungen."""
+    hoechster, gut, schlecht = 10_000, set(), set()
+    for p in sorted(messungen, key=lambda p: (p.datum, p.km)):
+        (schlecht if p.km < hoechster else gut).add(p.id)
+        hoechster = max(hoechster, p.km)
+    return gut, schlecht
+
+
+def _auswertung(messungen):
+    kp = [
+        posten(p.datum.isoformat(), "wartung", 100, km=p.km, id=p.id) for p in messungen
+    ]
+    k = _k(kp=kp, ende="2030-12-31", ende_geplant=True)
+    verlauf = km.Kilometerverlauf(d("2030-01-01"), 10_000, messungen)
+    je_tag = [
+        verlauf.km_am(d("2030-01-01") + timedelta(days=i), HEUTE) for i in range(120)
+    ]
+    return k, verlauf, je_tag
+
+
+@pytest.mark.parametrize("saat", range(8))
+def test_p2_eigenschaften_bei_beliebigen_staenden(saat):
+    zufall = random.Random(saat)
+    for _ in range(25):
+        messungen = _zufallsmessungen(zufall)
+        k, verlauf, je_tag = _auswertung(messungen)
+        gut, schlecht = _zaehlende(messungen)
+        assert k.km.fahrleistung_tag is None or k.km.fahrleistung_tag >= 0, messungen
+        assert {
+            h.bezug_id for h in k.hinweise if h.code == "km_nicht_monoton"
+        } == schlecht, messungen
+
+        stichtag = d("2030-01-01") + timedelta(days=zufall.choice((5, 31, 89)))
+        gueltige = verlauf.gueltige(stichtag)
+        reihe = [(p.datum, p.km) for p in gueltige]
+        assert reihe == sorted(reihe), messungen
+        assert [p.km for p in gueltige] == sorted(p.km for p in gueltige), messungen
+        assert {p.id for p in gueltige if p.id is not None} == {
+            p.id for p in messungen if p.id in gut and p.datum <= stichtag
+        }, messungen
+
+        tag = d("2030-01-01") + timedelta(days=zufall.choice((0, 5, 20, 31, 75, 89)))
+        frueher = max([10_000, *(p.km for p in messungen if p.datum < tag)])
+        neu = typen.Messpunkt(tag, zufall.randrange(0, frueher), "mp-neu")
+        k_neu, _, je_tag_neu = _auswertung([*messungen, neu])
+        assert k_neu.km == k.km, (messungen, neu)
+        assert je_tag_neu == je_tag, (messungen, neu)
+        assert hinweis_paare(k_neu.hinweise) == hinweis_paare(k.hinweise) | {
+            ("km_nicht_monoton", neu.id)
+        }, (messungen, neu)
 
 
 def test_gleiches_datum_hoechster_km_als_letzte_messung():
