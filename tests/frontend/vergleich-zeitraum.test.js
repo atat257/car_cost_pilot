@@ -399,4 +399,15 @@ describe("Vergleich mit Zeitraum: Verbrauch und Auswahl", () => {
     expect(gesendet(aufrufe, "haushalt").at(-1)).toEqual({ von: "2025-01-01", bis: "2025-12-31", fahrzeuge: ["f1"] });
     expect(gesendet(aufrufe, "zeitraum").at(-1)).toEqual({ von: "2025-01-01", bis: "2025-12-31" });
   });
+
+  it("test_k1_3 fällt „haushalt“ nach dem Ankreuzen aus, meldet nur die Karte den Fehler", async () => {
+    const haushalt = (msg) => (msg.fahrzeuge ? wirfFehler("unbekannt", "Servertext") : haushaltAntwort());
+    const { sicht, t, aufrufe } = await auf({ antworten: { haushalt } });
+    await klick(haken(sicht, "Alpha"));
+    expect(gesendet(aufrufe, "haushalt").at(-1)).toEqual({ fahrzeuge: ["f1"] });
+    expect(suche(sicht(), '[role="alert"]')).toHaveLength(1);
+    expect(t()).toContain("0,402");
+    expect(t()).not.toContain("39.461,95");
+    expect(t()).not.toContain("Servertext");
+  });
 });
