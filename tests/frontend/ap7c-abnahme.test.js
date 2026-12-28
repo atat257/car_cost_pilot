@@ -119,7 +119,8 @@ describe("AB-32 / AB-45 Umschalter und Diagramm", () => {
     while (abschnitt && !text(abschnitt).includes("Versicherung")) abschnitt = hoch(abschnitt);
     expect(abschnitt, "Abschnitt mit dem Diagramm").toBeTruthy();
     expect(alleElemente(abschnitt).some((e) => e.style?.width), "Balken").toBe(true);
-    expect(suche(abschnitt, "table")).toHaveLength(0);
+    // Die Karte „Jahre im Überblick“ ist eine Tabelle und gehört nicht zum Diagramm.
+    expect(suche(abschnitt, "table").filter((x) => !text(x).includes("Gefahrene km"))).toHaveLength(0);
     const t = text(abschnitt);
     expect(t).toContain("Versicherung");
     expect(t).toMatch(/€|ct/);

@@ -1,9 +1,9 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { verbrauchstext } from "../bausteine/verbrauch.js";
-import { abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, zahl, zustand } from "../format.js";
+import { abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, tagMonat, zahl, zustand } from "../format.js";
 import { betragZuCent } from "../eingabe.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
-import { aktuellerWert, formular, karten } from "../stile.js";
+import { aktuellerWert, formular, karten, tabellen } from "../stile.js";
 import { symbol } from "../symbole.js";
 import "../bausteine/kostenband.js";
 import { kategorieName } from "../bausteine/diagramm.js";
@@ -34,6 +34,7 @@ export class FahrzeugDetail extends DialogeBasis {
   static styles = [
     DialogeBasis.styles,
     karten,
+    tabellen,
     formular,
     aktuellerWert,
     css`
@@ -47,6 +48,13 @@ export class FahrzeugDetail extends DialogeBasis {
       :host([schmal]) .verweise { flex-basis: 100%; }
       .gross { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
       .karte h2 { margin: 0 0 8px; font-size: 14px; }
+      .hinweise { list-style: none; margin: 0; padding: 0; }
+      .jahre th, .jahre td { padding-left: 4px; padding-right: 4px; }
+      .jahre thead th { position: static; }
+      .jahre tbody th { font-weight: 400; text-align: left; }
+      .jahre thead tr > td { border-bottom: 1px solid var(--ccp-rand); }
+      .jahre tbody tr:last-child th { border-bottom: 0; }
+      .jahre small { display: block; }
       .karte .leise, .karte .hinweis { margin: 4px 0; }
       .wertkurz { display: grid; grid-template-columns: max-content max-content; align-items: baseline; gap: 4px 32px; margin: 0; }
       .wertkurz dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -92,9 +100,10 @@ export class FahrzeugDetail extends DialogeBasis {
       });
     if (r.finanzdetails) {
       bereich("verlauf", () => this.api.verlauf(f.id));
-      bereich("kalenderjahre", () => this.api.kalenderjahre(f.id));
       if (istKauf(f)) bereich("restwerte", () => this.api.restwerte(f.id));
     }
+    // Die Kalenderjahre braucht „Jahre im Überblick“ mit jedem Recht an den Kennzahlen.
+    bereich("kalenderjahre", () => this.api.kalenderjahre(f.id));
     if (!istElektro(f)) bereich("tankungen", () => this.api.tankungen(f.id));
     if (laedtStrom(f)) {
       // Ladungen und die je Ladung errechneten Werte zusammen; fällt eines aus, fehlt nur dieser Bereich.
@@ -107,6 +116,10 @@ export class FahrzeugDetail extends DialogeBasis {
     }
     this._ladeFoto(f.id, nr);
     const k = await this.api.kennzahlen(f.id).catch(() => null);
+    // Hinweise auf Kostenposten brauchen deren Datum.
+    if (k?.hinweise.some((h) => h.code === "km_nicht_monoton" || h.code === "einnahme_positiv")) {
+      bereich("posten", () => this.api.kostenposten(f.id));
+    }
     return { fahrzeug: f, k };
   }
 
@@ -176,6 +189,7 @@ export class FahrzeugDetail extends DialogeBasis {
     return html`${this.meldungHtml()}
       <div class="raster">
         <section class="karte ganz">${this._kennzahlen(f, k)}</section>
+        ${this._hinweiskarte(k)}
         ${k?.kosten ? html`<section class="karte ganz">${this._kmKosten(f, k)}</section>` : nothing}
         ${fin ? html`<section class="karte">${this._kmVerlauf(f)}</section>` : nothing}
         ${fin ? html`<section class="karte">${this._jahre()}</section>` : nothing}
@@ -183,6 +197,7 @@ export class FahrzeugDetail extends DialogeBasis {
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
         ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev")}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
+        <section class="karte ganz">${this._jahresueberblick(f)}</section>
         ${fin && kauf ? html`<section class="karte ganz">${this._wert(f, k)}</section>` : nothing}
         <section class="karte ganz">${this._daten_block(f, k)}</section>
       </div>
@@ -219,9 +234,104 @@ export class FahrzeugDetail extends DialogeBasis {
       const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
       zeilen.push(this._kz(t.km_vereinbart, km(f.besitz.vereinbarte_laufleistung_km, this.sprache), `km ${bezug}`.trim()));
     }
-    const kmUngueltig = k.hinweise.some((h) => h.code === "ladung_km_ungueltig");
-    return html`<dl class="kennzahlen">${zeilen}</dl>
-      ${kmUngueltig ? html`<p class="hinweis">${t.ladung_km_ungueltig}</p>` : nothing}`;
+    return html`<dl class="kennzahlen">${zeilen}</dl>`;
+  }
+
+  // ---- Hinweise ----
+  /** Datum des Eintrags, auf den sich ein Hinweis bezieht; ohne Fundstelle null. */
+  _bezug(ref) {
+    const quellen = [
+      ["tankungen", "tankung", "zeitpunkt"],
+      ["ladungen", "ladung", "start"],
+      ["posten", "posten", "datum"],
+      ["restwerte", "wert", "datum"],
+    ];
+    // Die Kennungen gelten je Tabelle; der Code grenzt ein, welche Quelle gemeint sein kann.
+    for (const [bereich, art, feld] of quellen.filter(([, art]) => ref.arten.includes(art))) {
+      const eintrag = this._b[bereich]?.w?.eintraege.find((e) => e.id === ref.id);
+      if (eintrag) return this.t.hinweis_bezug[art].replace("{datum}", datum(eintrag[feld].slice(0, 10), this.sprache));
+    }
+    return null;
+  }
+
+  /** Hinweise, die nicht schon an ihrer eigenen Stelle stehen, ab dem vierten je Art zusammengefasst. */
+  _hinweiskarte(k) {
+    const t = this.t;
+    const woanders = ["restwert_fehlt", "restwert_veraltet", "ladungen_fehlen", "nachzahlung_nicht_berechnet"];
+    const arten = {
+      km_nicht_monoton: ["tankung", "ladung", "posten"],
+      einnahme_positiv: ["posten"],
+      fremdwaehrung_abweichung: ["tankung"],
+      tankung_vor_referenz: ["tankung"],
+      segment_km_ungueltig: ["tankung"],
+      ladung_km_ungueltig: ["ladung"],
+      restwert_ignoriert: ["wert"],
+      restwert_doppelt: ["wert"],
+    };
+    const gruppen = new Map();
+    for (const h of k?.hinweise ?? []) {
+      if (woanders.includes(h.code)) continue;
+      if (!gruppen.has(h.code)) gruppen.set(h.code, []);
+      gruppen.get(h.code).push(h);
+    }
+    if (!gruppen.size) return nothing;
+    const zeilen = [...gruppen].flatMap(([code, liste]) => {
+      const einzeln = liste.slice(0, 3).map((h) => {
+        const bezug = arten[code] ? this._bezug({ arten: arten[code], id: h.bezug_id }) : null;
+        return bezug ? `${bezug}: ${t.hinweis[code]}` : t.hinweis[code];
+      });
+      if (liste.length > 3) einzeln.push(`${t.hinweis[code]} (${t.hinweis_weitere.replace("{n}", liste.length - 3)})`);
+      return einzeln;
+    });
+    return html`<section class="karte ganz">
+      <h2>${t.hinweise_titel}</h2>
+      <ul class="hinweise">${zeilen.map((z) => html`<li class="hinweis">${z}</li>`)}</ul>
+    </section>`;
+  }
+
+  // ---- Jahre im Überblick ----
+  _jahresueberblick(f) {
+    const t = this.t;
+    const s = this.sprache;
+    return this._bereich(t.jahre_titel, "kalenderjahre", (w) => {
+      const jahre = [...w.eintraege].sort((a, b) => a.jahr - b.jahr).slice(this.schmal ? -3 : -5);
+      if (!jahre.length) return this._leer(t.jahre_titel, t.keine_daten_bereich);
+      const zahlen = (x, stellen, teiler = 1) => (x === null || x === undefined ? "–" : dezimal(x / teiler, stellen, stellen, s));
+      const verbrauch = (name, wert) => ({ name, wert });
+      const einheit = mengeneinheit(f.kraftstoffart);
+      let zeilen;
+      if (istElektro(f)) {
+        zeilen = [verbrauch(t.jahre_verbrauch.replace("{einheit}", "kWh"), (j) => zahlen(j.real_kwh_100km, 1))];
+      } else if (f.antrieb === "phev") {
+        zeilen = [
+          verbrauch(t.jahre_kraftstoff.replace("{einheit}", einheit), (j) => zahlen(j.mix?.l_100km ?? j.real_l_100km, 1)),
+          verbrauch(t.jahre_strom, (j) => (j.mix?.kwh_100km == null ? "–" : html`<span aria-hidden="true">≈ </span><span class="nur-leser">${t.naeherung} </span>${zahlen(j.mix.kwh_100km, 1)}`)),
+        ];
+      } else {
+        zeilen = [verbrauch(t.jahre_verbrauch.replace("{einheit}", einheit), (j) => zahlen(j.real_l_100km, 2))];
+      }
+      zeilen.unshift({ name: t.jahre_km, wert: (j) => zahlen(j.km, 0) });
+      if (this.rechte?.finanzdetails) {
+        zeilen.push(
+          { name: t.jahre_energie, wert: (j) => zahlen(j.energie_cent, 2, 100) },
+          { name: t.jahre_gesamt, wert: (j) => zahlen(j.gesamt_cent, 2, 100) },
+          { name: t.jahre_ct, wert: (j) => zahlen(j.je_km, 1) },
+          { name: t.jahre_monat, wert: (j) => zahlen(j.je_monat, 2, 100) },
+        );
+      }
+      // Angebrochene Jahre nennen ihren ersten oder letzten Tag.
+      const rand = (j) => {
+        if (!j.von.endsWith("-01-01")) return `${t.ab_datum} ${tagMonat(j.von, s)}`;
+        return j.bis.endsWith("-12-31") ? nothing : `${t.bis_datum} ${tagMonat(j.bis, s)}`;
+      };
+      return html`<h2 class="abschnitt">${t.jahre_titel}</h2>
+        <div class="rollt"><table class="jahre">
+          <thead><tr><td></td>${jahre.map((j) => html`<th class="r" scope="col">${j.jahr}<small>${rand(j)}</small></th>`)}</tr></thead>
+          <tbody>
+            ${zeilen.map((z) => html`<tr><th scope="row">${z.name}</th>${jahre.map((j) => html`<td class="r">${z.wert(j)}</td>`)}</tr>`)}
+          </tbody>
+        </table></div>`;
+    });
   }
 
   /** Bordcomputer beim Elektrofahrzeug: Mittel der abgedeckten Abschnitte und Abweichung zur Ladung. */
@@ -245,7 +355,7 @@ export class FahrzeugDetail extends DialogeBasis {
   _kmKosten(f, k) {
     const t = this.t;
     const hinweise = k.hinweise
-      .map((h) => ({ restwert_fehlt: t.ohne_wertverlust_fehlt, nachzahlung_nicht_berechnet: t.en_ohne_nachzahlung, ladungen_fehlen: t.ladungen_fehlen })[h.code])
+      .map((h) => ({ restwert_fehlt: t.hinweis.restwert_fehlt, nachzahlung_nicht_berechnet: t.hinweis.nachzahlung_nicht_berechnet, ladungen_fehlen: t.hinweis.ladungen_fehlen })[h.code])
       .filter(Boolean);
     return html`<ccp-kostenband
       .sprache=${this.sprache}
@@ -436,7 +546,7 @@ export class FahrzeugDetail extends DialogeBasis {
       </dl>
       ${verkauft ? html`<p class="leise">${t.verkauft_am} ${datum(f.besitz.ende, this.sprache)}</p>` : nothing}
       ${ohneEintrag ? html`<p class="leise">${t.kein_wert}</p>` : nothing}
-      ${veraltet ? html`<p class="hinweis">${t.wert_veraltet}</p>` : nothing}
+      ${veraltet ? html`<p class="hinweis">${t.hinweis.restwert_veraltet}</p>` : nothing}
       ${e === undefined ? html`<p class="leise">${t.laedt}</p>` : nothing}
       ${e?.fehler ? html`<p class="meldung fehler" role="alert">${t.bereich_fehler}</p>` : nothing}
       <div class="wertfuss">
@@ -461,7 +571,7 @@ export class FahrzeugDetail extends DialogeBasis {
     return html`<ccp-diagramm
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
-      .konfig=${{ art: "linien", titel: t.wertverlauf, kopf: t.datum, einheit: "€", stellen: 0, punkte, reihen, ohneTabelle: true }}
+      .konfig=${{ art: "linien", titel: t.wertverlauf, kopf: t.datum, einheit: "€", stellen: 0, punkte, reihen, ohneTabelle: true, ohneTitel: true }}
     ></ccp-diagramm>`;
   }
 

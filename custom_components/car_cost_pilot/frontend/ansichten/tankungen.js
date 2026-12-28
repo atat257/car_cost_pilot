@@ -505,7 +505,7 @@ export class Tankungen extends DialogeBasis {
     return html`<div class="werkzeuge">
         ${this.fahrzeugFest
           ? nothing
-          : fahrzeugwahl({ fahrzeuge, gewaehlt: this._wahl, bei: (id) => this._waehleNutzer(id), t, heute: this.heute })}
+          : fahrzeugwahl({ fahrzeuge, gewaehlt: this._wahl, bei: (id) => this._waehleNutzer(id), t, heute: this.heute, sprache: this.sprache, kompakt: true })}
         ${fahrzeug && tanken && laden
           ? umschaltgruppe({
               eintraege: [

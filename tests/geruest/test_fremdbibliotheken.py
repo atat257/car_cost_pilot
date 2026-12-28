@@ -1,4 +1,4 @@
-"""Eingebettete Fremdbibliotheken Lit und uPlot (Architektur §4, §6.5; S12).
+"""Eingebettete Fremdbibliothek Lit (Architektur §4, §6.5; S12).
 
 Feste Versionen, Lizenzdateien, SHA-256-Prüfsummen mit automatischem Test, kein CDN.
 Die Prüfsummen stehen in `frontend/vendor/SHA256SUMS` im Format von `sha256sum`
@@ -72,7 +72,7 @@ def abweichungen(verzeichnis: Path) -> list[str]:
 # Prüfsummentest der eingebetteten Bibliotheken
 
 
-@pytest.mark.parametrize("bibliothek", ["lit", "uplot"])
+@pytest.mark.parametrize("bibliothek", ["lit"])
 def test_bibliothek_mit_lizenzdatei_eingebettet(bibliothek):
     ordner = VENDOR / bibliothek
     namen = [pfad.name.upper() for pfad in ordner.rglob("*") if pfad.is_file()]
@@ -125,6 +125,31 @@ def test_keine_externen_quellen_in_der_oberflaeche():
 )
 def test_erkennung_von_modulangaben(quelltext, angaben):
     assert MODULANGABE.findall(quelltext) == angaben
+
+
+# uPlot ist entfernt
+
+
+def test_p11_uplot_ist_vollstaendig_entfernt():
+    """Keine Datei, keine Prüfsumme und keine Nennung in ausgelieferten Texten."""
+    assert not (VENDOR / "uplot").exists()
+    ausgeliefert = [
+        pfad
+        for pfad in (WURZEL / "custom_components").rglob("*")
+        if pfad.is_file() and "__pycache__" not in pfad.parts
+    ]
+    ausgeliefert += [
+        pfad
+        for muster in ("README*.md", "LICENSE*", "NOTICE*")
+        for pfad in WURZEL.glob(muster)
+    ]
+    assert ausgeliefert
+    treffer = [
+        pfad.relative_to(WURZEL).as_posix()
+        for pfad in ausgeliefert
+        if "uplot" in pfad.name.lower() or b"uplot" in pfad.read_bytes().lower()
+    ]
+    assert treffer == []
 
 
 # Der Prüfsummentest erkennt Veränderungen (erfundene Dateien)

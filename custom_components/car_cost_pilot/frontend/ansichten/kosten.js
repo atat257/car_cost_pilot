@@ -376,7 +376,7 @@ export class Kosten extends DialogeBasis {
     return html`<div class="werkzeuge">
         ${this.fahrzeugFest
           ? nothing
-          : fahrzeugwahl({ fahrzeuge: waehlbar, gewaehlt: this._wahl, bei: (id) => this._waehleNutzer(id), t, heute: this.heute })}
+          : fahrzeugwahl({ fahrzeuge: waehlbar, gewaehlt: this._wahl, bei: (id) => this._waehleNutzer(id), t, heute: this.heute, sprache: this.sprache, kompakt: true })}
         <ccp-auswahlfeld
           art="auswahl"
           kompakt

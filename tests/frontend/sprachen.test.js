@@ -160,3 +160,15 @@ describe("P25 Formate folgen der Sprache", () => {
     expect(datum("2026-03-05", "en")).toContain("Mar 5, 2026");
   });
 });
+
+describe("Texte der Hinweise", () => {
+  const quelle = fs.readFileSync(path.join(FRONTEND, "..", "kern", "daten", "berechtigung.py"), "utf-8");
+  const block = quelle.slice(quelle.indexOf("HINWEIS_ANFORDERUNGEN:")).split(/^\)/m)[0];
+  const codes = [...block.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+
+  it("test_p09 alle vierzehn Kennungen der Liste haben in jeder Sprache einen eigenen Text", () => {
+    expect(codes).toHaveLength(14);
+    const fehlend = codes.filter((c) => !de[`hinweis.${c}`] || !en[`hinweis.${c}`] || de[`hinweis.${c}`] === en[`hinweis.${c}`]);
+    expect(fehlend).toEqual([]);
+  });
+});

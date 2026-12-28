@@ -336,12 +336,8 @@ def _kalenderjahre(werte: Iterable[Mapping[str, Any]], rechte: Rechte) -> list[d
     return [_ohne(jahr, weg) for jahr in werte]
 
 
-def _haushalt(werte: Mapping[str, Any], rechte: Rechte) -> dict:
-    fahrzeuge = [
-        {**eintrag, "kennzahlen": _kennzahlen(eintrag["kennzahlen"], rechte)}
-        for eintrag in werte["fahrzeuge"]
-    ]
-    return {**werte, "fahrzeuge": fahrzeuge}
+def _abbildung(werte: Mapping[str, Any], rechte: Rechte) -> dict:
+    return dict(werte)
 
 
 _ERGEBNISFILTER = MappingProxyType(
@@ -352,7 +348,7 @@ _ERGEBNISFILTER = MappingProxyType(
         "ladungsliste": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeilen),
         "verlauf": (Anforderung.FINANZDETAILS, _zeilen),
         "kalenderjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
-        "haushalt": (Anforderung.FINANZDETAILS, _haushalt),
+        "haushalt": (Anforderung.FINANZDETAILS, _abbildung),
     }
 )
 

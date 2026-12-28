@@ -1,5 +1,7 @@
 """Befehle für Ladungen, AdBlue, Sorte und Bezugsweg (AP07c-K2 A2, A3, A5)."""
 
+import itertools
+
 import pytest
 
 from custom_components.car_cost_pilot.kern.daten import zugriff
@@ -10,8 +12,10 @@ from .hilfen_ws import (
     ELEKTRO,
     FAHRZEUG,
     NAMEN,
+    Abweichungen,
     anlegen,
     darf,
+    ergebnis,
     ladung,
     regel,
     tankung,
@@ -157,28 +161,51 @@ async def test_p4_ladestand_gilt_fuer_den_stand_nach_der_aenderung(umgebung):
     assert await umgebung.dump() == vorher
 
 
-@pytest.mark.parametrize("fremd", [False, True], ids=["eigene", "fremde"])
-@pytest.mark.parametrize("profil", NAMEN)
-async def test_p4_loeschen_hat_die_rechte_der_tankungen(umgebung, profil, fremd):
-    benzin = await _fahrzeug(umgebung, FAHRZEUG | {"name": "Benzin Vier"})
-    elektrisch = await _fahrzeug(umgebung)
-    darf_erfassen = darf(profil, "ladung_loeschen")
-    anleger = profil if darf_erfassen and not fremd else "admin"
-    if profil == "admin" and fremd:
-        anleger = "erfassen"
-    geladen = await _neu(umgebung, elektrisch, anleger)
-    getankt = await umgebung.ok(
-        "tankung_speichern", anleger, werte=tankung(benzin, "2025-07-01", 500)
-    )
-    wie_tanken = await umgebung.ws(profil, "tankung_loeschen", eintrag_id=getankt["id"])
-    antwort = await umgebung.ws(profil, "ladung_loeschen", eintrag_id=geladen["id"])
-    assert antwort["success"] == wie_tanken["success"], antwort
-    if not darf_erfassen:
-        assert antwort["error"]["code"] == "unauthorized"
-    if not fremd:
-        assert antwort["success"] == darf_erfassen
-    geloescht = (await umgebung.lesen("ladung", geladen["id"]))["geloescht_am"]
-    assert (geloescht is not None) == antwort["success"]
+async def test_p4_loeschen_hat_die_rechte_der_tankungen(umgebung):
+    abweichungen = Abweichungen()
+    for profil, fremd in itertools.product(NAMEN, (False, True)):
+        benutzer = f"{profil}, {'fremde' if fremd else 'eigene'} Belege"
+        with abweichungen.fall("ladung_loeschen", benutzer):
+            namen = {"name": f"Wagen {profil} {int(fremd)}"}
+            benzin = await _fahrzeug(umgebung, FAHRZEUG | namen)
+            namen = {"name": f"Stromer {profil} {int(fremd)}"}
+            elektrisch = await _fahrzeug(umgebung, ELEKTRO | namen)
+            darf_erfassen = darf(profil, "ladung_loeschen")
+            anleger = profil if darf_erfassen and not fremd else "admin"
+            if profil == "admin" and fremd:
+                anleger = "erfassen"
+            geladen = await _neu(umgebung, elektrisch, anleger)
+            getankt = await umgebung.ok(
+                "tankung_speichern", anleger, werte=tankung(benzin, "2025-07-01", 500)
+            )
+            wie_tanken = await umgebung.ws(
+                profil, "tankung_loeschen", eintrag_id=getankt["id"]
+            )
+            antwort = await umgebung.ws(
+                profil, "ladung_loeschen", eintrag_id=geladen["id"]
+            )
+            abweichungen.pruefe(
+                "ladung_loeschen wie tankung_loeschen",
+                benutzer,
+                wie_tanken["success"],
+                antwort["success"],
+            )
+            if not darf_erfassen:
+                abweichungen.pruefe(
+                    "ladung_loeschen", benutzer, "unauthorized", ergebnis(antwort)
+                )
+            if not fremd:
+                abweichungen.pruefe(
+                    "ladung_loeschen", benutzer, darf_erfassen, antwort["success"]
+                )
+            zeile = await umgebung.lesen("ladung", geladen["id"])
+            abweichungen.pruefe(
+                "ladung_loeschen (Zeile gelöscht)",
+                benutzer,
+                antwort["success"],
+                zeile["geloescht_am"] is not None,
+            )
+    abweichungen.melden()
 
 
 @pytest.mark.parametrize(
@@ -327,16 +354,6 @@ async def test_p4_adblue_abgelehnt_speichert_nichts(umgebung, werte, abweichung)
     fehler = await umgebung.fehler("adblue_speichern", **_adblue(fz, **abweichung))
     assert fehler["code"] in ABGELEHNT, fehler
     assert _belege(await umgebung.dump()) == vorher
-
-
-@pytest.mark.parametrize("befehl", ["adblue_speichern", "ladungen", "ladung_speichern"])
-@pytest.mark.parametrize("profil", NAMEN)
-async def test_p4_rechtematrix(umgebung, profil, befehl):
-    daten = await umgebung.eingabe(befehl, profil)
-    antwort = await umgebung.ws(profil, befehl, **daten)
-    assert antwort["success"] == darf(profil, befehl), antwort.get("error")
-    if not antwort["success"]:
-        assert antwort["error"]["code"] == "unauthorized"
 
 
 # ---------------------------------------------------------------------- Sorte

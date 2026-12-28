@@ -365,6 +365,9 @@ class Jahreswerte:
     je_monat: Decimal
     liter_ml: int
     real_l_100km: Decimal | None
+    geladen_wh: int
+    real_kwh_100km: Decimal | None
+    mix: Mischwerte | None
 
 
 @dataclass(frozen=True, slots=True)

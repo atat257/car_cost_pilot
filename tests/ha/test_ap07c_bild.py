@@ -22,20 +22,12 @@ from .hilfen_ha import kontext
 from .hilfen_ws import (
     BESITZ,
     FEHLENDE_ID,
-    PROFILE,
     Umgebung,
     benutzer_anlegen,
-    darf,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
 PRAEFIX = "data:image/jpeg;base64,"
-BEFEHLE_BILD = [
-    "fahrzeugbilder_klein",
-    "fahrzeugbild",
-    "fahrzeugbild_speichern",
-    "fahrzeugbild_loeschen",
-]
 
 
 def _paar(breite=640, hoehe=480, **kw) -> dict:
@@ -238,20 +230,6 @@ async def test_p26_seitenverhaeltnis_innerhalb_der_toleranz(umgebung):
 
 
 # --------------------------------------------------------- Rechte, Papierkorb, Löschen
-@pytest.mark.parametrize("befehl", BEFEHLE_BILD)
-@pytest.mark.parametrize("profil", list(PROFILE))
-async def test_p26_rechtematrix(umgebung, befehl, profil):
-    if befehl in ("fahrzeugbild", "fahrzeugbild_loeschen"):
-        await _speichern(umgebung)
-    eingabe = await umgebung.eingabe(befehl, profil)
-    vorher = await umgebung.dump()
-    if darf(profil, befehl):
-        await umgebung.ok(befehl, profil, **eingabe)
-    else:
-        await umgebung.erwarte("unauthorized", befehl, profil, **eingabe)
-        assert await umgebung.dump() == vorher
-
-
 async def test_p26_unberechtigt_vor_pruefung_der_eingabe(umgebung):
     await umgebung.erwarte(
         "unauthorized",
@@ -395,33 +373,7 @@ async def test_p26_import_mit_ungueltigem_bild_abgelehnt(leer, bild):
     assert await umgebung.dump() == vorher
 
 
-# --------------------------------------------- P27: Rechte der Verwaltungsbefehle
-VERWALTUNG = [
-    "fahrzeug_speichern",
-    "fahrzeug_loeschen",
-    "besitz_speichern",
-    "besitz_loeschen",
-    "regel_speichern",
-    "regel_loeschen",
-    "papierkorb",
-    "papierkorb_wiederherstellen",
-    "papierkorb_endgueltig_loeschen",
-    "berechtigungen",
-    "berechtigung_speichern",
-    "berechtigung_entfernen",
-    "protokoll",
-]
-
-
-@pytest.mark.parametrize("befehl", VERWALTUNG)
-@pytest.mark.parametrize("profil", ["erfassen", "finanz", "beide", "ohne"])
-async def test_p27_nur_admin_und_vor_der_eingabepruefung(umgebung, befehl, profil):
-    vorher = await umgebung.dump()
-    await umgebung.erwarte("unauthorized", befehl, profil)
-    await umgebung.erwarte("unauthorized", befehl, profil, unsinn=1)
-    assert await umgebung.dump() == vorher
-
-
+# ---------------------------------------------------------------- P27: Regelfelder
 async def test_p27_regel_erzeugt_bis_nur_null_oder_server(umgebung):
     regel_id = umgebung.ids["regel_a"]
     await umgebung.ok(

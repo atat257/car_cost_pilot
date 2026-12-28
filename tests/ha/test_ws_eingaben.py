@@ -7,6 +7,8 @@ import pytest
 from .hilfen_ws import (
     BEFEHLE,
     FEHLENDE_ID,
+    Abweichungen,
+    ergebnis,
     tankung,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
@@ -19,15 +21,23 @@ def _ungueltig(fehler: dict, feld: str) -> None:
     assert fehler["message"] == f"Ungültige Eingabe: {feld}."
 
 
-@pytest.mark.parametrize("befehl", list(BEFEHLE))
-async def test_unbekannter_schluessel(umgebung, befehl):
-    eingabe = await umgebung.eingabe(befehl, "admin")
-    vorher = await umgebung.dump()
-    fehler = await umgebung.fehler(befehl, **eingabe, unbekannt_x=WERT)
-    assert fehler["code"] == "invalid_format"
-    assert fehler["message"].startswith("Ungültige Eingabe: ")
-    assert WERT not in fehler["message"]
-    assert await umgebung.dump() == vorher
+async def test_unbekannter_schluessel(umgebung):
+    abweichungen = Abweichungen()
+    for befehl in BEFEHLE:
+        with abweichungen.fall(befehl, "admin"):
+            eingabe = await umgebung.eingabe(befehl, "admin")
+            vorher = await umgebung.dump()
+            antwort = await umgebung.ws("admin", befehl, **eingabe, unbekannt_x=WERT)
+            abweichungen.pruefe(befehl, "admin", "invalid_format", ergebnis(antwort))
+            meldung = antwort.get("error", {}).get("message", "")
+            abweichungen.pruefe(
+                befehl,
+                "admin",
+                (True, False),
+                (meldung.startswith("Ungültige Eingabe: "), WERT in meldung),
+            )
+            abweichungen.pruefe(befehl, "admin", True, await umgebung.dump() == vorher)
+    abweichungen.melden()
 
 
 @pytest.mark.parametrize("schluessel", ["vorgang", "art", "quelle", "erstellt_von"])

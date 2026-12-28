@@ -18,7 +18,9 @@ from .hilfen_ha import DOMAIN, als_json, offene_hinweise
 from .hilfen_ws import (
     BEFEHLE,
     TEXTE,
+    Abweichungen,
     Zaehler,
+    ergebnis,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
@@ -57,19 +59,31 @@ async def pause(umgebung):
         await backup.async_post_backup(umgebung.hass)
 
 
-@pytest.mark.parametrize("befehl", list(BEFEHLE))
-async def test_befehle_antworten_sofort(umgebung, pause, monkeypatch, befehl):
-    eingabe = await umgebung.eingabe(befehl, "admin")
+async def test_befehle_antworten_sofort(umgebung, pause, monkeypatch):
+    abweichungen = Abweichungen()
+    eingaben = {}
+    for befehl in BEFEHLE:
+        with abweichungen.fall(befehl, "admin"):
+            eingaben[befehl] = await umgebung.eingabe(befehl, "admin")
     for profil in PROFILE:
         await umgebung.client(profil)
     await pause()
     zaehler = Zaehler(monkeypatch)
-    for profil in PROFILE:
-        if befehl == "rechte" and profil == "admin":
-            assert (await umgebung.ok("rechte"))["admin"] is True
-        else:
-            await umgebung.erwarte("sicherung_laeuft", befehl, profil, **eingabe)
-    assert zaehler.anzahl == 0
+    for befehl, eingabe in eingaben.items():
+        for profil in PROFILE:
+            with abweichungen.fall(befehl, profil):
+                zaehler.anzahl = 0
+                if befehl == "rechte" and profil == "admin":
+                    antwort = await umgebung.ws(profil, befehl)
+                    admin = (antwort.get("result") or {}).get("admin")
+                    abweichungen.pruefe(befehl, profil, True, admin)
+                else:
+                    antwort = await umgebung.ws(profil, befehl, **eingabe)
+                    abweichungen.pruefe(
+                        befehl, profil, "sicherung_laeuft", ergebnis(antwort)
+                    )
+                abweichungen.pruefe(befehl, profil, 0, zaehler.anzahl)
+    abweichungen.melden()
 
 
 async def test_nach_der_sicherung_wieder_bedienbar(umgebung, pause):

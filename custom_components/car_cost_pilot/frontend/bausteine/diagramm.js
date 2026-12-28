@@ -1,5 +1,5 @@
 // Eigene SVG-Diagramme: Linien und gestapelte Säulen mit Kästchen, Tastatur und Tabelle.
-import { LitElement, css, html, svg } from "../vendor/lit/lit-all.min.js";
+import { LitElement, css, html, nothing, svg } from "../vendor/lit/lit-all.min.js";
 import { achsentext, dezimal } from "../format.js";
 import { detail, grundstile, knoepfe, tabellen } from "../stile.js";
 import { aktiveSprache, uebersetzer } from "../texte.js";
@@ -416,7 +416,7 @@ export class Diagramm extends LitElement {
     const k = this.konfig;
     const b = this._breite;
     return html`<div class="kopf">
-        <h2>${k.titel}</h2>
+        ${k.ohneTitel ? nothing : html`<h2>${k.titel}</h2>`}
         <div class="steuerung">
           <slot name="bedienung"></slot>
           ${k.ohneTabelle

@@ -20,7 +20,7 @@ from ..kern.daten.test_migration_ap07c_k2 import SCHEMA_V4
 from ..kern.daten.test_migration_ap07d import SCHEMA_V5
 from ..kern.daten.test_migration_fuellstand import FAHRZEUG_A, altbestand_anlegen
 from .hilfen_ha import db_pfad, gesamter_logtext, roh, zeilen_der_integration
-from .hilfen_ws import Umgebung, umgebung_fixture  # noqa: F401
+from .hilfen_ws import Abweichungen, Umgebung, ergebnis, umgebung_fixture  # noqa: F401
 
 SCHREIBEND = (
     "_speichern",
@@ -65,15 +65,19 @@ async def altbestand(request, hass, hass_ws_client):
     await umgebung.schliessen()
 
 
-@pytest.mark.parametrize("befehl", LESEND)
-async def test_lesender_befehl_auf_migriertem_bestand(altbestand, befehl):
+async def test_lesender_befehl_auf_migriertem_bestand(altbestand):
     assert await roh(altbestand.hass, "PRAGMA user_version") == [
         (SCHRITTE[-1].version,)
     ]
-    eingabe = await altbestand.eingabe(befehl, "admin")
-    if befehl == "vergleich":
-        eingabe = {"fahrzeug_ids": [FAHRZEUG_A]}
-    await altbestand.ok(befehl, **eingabe)
+    abweichungen = Abweichungen()
+    for befehl in LESEND:
+        with abweichungen.fall(befehl, "admin"):
+            eingabe = await altbestand.eingabe(befehl, "admin")
+            if befehl == "vergleich":
+                eingabe = {"fahrzeug_ids": [FAHRZEUG_A]}
+            antwort = await altbestand.ws("admin", befehl, **eingabe)
+            abweichungen.pruefe(befehl, "admin", "ok", ergebnis(antwort))
+    abweichungen.melden()
 
 
 @pytest.mark.parametrize(

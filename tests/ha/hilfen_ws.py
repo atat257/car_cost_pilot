@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from contextlib import contextmanager
 
 import pytest
 from homeassistant.auth.const import GROUP_ID_ADMIN, GROUP_ID_USER
@@ -87,6 +88,7 @@ BEFEHLE = {
     "tankungsliste": "belege_lesen",
     "ladungsliste": "belege_lesen",
     "vergleich": "kennzahlen_lesen",
+    "haushalt": "haushalt_lesen",
     "kalenderjahre": "kennzahlen_lesen",
     "einstellungen": "einstellungen_verwalten",
     "einstellungen_speichern": "einstellungen_verwalten",
@@ -134,6 +136,7 @@ def darf(profil: str, befehl: str) -> bool:
         "offene_posten_bestaetigen": erfassen and finanz,
         "finanzstammdaten_lesen": finanz,
         "kosten_lesen": finanz,
+        "haushalt_lesen": finanz,
     }.get(BEFEHLE[befehl], verwalten)
 
 
@@ -307,6 +310,49 @@ def dump(v) -> dict[str, list]:
     }
 
 
+def ergebnis(antwort: dict) -> str:
+    """Kurzform einer Antwort: „ok“ oder der Fehlercode.
+
+    Bei Codes mit festem Text gehört auch die Meldung zur Aussage.
+    """
+    if antwort["success"]:
+        return "ok"
+    fehler = antwort["error"]
+    code = fehler["code"]
+    if code in TEXTE and fehler["message"] != TEXTE[code]:
+        return f"{code} mit Meldung {fehler['message']!r}"
+    return code
+
+
+class Abweichungen:
+    """Sammelt die Abweichungen vieler Fälle und meldet am Ende alle auf einmal."""
+
+    def __init__(self) -> None:
+        self.meldungen: list[str] = []
+
+    def pruefe(self, befehl: str, benutzer: str, erwartet, tatsaechlich) -> None:
+        if erwartet != tatsaechlich:
+            self.meldungen.append(
+                f"{befehl} / {benutzer}: erwartet {erwartet!r}, "
+                f"tatsächlich {tatsaechlich!r}"
+            )
+
+    @contextmanager
+    def fall(self, befehl: str, benutzer: str):
+        """Ein Abbruch in einem Fall wird vermerkt, die übrigen Fälle laufen weiter."""
+        try:
+            yield
+        except Exception as fehler:
+            self.meldungen.append(
+                f"{befehl} / {benutzer}: Abbruch {type(fehler).__name__}: {fehler}"
+            )
+
+    def melden(self) -> None:
+        if self.meldungen:
+            kopf = f"{len(self.meldungen)} Abweichung(en):"
+            raise AssertionError("\n".join([kopf, *self.meldungen]))
+
+
 class Umgebung:
     """Eingerichtete Integration mit Benutzern je Profil und Grunddaten."""
 
@@ -367,7 +413,13 @@ class Umgebung:
     async def ws(self, profil: str, befehl: str, /, **daten) -> dict:
         client = await self.client(profil)
         await client.send_json_auto_id({"type": PRAEFIX + befehl, **daten})
-        return await asyncio.wait_for(client.receive_json(), ZEITLIMIT)
+        try:
+            return await asyncio.wait_for(client.receive_json(), ZEITLIMIT)
+        except TimeoutError:
+            # Eine verspätete Antwort darf nicht dem nächsten Fall zugeordnet werden.
+            del self._clients[profil]
+            await client.close()
+            raise
 
     async def ok(self, befehl: str, /, profil: str = "admin", **daten):
         antwort = await self.ws(profil, befehl, **daten)

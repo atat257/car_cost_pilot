@@ -37,6 +37,7 @@
    {"id": "cde1edcd-6823-58e9-ad19-3bbd47c711cc", "fahrzeug_id": "294704d7-8a98-53c7-bc78-2f9297171500", "datum": "2026-10-31", "wert_cent": 1390000, "quelle_art": "schaetzung", "km": null},
    {"id": "5993e2b3-4e95-529a-9aa6-b45fe6abb9d4", "fahrzeug_id": "77fdb054-a0af-591f-afb2-ab69fd1d646b", "datum": "2026-06-30", "wert_cent": 3080000, "quelle_art": "schaetzung", "km": null},
    {"id": "c3b3c6ea-b4a1-5073-a859-e9c61ff823fb", "fahrzeug_id": "77fdb054-a0af-591f-afb2-ab69fd1d646b", "datum": "2026-11-30", "wert_cent": 2930000, "quelle_art": "schaetzung", "km": null},
+   {"id": "1c8deeeb-4c53-5964-996b-38d0f47efc18", "fahrzeug_id": "77fdb054-a0af-591f-afb2-ab69fd1d646b", "datum": "2025-12-20", "wert_cent": 3310000, "quelle_art": "schaetzung", "km": null},
    {"id": "03cc503c-2471-52eb-9352-1166b79a2552", "fahrzeug_id": "175a0d1c-93cc-56e2-9249-f874fbb6a73f", "datum": "2024-03-01", "wert_cent": 760000, "quelle_art": "schaetzung", "km": null}
   ],
   "tankung": [

@@ -221,27 +221,6 @@ async def test_a2_nur_eine_kategorie_aktiv_genuegt(umgebung):
     assert [k["schluessel"] for k in KATEGORIEN_VOLL] == list(SCHLUESSEL_KATEGORIEN)
 
 
-# ------------------------------------------------------------- Pflicht 3: Rechte
-MATRIX = {
-    "auswahllisten": {"admin", "erfassen", "finanz", "beide"},
-    "auswahlliste_speichern": {"admin"},
-    "auswahlwert_umbenennen": {"admin"},
-    "verlauf": {"admin", "finanz", "beide"},
-}
-
-
-@pytest.mark.parametrize("befehl", MATRIX)
-@pytest.mark.parametrize("profil", ["admin", "erfassen", "finanz", "beide", "ohne"])
-async def test_a3_rechtematrix(umgebung, befehl, profil):
-    eingabe = await umgebung.eingabe(befehl, profil)
-    vorher = await umgebung.dump()
-    if profil in MATRIX[befehl]:
-        await umgebung.ok(befehl, profil, **eingabe)
-    else:
-        await umgebung.erwarte("unauthorized", befehl, profil, **eingabe)
-        assert await umgebung.dump() == vorher
-
-
 # ---------------------------------------------------------- Verlauf (A4)
 @pytest.mark.parametrize("profil", ["admin", "finanz", "beide"])
 async def test_a4_verlauf_liefert_eintraege(umgebung, profil):
