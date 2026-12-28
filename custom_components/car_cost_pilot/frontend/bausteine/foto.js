@@ -14,7 +14,10 @@ const mitLeser = (datei) =>
     leser.onerror = () => gescheitert(leser.error);
     leser.readAsArrayBuffer(datei);
   });
-const WEGE = [(datei) => datei.arrayBuffer(), mitLeser];
+const WEGE = [
+  ["arrayBuffer", (datei) => datei.arrayBuffer()],
+  ["FileReader", mitLeser],
+];
 
 /** Entfernt APP1 bis APP15 und COM vor den Bilddaten; der Server nimmt nur Bilder ohne Metadaten an. */
 function ohneMetadaten(daten) {
@@ -54,14 +57,17 @@ async function istHeic(datei) {
  * Holt die Datei vollständig in den Speicher; wirft den Grund (`quelle`, `lesen`).
  * Die Android-WebView liefert Galeriebilder zeitweise erst nach mehreren Versuchen (NotReadableError).
  */
-export async function inSpeicher(datei) {
+export async function inSpeicher(datei, melde = () => {}) {
   if (datei.size > MAX_QUELLE) throw new Error("quelle");
   for (const [i, pause] of PAUSEN.entries()) {
     if (pause) await new Promise((weiter) => setTimeout(weiter, pause));
+    const [zugriff, lies] = WEGE[i % WEGE.length];
     try {
-      return new Blob([await WEGE[i % WEGE.length](datei)], { type: datei.type });
-    } catch {
-      // nächster Versuch
+      const inhalt = new Blob([await lies(datei)], { type: datei.type });
+      melde(`Versuch ${i + 1} (${zugriff}): gelesen`);
+      return inhalt;
+    } catch (err) {
+      melde(`Versuch ${i + 1} (${zugriff}): ${err?.name}`);
     }
   }
   throw new Error("lesen");

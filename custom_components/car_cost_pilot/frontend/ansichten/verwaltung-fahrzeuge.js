@@ -268,7 +268,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     const nr = ++this._fotoNr;
     try {
       this._diagnose(`Einlesen ${nr}: Beginn`);
-      const inhalt = await inSpeicher(datei);
+      const inhalt = await inSpeicher(datei, (z) => this._diagnose(`Einlesen ${nr}: ${z}`));
       const bild = await fotoLesen(inhalt);
       this._diagnose(`Einlesen ${nr}: Ende, ${bild.width}x${bild.height}`);
       this._zeigeZuschnitt(nr, bild, inhalt);
