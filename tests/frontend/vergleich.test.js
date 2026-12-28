@@ -144,10 +144,12 @@ describe("Vergleich: Übersicht", () => {
     for (const teil of ["Fahrzeug", "ct/km", "€/Monat", "€/Jahr", "Fahrleistung", "Verbrauch", "Energie"]) {
       expect(kopf(sicht(), teil), teil).toBeTruthy();
     }
-    expect(t()).not.toContain("Bisher gesamt");
+    for (const teil of ["Bisher gesamt", "99.999,00", "Bisher gefahren", "187.654"]) expect(t()).toContain(teil);
     expect(t()).toContain("19,5 kWh");
     expect(istGewaehlt(linkMitText(el, "Fahrzeuge"))).toBe(true);
-    expect(aufrufe.some((a) => a.type === "car_cost_pilot/haushalt")).toBe(true);
+    const haushalt = aufrufe.filter((a) => a.type === "car_cost_pilot/haushalt");
+    expect(haushalt.length).toBeGreaterThan(0);
+    expect(haushalt.every((a) => a.mit_vergangenen === true)).toBe(true);
   });
 
   it("test_p06 ohne Finanzdetails: nur Fahrzeug, Fahrleistung, Verbrauch, Fahrleistung absteigend, kein Haushalt", async () => {
@@ -155,7 +157,7 @@ describe("Vergleich: Übersicht", () => {
     expect(reihenfolge(t())).toEqual(["Bravo", "Charlie", "Alpha"]);
     for (const teil of ["Fahrzeug", "Fahrleistung", "Verbrauch"]) expect(kopf(sicht(), teil), teil).toBeTruthy();
     for (const teil of ["ct/km", "€/Monat", "€/Jahr", "Energie"]) expect(kopf(sicht(), teil), teil).toBeUndefined();
-    for (const teil of ["Haushalt", "Ohne Wertverlust", "€"]) expect(t()).not.toContain(teil);
+    for (const teil of ["Haushalt", "Bisher gesamt", "Bisher gefahren", "Ohne Wertverlust", "€"]) expect(t()).not.toContain(teil);
     expect(aufrufe.some((a) => a.type === "car_cost_pilot/haushalt")).toBe(false);
   });
 
@@ -207,16 +209,34 @@ describe("Vergleich: Übersicht", () => {
     expect(ohneLeasing.t()).not.toContain(HINWEIS);
   });
 
-  it("test_p06 inaktive Fahrzeuge ein und aus, mit „Bisher gesamt“ und „Bisher gefahren“", async () => {
+  it("test_p06 inaktive Fahrzeuge ein und aus; „Bisher gesamt“ und „Bisher gefahren“ stehen immer", async () => {
     const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO, ECHO] });
+    const immer = ["Bisher gesamt", "99.999,00", "Bisher gefahren", "187.654", "2 aktive Fahrzeuge"];
     expect(t()).not.toContain("Echo");
-    expect(t()).toContain("2 aktive Fahrzeuge");
+    for (const teil of immer) expect(t()).toContain(teil);
     await inaktive(sicht());
-    for (const teil of ["Echo", "Bisher gesamt", "99.999,00", "Bisher gefahren", "187.654", "2 aktive Fahrzeuge"]) {
-      expect(t()).toContain(teil);
+    for (const teil of ["Echo", ...immer]) expect(t()).toContain(teil);
+    await inaktive(sicht());
+    expect(t()).not.toContain("Echo");
+    for (const teil of immer) expect(t()).toContain(teil);
+  });
+
+  it.each([
+    ["Tabelle", false, "tr"],
+    ["Handy", true, "li"],
+  ])("test_p06 %s: nur inaktive Fahrzeuge tragen „Inaktiv“ hinter Name und Beschreibung", async (_n, narrow, element) => {
+    // Golf ist inaktiv und hat keine Kennzahlen („noch nicht berechenbar“).
+    const golf = auto(7, "Golf", {}, { ende: "2025-03-01" });
+    const { sicht } = await auf({ fahrzeuge: [ALPHA, BRAVO, ECHO, golf], narrow });
+    await inaktive(sicht());
+    const reihe = (name) => text(suche(sicht(), element).find((e) => text(e).includes(name)));
+    for (const name of ["Echo", "Golf"]) {
+      const r = reihe(name);
+      expect(r, name).toContain("Inaktiv");
+      expect(r.indexOf("Benzin"), name).toBeGreaterThan(r.indexOf(name));
+      expect(r.indexOf("Inaktiv"), name).toBeGreaterThan(r.indexOf("Benzin"));
     }
-    await inaktive(sicht());
-    for (const teil of ["Echo", "Bisher gesamt", "Bisher gefahren"]) expect(t()).not.toContain(teil);
+    for (const name of ["Alpha", "Bravo"]) expect(reihe(name).toLowerCase(), name).not.toContain("inaktiv");
   });
 
   it("test_p06 Auswahl null bis drei, das vierte ist gesperrt, „Nebeneinander“ ab zwei", async () => {
@@ -392,16 +412,19 @@ describe("Vergleich: fehlende Werte und Handy", () => {
     const antwort = () => ({
       fahrzeuge: [{ fahrzeug_id: "f1", aktiv: true }],
       summe_aktiv: summe(0, 0, 0, 0, 0, { je_monat: leer, je_jahr: leer, fahrleistung_jahr: null }),
-      summe_alle: null,
+      summe_alle: summe(0, 0, 0, 0, 0, { gesamt_cent: null, gesamt_ohne_wertverlust_cent: null, gefahren: null }),
     });
     const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO], antworten: { haushalt: antwort } });
     expect(t()).toContain("1 aktives Fahrzeug");
-    expect(suche(sicht(), "dd").map((d) => text(d).trim().split(" ")[0])).toEqual(["–", "–", "–", "–"]);
+    const werte_ = suche(sicht(), "dd").map((d) => text(d).trim().split(" ")[0]);
+    expect(werte_.length).toBeGreaterThanOrEqual(4);
+    expect(werte_.filter((w) => w !== "–")).toEqual([]);
+    expect(abschnitt(t(), "Bisher gesamt", "Bisher gefahren")).toContain("–");
+    expect(abschnitt(t(), "Bisher gefahren", "1 aktives Fahrzeug")).toContain("–");
   });
 
   it("test_p06 „Ohne Wertverlust“ gilt auch für „Bisher gesamt“", async () => {
     const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO, ECHO] });
-    await inaktive(sicht());
     await klick(knopf(sicht(), "Ohne Wertverlust"));
     expect(t()).toContain("44.444,00");
     expect(t()).not.toContain("99.999,00");
