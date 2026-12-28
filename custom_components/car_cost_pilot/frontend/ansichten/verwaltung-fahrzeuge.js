@@ -3,7 +3,8 @@ import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText, schalterfeld } from "../formular.js";
 import { betragZuCent, dezimalText, kilometer, mengeZuMl } from "../eingabe.js";
 import { betrag, datum, mengeneinheit, zustand } from "../format.js";
-import { fotoVorbereiten } from "../bausteine/foto.js";
+import { fotoLesen, fotoZuschneiden } from "../bausteine/foto.js";
+import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
 
@@ -37,6 +38,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     nurNeu: { attribute: false },
     _besitz: { state: true },
     _aktiv: { state: true },
+    _zuschnitt: { state: true },
   };
 
   static styles = [
@@ -101,6 +103,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._besitz = null;
     this._besitzNeu = null;
     this._aktiv = null;
+    this._zuschnitt = null;
+    this._fotoNr = 0;
   }
 
   async lade() {
@@ -117,6 +121,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._besitz = null;
     this._besitzNeu = null;
     this._aktiv = null;
+    this._zuschnitt = null;
+    this._fotoNr += 1;
     if (offen && this.nurNeu) this.dispatchEvent(new CustomEvent("ccp-fertig"));
   }
 
@@ -128,6 +134,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     const zahl = (n) => (n == null ? "" : String(n));
     this._foto = null;
     this._fotoFehler = null;
+    this._datei = null;
+    this._zuschnitt = null;
+    this._fotoNr += 1;
     this._profilGeaendert = false;
     this._besitz = null;
     this._besitzNeu = null;
@@ -225,12 +234,50 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     ev.target.value = "";
     if (!datei) return;
     this._fotoFehler = null;
+    const nr = ++this._fotoNr;
     try {
-      this._foto = await fotoVorbereiten(datei);
+      this._zeigeZuschnitt(nr, await fotoLesen(datei), datei);
+    } catch (err) {
+      this._fotoFehler = this.t.vw.foto_fehler[err.message];
+    }
+    this.requestUpdate();
+  }
+
+  /** Ein inzwischen überholtes Bild (neue Wahl, anderes Fahrzeug) wird nur freigegeben. */
+  _zeigeZuschnitt(nr, bild, datei) {
+    if (nr !== this._fotoNr) return bild.close();
+    this._zuschnitt = { bild, datei };
+  }
+
+  /** „Ausschnitt ändern“: die in diesem Dialog gewählte Datei, sonst das gespeicherte große Foto. */
+  async _ausschnittAendern(f) {
+    this._fotoFehler = null;
+    const nr = ++this._fotoNr;
+    try {
+      if (this._datei) {
+        this._zeigeZuschnitt(nr, await fotoLesen(this._datei), this._datei);
+      } else {
+        const { gross } = await this.api.fahrzeugbild(f.id);
+        const daten = Uint8Array.from(atob(gross.split(",")[1]), (z) => z.charCodeAt(0));
+        this._zeigeZuschnitt(nr, await createImageBitmap(new Blob([daten], { type: "image/jpeg" })), null);
+      }
+    } catch (err) {
+      this._fotoFehler = this.t.vw.foto_fehler[err.message] ?? this.grundText(err) ?? err.text;
+      if (err.code === "unauthorized") this._meldeFehler(err);
+    }
+    this.requestUpdate();
+  }
+
+  _ausschnittUebernehmen(lage) {
+    const { bild, datei } = this._zuschnitt;
+    try {
+      this._foto = fotoZuschneiden(bild, lage);
+      this._datei = datei;
       this._geaendert = true;
     } catch (err) {
       this._fotoFehler = this.t.vw.foto_fehler[err.message];
     }
+    this._zuschnitt = null;
     this.requestUpdate();
   }
 
@@ -243,23 +290,25 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     return html`<div class="feld ganz">
       <span class="leise">${t.vw.foto} ${t.optional}</span>
       ${bild ? html`<img class="foto vorschau" src=${bild} alt=${this._w.name} />` : nothing}
-      <input type="file" accept="image/jpeg,image/png,image/webp" hidden @change=${(e) => this._fotoGewaehlt(e)} />
+      <input type="file" accept="image/*,.heic,.heif" hidden @change=${(e) => this._fotoGewaehlt(e)} />
       <div>
         <button type="button" class="knopf" @click=${() => this.renderRoot.querySelector("input[type=file]").click()}>
           ${t.vw.foto_waehlen}
         </button>
         ${bild
-          ? html`<button
-              type="button"
-              class="knopf"
-              @click=${() => {
-                this._foto = vorhanden ? "entfernen" : null;
-                this._geaendert = true;
-                this.requestUpdate();
-              }}
-            >
-              ${t.vw.foto_entfernen}
-            </button>`
+          ? html`<button type="button" class="knopf" @click=${() => this._ausschnittAendern(f)}>${t.vw.ausschnitt_aendern}</button>
+              <button
+                type="button"
+                class="knopf"
+                @click=${() => {
+                  this._foto = vorhanden ? "entfernen" : null;
+                  this._datei = null;
+                  this._geaendert = true;
+                  this.requestUpdate();
+                }}
+              >
+                ${t.vw.foto_entfernen}
+              </button>`
           : nothing}
       </div>
       ${this._fotoFehler ? html`<span class="fehlertext" role="alert">${this._fotoFehler}</span>` : nothing}
@@ -569,7 +618,19 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   zusatzHtml() {
-    return html`${this._besitz ? this._besitzDialog() : nothing} ${this._aktiv ? this._aktivDialog() : nothing}`;
+    return html`${this._besitz ? this._besitzDialog() : nothing} ${this._aktiv ? this._aktivDialog() : nothing}
+    ${this._zuschnitt
+      ? html`<ccp-foto-zuschnitt
+          .bild=${this._zuschnitt.bild}
+          .sprache=${this.sprache}
+          ?schmal=${this.schmal}
+          @ccp-uebernehmen=${(ev) => this._ausschnittUebernehmen(ev.detail)}
+          @ccp-schliessen=${(ev) => {
+            ev.stopPropagation();
+            this._zuschnitt = null;
+          }}
+        ></ccp-foto-zuschnitt>`
+      : nothing}`;
   }
 
   _besitzDialog() {
