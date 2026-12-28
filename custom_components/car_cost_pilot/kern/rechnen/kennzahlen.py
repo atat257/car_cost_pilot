@@ -217,8 +217,8 @@ class _Auswertung:
         self, von: date, bis: date, stichtag: date, km: int
     ) -> Decimal | None:
         """Kilometer je Tage bis zur letzten Messung, höchstens bis `bis`."""
-        punkte = self.kilometer.bis(stichtag)
-        ende = min(bis, max(p.datum for p in punkte))
+        punkte = self.kilometer.gueltige(stichtag)
+        ende = min(bis, punkte[-1].datum)
         # Außer dem Beginn muss eine Messung vorliegen.
         if len(punkte) == 1 or ende < von:
             return None

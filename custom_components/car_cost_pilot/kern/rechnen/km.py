@@ -12,31 +12,26 @@ from .zahlen import cent, satz
 from .zeit import TAGE_JE_JAHR, TAGE_JE_MONAT, besitztage
 
 
+def _teile(
+    messpunkte: Iterable[Messpunkt],
+) -> tuple[list[Messpunkt], list[Messpunkt]]:
+    """Messpunkte nach Datum und Stand in zählende und zu niedrige teilen.
+
+    Der Beginn (ohne Kennung) steht an seinem Tag vor allen Belegen.
+    """
+    zaehlende: list[Messpunkt] = []
+    zu_niedrige: list[Messpunkt] = []
+    for punkt in sorted(messpunkte, key=lambda p: (p.datum, p.id is not None, p.km)):
+        if zaehlende and punkt.km < zaehlende[-1].km:
+            zu_niedrige.append(punkt)
+        else:
+            zaehlende.append(punkt)
+    return zaehlende, zu_niedrige
+
+
 def km_monotonie(messpunkte: Iterable[Messpunkt]) -> list[Hinweis]:
     """Messpunkte melden, die unter einem früheren Stand liegen."""
-    hinweise = []
-    hoechster = 0
-    for punkt in sorted(messpunkte, key=lambda p: (p.datum, p.km)):
-        if punkt.km < hoechster:
-            hinweise.append(Hinweis("km_nicht_monoton", punkt.id))
-        else:
-            hoechster = punkt.km
-    return hinweise
-
-
-def _je_datum(messpunkte: Iterable[Messpunkt]) -> tuple[list[date], list[int]]:
-    """Je Messdatum der höchste bis dahin erreichte Stand."""
-    daten: list[date] = []
-    staende: list[int] = []
-    hoechster = 0
-    for punkt in sorted(messpunkte, key=lambda p: (p.datum, p.km)):
-        hoechster = max(hoechster, punkt.km)
-        if daten and daten[-1] == punkt.datum:
-            staende[-1] = hoechster
-        else:
-            daten.append(punkt.datum)
-            staende.append(hoechster)
-    return daten, staende
+    return [Hinweis("km_nicht_monoton", p.id) for p in _teile(messpunkte)[1]]
 
 
 class Kilometerverlauf:
@@ -53,11 +48,17 @@ class Kilometerverlauf:
         """Messpunkte bis zum Stichtag."""
         return [p for p in self.messpunkte if p.datum <= stichtag]
 
+    def gueltige(self, stichtag: date) -> list[Messpunkt]:
+        """Zählende Messpunkte bis zum Stichtag, nach Datum und Stand sortiert."""
+        return _teile(self.bis(stichtag))[0]
+
     def km_am(self, datum: date, stichtag: date) -> int:
         """Stand an einem Datum, linear zwischen den Messungen bis zum Stichtag."""
         if datum < self.beginn:
             raise UngueltigeEingabe("Das Datum liegt vor dem Beginn.")
-        daten, staende = _je_datum(self.bis(stichtag))
+        # Je Datum der letzte und damit höchste Stand.
+        je_datum = {p.datum: p.km for p in self.gueltige(stichtag)}
+        daten, staende = list(je_datum), list(je_datum.values())
         nach = bisect_right(daten, datum)
         if nach == len(daten):
             return staende[-1]
@@ -68,13 +69,13 @@ class Kilometerverlauf:
 
     def werte(self, stichtag: date, ende: date | None) -> Kilometerwerte:
         """Kennzahlen zum Stichtag; `ende` ist das noch nicht erreichte Ende."""
-        punkte = self.bis(stichtag)
-        aktuell = max(p.km for p in punkte)
+        punkte = self.gueltige(stichtag)
+        aktuell = punkte[-1].km
         werte = (None, None, None)
         prognose = None
         # Außer dem Beginn muss eine Messung vorliegen.
         if len(punkte) > 1:
-            letzte = max(punkte, key=lambda p: (p.datum, p.km))
+            letzte = punkte[-1]
             je_tag = Fraction(
                 letzte.km - self.km_beginn, besitztage(self.beginn, letzte.datum)
             )
