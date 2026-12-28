@@ -928,7 +928,7 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
    * FIX-013: Bei reinen Bildtypen öffnet Chrome ab Android 13 den System-Fotowähler, dessen Dateien
    * nicht lesbar sein können. Ein zusätzlicher Nicht-Bildtyp führt zur normalen Dateiauswahl.
    */
-  const BILDTYPEN = ["image/*", ".heic", ".heif"];
+  const BILDTYPEN = "image/*,.heic,.heif".split(",");
   it.each([
     ["Android Chrome", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", ["application/x-ccp-foto"]],
     ["Android Companion App", "Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Home Assistant/2026.12.1", ["application/x-ccp-foto"]],
