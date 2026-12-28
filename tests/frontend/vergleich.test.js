@@ -169,7 +169,7 @@ describe("Vergleich: Übersicht", () => {
     expect(reihenfolge(t())).toEqual([...erwartet[zweite], ...fehlend, "Foxtrot"]);
   });
 
-  it("test_p06 Start Kosten je km aufsteigend; „Verbrauch“ sortiert nicht; nicht berechenbare ohne Auswahl", async () => {
+  it("test_p06 Start Kosten pro Strecke aufsteigend; „Verbrauch“ sortiert nicht; nicht berechenbare ohne Auswahl", async () => {
     const { sicht, t } = await auf({ fahrzeuge: [FOXTROT, ALPHA, BRAVO, CHARLIE] });
     expect(richtung(spalte(sicht(), SPALTE.jeKm))).toBe("ascending");
     const start = ["Bravo", "Alpha", "Charlie", "Foxtrot"];
@@ -283,9 +283,9 @@ function abschnitt(t, von, bis) {
   return t.slice(a + von.length, b < 0 ? undefined : b);
 }
 
-function kostenzeilen(t) {
-  const block = abschnitt(t, "Gesamt", "Kosten je Kilometer nach Kategorie");
-  const marken = ["im Monat", "im Jahr", "Energie"];
+function kostenzeilen(t, je = "100 km") {
+  const block = abschnitt(t, `Kosten pro ${je}`);
+  const marken = ["Kosten pro Monat", "Kosten pro Jahr", "Energiekosten"];
   return {
     jeKm: block.slice(0, block.indexOf(marken[0])),
     monat: abschnitt(block, marken[0], marken[1]),
@@ -310,7 +310,7 @@ describe("Vergleich: Nebeneinander", () => {
     ["drei", "vergleich/f1/f2/f3", [40.2, 30.3, 50.4], [5.3, 30.3, 300, 3600], 4],
   ])("test_p07 %s Fahrzeuge über die direkte Adresse: Spalten, Gruppen, Stern beim kleinsten Wert", async (_n, pfad, jeKm, mitStern, anzahl) => {
     const { sicht, t } = await auf({ pfad });
-    for (const teil of ["Kosten je Kilometer nach Kategorie", "Nutzung", "In Besitz", "km seit Übernahme", "Fahrleistung, km/Jahr", "Verbrauch"]) {
+    for (const teil of ["Kosten pro 100 km nach Kategorie", "Nutzung", "In Besitz", "km seit Übernahme", "Fahrleistung, km/Jahr", "Verbrauch"]) {
       expect(t()).toContain(teil);
     }
     expect(zahlen(kostenzeilen(t()).jeKm)).toEqual(jeKm);
@@ -333,7 +333,7 @@ describe("Vergleich: Nebeneinander", () => {
 
   it("test_p07 Kategorien nur bei Bedarf, Reihenfolge wie „Was ein Kilometer kostet“, Summe passt zum Gesamtwert", async () => {
     const { t } = await auf({ pfad: "vergleich/f1/f2" });
-    const block = abschnitt(t(), "Kosten je Kilometer nach Kategorie", "Nutzung");
+    const block = abschnitt(t(), "Kosten pro 100 km nach Kategorie", "Nutzung");
     const namen = ["Wertverlust", "Kraftstoff", "Versicherung", "Wartung", "Einnahme"];
     const stellen = namen.map((n) => block.indexOf(n));
     expect(stellen.every((s) => s >= 0)).toBe(true);
@@ -351,14 +351,14 @@ describe("Vergleich: Nebeneinander", () => {
   it("test_p07 eine Kategorie, die nur ein Fahrzeug hat, bekommt eine Zeile", async () => {
     const mitPflege = { ...K.f2, kosten: { ...K.f2.kosten, kategorien: { ...K.f2.kosten.kategorien, pflege: posten(22000) } } };
     const { t } = await auf({ pfad: "vergleich/f1/f2", antworten: { vergleich: vergleich([K.f1, mitPflege]) } });
-    const block = abschnitt(t(), "Kosten je Kilometer nach Kategorie", "Nutzung");
+    const block = abschnitt(t(), "Kosten pro 100 km nach Kategorie", "Nutzung");
     expect(abschnitt(block, "Pflege", "Einnahme")).toContain("1,10");
   });
 
   it("test_p07 ohne Finanzdetails bleibt nur „Nutzung“", async () => {
     const { t } = await auf({ pfad: "vergleich/f1/f2", rechte: RECHTE.erfassen });
     for (const teil of ["Nutzung", "Alpha", "Bravo", "km seit Übernahme"]) expect(t()).toContain(teil);
-    for (const teil of ["nach Kategorie", "Energie", "€"]) expect(t()).not.toContain(teil);
+    for (const teil of ["nach Kategorie", "Kosten pro", "Energie", "€"]) expect(t()).not.toContain(teil);
   });
 
   it.each([
@@ -426,7 +426,7 @@ describe("Vergleich: fehlende Werte und Handy", () => {
   it("test_p07 ohne Verbrauch steht in der Zeile ein Strich", async () => {
     const antworten = { vergleich: vergleich([OHNE_VERBRAUCH, K.f2]) };
     const { t } = await auf({ pfad: "vergleich/f1/f2", antworten });
-    expect(abschnitt(t(), "Verbrauch", "Kosten je Kilometer nach Kategorie")).toContain("–");
+    expect(abschnitt(t(), "Verbrauch", "Kosten pro 100 km nach Kategorie")).toContain("–");
   });
 
   it.each([
@@ -483,10 +483,10 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
     expect(zahlen(kostenzeilen(t()).energie)).toEqual([9.1, 8.2]);
     expect(kraftstoff()).toEqual([10, 8.2]);
     await klick(knopf(sicht(), "€/km"));
-    expect(zahlen(kostenzeilen(t()).jeKm)).toEqual([0.402, 0.303]);
-    expect(zahlen(kostenzeilen(t()).energie)).toEqual([0.091, 0.082]);
+    expect(zahlen(kostenzeilen(t(), "km").jeKm)).toEqual([0.402, 0.303]);
+    expect(zahlen(kostenzeilen(t(), "km").energie)).toEqual([0.091, 0.082]);
     expect(kraftstoff()).toEqual([0.1, 0.082]);
-    expect(zahlen(kostenzeilen(t()).monat)).toEqual([400, 300]);
+    expect(zahlen(kostenzeilen(t(), "km").monat)).toEqual([400, 300]);
     expect(t()).not.toContain("ct/km");
   });
 
@@ -517,7 +517,7 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
     ["Benzin und Plug-in-Hybrid", "vergleich/f1/f4", [/6,60? L/, /2,50? L/, /10(,0+)? kWh/], false],
   ])("test_k1_6 %s: Verbrauch direkt unter den Energiekosten, Stern nur bei gleicher Einheit", async (_n, pfad, muster, stern) => {
     const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO, CHARLIE, DELTA], pfad });
-    const reihe = abschnitt(abschnitt(t(), "Energie", "Kosten je Kilometer nach Kategorie"), "Verbrauch");
+    const reihe = abschnitt(abschnitt(t(), "Energiekosten", "Kosten pro 100 km nach Kategorie"), "Verbrauch");
     for (const wert of muster) expect(reihe).toMatch(wert);
     expect(abschnitt(t(), "Nutzung")).not.toContain("Verbrauch");
     const mitStern = sterne(sicht());
@@ -528,7 +528,7 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
   it("test_k1_6 Elektroauto ohne Verbrauchswert: Strich ohne Einheit, kein Stern", async () => {
     const leer = { ...K.f3, strom: stromwerte({ real_kwh_100km: null }) };
     const { sicht, t } = await auf({ pfad: "vergleich/f1/f3", antworten: { vergleich: vergleich([K.f1, leer]) } });
-    const reihe = abschnitt(abschnitt(t(), "Energie", "Kosten je Kilometer nach Kategorie"), "Verbrauch");
+    const reihe = abschnitt(abschnitt(t(), "Energiekosten", "Kosten pro 100 km nach Kategorie"), "Verbrauch");
     expect(reihe).toMatch(/6,60? L/);
     expect(reihe).toContain("–");
     expect(reihe).not.toContain("kWh");
@@ -547,5 +547,82 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
     expect(reihe).toMatch(/6,60? L/);
     expect(reihe).toMatch(/19,50? kWh/);
     expect(alles).not.toContain("€");
+  });
+});
+
+// ------------------------------------------------------------------ dieselben Namen in allen Darstellungen
+describe("Vergleich: Namen der Kosten", () => {
+  const FREMD = /je (100 )?(km|Kilometer)|je Monat|je Jahr|im Monat|im Jahr|Energie(?!kosten)|ct\/km/;
+  const namen = (je) => [`Kosten pro ${je}`, "Kosten pro Monat", "Kosten pro Jahr", "Energiekosten"];
+  const ohneMarke = (s) => s.replace(/[▲▼▴▾↑↓]/g, "").trim();
+  const anzahl = (t, teil) => t.split(teil).length - 1;
+
+  async function sortierNamen(el, sicht) {
+    const lies = () => suche(el, '[role="option"], option').map((o) => ohneMarke(text(o)));
+    if (!lies().length) {
+      feld(sicht, "Sortieren nach").focus();
+      feld(sicht, "Sortieren nach").click();
+      await ruhe(4);
+    }
+    return lies();
+  }
+
+  it.each([
+    ["am PC", false],
+    ["am Handy", true],
+  ])("test_k3_1 Nebeneinander %s: Zeilen und Gruppe heißen wie die Spalten der Tabelle", async (_n, narrow) => {
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2", narrow });
+    for (const [je, andere] of [["100 km", "km"], ["km", "100 km"]]) {
+      await klick(knopf(sicht(), `€/${je}`));
+      expect(t()).not.toMatch(FREMD);
+      expect(t()).toContain(`Kosten pro ${je} nach Kategorie`);
+      // Zeile und Gruppenüberschrift.
+      expect(anzahl(t(), `Kosten pro ${je}`)).toBeGreaterThanOrEqual(2);
+      for (const name of namen(je)) expect(t()).toContain(name);
+      expect(t()).not.toContain(`Kosten pro ${andere}`);
+    }
+  });
+
+  it("test_k3_1 am Handy: Sortierauswahl und Liste nennen die Namen der Tabelle", async () => {
+    const { el, sicht } = await auf({ narrow: true });
+    for (const je of ["100 km", "km"]) {
+      await klick(knopf(sicht(), `€/${je}`));
+      const optionen = await sortierNamen(el, sicht());
+      for (const name of namen(je)) expect(optionen).toContain(name);
+      expect(optionen.join("|")).not.toMatch(FREMD);
+      for (const eintrag of suche(sicht(), "li")) expect(text(eintrag)).not.toMatch(FREMD);
+    }
+  });
+
+  it("test_k3_1 Englisch: Sortierauswahl und Nebeneinander verwenden die Spaltennamen der Tabelle", async () => {
+    // Stelle der Spalte „Fahrzeug“ aus der deutschen Tabelle.
+    const deutsch = await auf();
+    const erste = suche(deutsch.sicht(), "th").findIndex((th) => text(th).includes("Fahrzeug"));
+    const koepfe = (sicht) => ["jeKm", "monat", "jahr", "energie"].map((n) => ohneMarke(text(suche(sicht, "th")[erste + SPALTE[n]])));
+    aufraeumen();
+    vorbereiten();
+    const tabelle = await auf({ hass: { language: "en" } });
+    const englisch = koepfe(tabelle.sicht());
+    expect(englisch[0]).toContain("100 km");
+    for (const name of englisch) expect(namen("100 km")).not.toContain(name);
+    expect(englisch.join("|")).not.toMatch(/Energy(?! cost)/);
+    aufraeumen();
+    vorbereiten();
+    const handy = await auf({ narrow: true, hass: { language: "en" } });
+    const auswahl = suche(handy.sicht(), "select, [role=combobox], [aria-haspopup=listbox]")[0];
+    if (!suche(handy.el, '[role="option"], option').length) {
+      auswahl.click();
+      await ruhe(4);
+    }
+    const optionen = suche(handy.el, '[role="option"], option').map((o) => ohneMarke(text(o)));
+    for (const name of englisch) expect(optionen).toContain(name);
+    for (const narrow of [false, true]) {
+      aufraeumen();
+      vorbereiten();
+      const neben = await auf({ pfad: "vergleich/f1/f2", narrow, hass: { language: "en" } });
+      for (const name of englisch) expect(neben.t()).toContain(name);
+      expect(anzahl(neben.t(), englisch[0])).toBeGreaterThanOrEqual(2);
+      expect(neben.t()).not.toMatch(/Energy(?! cost)/);
+    }
   });
 });

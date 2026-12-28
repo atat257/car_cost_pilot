@@ -321,7 +321,12 @@ describe("Vergleich mit Zeitraum: Fahrzeuge ohne Werte", () => {
 });
 
 describe("Vergleich mit Zeitraum: Nebeneinander", () => {
-  const abschnitt = (t, von, bis) => t.slice(t.indexOf(von) + von.length, t.indexOf(bis, t.indexOf(von) + von.length));
+  const abschnitt = (t, von, bis) => {
+    expect(t, von).toContain(von);
+    const ab = t.indexOf(von) + von.length;
+    expect(t.slice(ab), bis).toContain(bis);
+    return t.slice(ab, t.indexOf(bis, ab));
+  };
   async function neben(el, pfad) {
     setzeRoute(el, adr(pfad));
     await ruhe(8);
@@ -359,13 +364,13 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
     expect(t()).toMatch(/Charlie.{0,20}keine Daten im Zeitraum/);
     expect(t().split("keine Daten im Zeitraum")).toHaveLength(2);
     for (const [von, bis] of [
-      ["Gesamt", "im Monat"],
+      ["Kosten pro 100 km", "Kosten pro Monat"],
       ["Verbrauch", "nach Kategorie"],
       ["km im Zeitraum", "Fahrleistung"],
     ]) {
       expect(abschnitt(t(), von, bis), von).toContain("–");
     }
-    expect(abschnitt(t(), "Gesamt", "im Monat")).toContain("44,40");
+    expect(abschnitt(t(), "Kosten pro 100 km", "Kosten pro Monat")).toContain("44,40");
     expect(t().replace(/★ niedrigster Wert der Zeile/g, "")).not.toContain("★");
   });
 
