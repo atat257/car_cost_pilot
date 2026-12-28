@@ -4,7 +4,7 @@ import { eingabefeld, festText, schalterfeld } from "../formular.js";
 import { betragZuCent, dezimalText, kilometer, mengeZuMl } from "../eingabe.js";
 import { betrag, datum, mengeneinheit, zustand } from "../format.js";
 import { diagnose, diagnoseBeobachten, diagnoseZeilen } from "../bausteine/diagnose.js";
-import { fotoLesen, fotoZuschneiden } from "../bausteine/foto.js";
+import { fotoLesen, fotoZuschneiden, inSpeicher } from "../bausteine/foto.js";
 import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
@@ -263,19 +263,21 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     const datei = feld.files?.[0];
     const info = datei ? `${Math.round(datei.size / 1024)} KB, ${datei.type || "ohne Typ"}, ` : "";
     this._diagnose(`change: Anzahl ${feld.files?.length ?? 0}, ${info}Feld im Dokument ${feld.isConnected ? "ja" : "nein"}`);
-    feld.value = "";
     if (!datei) return;
     this._fotoFehler = null;
     const nr = ++this._fotoNr;
     try {
       this._diagnose(`Einlesen ${nr}: Beginn`);
-      const bild = await fotoLesen(datei);
+      const inhalt = await inSpeicher(datei);
+      const bild = await fotoLesen(inhalt);
       this._diagnose(`Einlesen ${nr}: Ende, ${bild.width}x${bild.height}`);
-      this._zeigeZuschnitt(nr, bild, datei);
+      this._zeigeZuschnitt(nr, bild, inhalt);
     } catch (err) {
       this._diagnose(`Einlesen ${nr}: Fehler ${this.t.vw.foto_fehler[err.message] ? err.message : err.name}`);
-      this._fotoFehler = this.t.vw.foto_fehler[err.message];
+      if (nr === this._fotoNr) this._fotoFehler = this.t.vw.foto_fehler[err.message] ?? this.t.vw.foto_fehler.lesen;
     }
+    // Erst nach dem Lesen leeren: Die WebView soll die Auswahl bis dahin behalten.
+    if (nr === this._fotoNr) feld.value = "";
     this.requestUpdate();
   }
 

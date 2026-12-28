@@ -424,6 +424,7 @@ export default {
   "vw.foto_fehler.art": "The browser cannot read this image. JPEG, PNG, WebP, AVIF, GIF and BMP work.",
   "vw.foto_fehler.heic": "The photo is in HEIC format (possible even with a “.jpg” extension), which this browser cannot read. Please save it as JPEG on your phone or choose a screenshot of it.",
   "vw.foto_fehler.klein": "The image is too small (at least 64 × 64 pixels).",
+  "vw.foto_fehler.lesen": "The file could not be read. Please choose the photo again.",
   "vw.foto_fehler.quelle": "The file is too large (20 MB at most).",
   "vw.foto_fehler.zu_gross": "The photo is still too large after downscaling.",
   "vw.grund.besitz_ueberlappt": "The period overlaps another ownership.",

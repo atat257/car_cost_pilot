@@ -424,6 +424,7 @@ export default {
   "vw.foto_fehler.art": "Dieses Bild kann der Browser nicht lesen. Es gehen JPEG, PNG, WebP, AVIF, GIF und BMP.",
   "vw.foto_fehler.heic": "Das Foto ist im Format HEIC (auch bei der Endung „.jpg“ möglich), das dieser Browser nicht lesen kann. Bitte am Handy als JPEG speichern oder ein Bildschirmfoto davon wählen.",
   "vw.foto_fehler.klein": "Das Bild ist zu klein (mindestens 64 × 64 Bildpunkte).",
+  "vw.foto_fehler.lesen": "Die Datei ließ sich nicht lesen. Bitte das Foto noch einmal wählen.",
   "vw.foto_fehler.quelle": "Die Datei ist zu groß (höchstens 20 MB).",
   "vw.foto_fehler.zu_gross": "Das Foto ist auch verkleinert zu groß.",
   "vw.grund.besitz_ueberlappt": "Der Zeitraum überschneidet sich mit einem anderen Besitz.",

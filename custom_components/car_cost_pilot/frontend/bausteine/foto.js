@@ -4,6 +4,17 @@ const MIN_SEITE = 64;
 const HEIC_MARKEN = ["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"];
 const FASSUNGEN = { gross: { breite: 960, bytes: 400 * 1024 }, klein: { breite: 320, bytes: 60 * 1024 } };
 const QUALITAETEN = [0.85, 0.75, 0.65, 0.55, 0.5];
+/** Wartezeit vor jedem Leseversuch in Millisekunden. */
+const PAUSEN = [0, 100, 300, 700, 1200, 1800];
+
+const mitLeser = (datei) =>
+  new Promise((gelesen, gescheitert) => {
+    const leser = new FileReader();
+    leser.onload = () => gelesen(leser.result);
+    leser.onerror = () => gescheitert(leser.error);
+    leser.readAsArrayBuffer(datei);
+  });
+const WEGE = [(datei) => datei.arrayBuffer(), mitLeser];
 
 /** Entfernt APP1 bis APP15 und COM vor den Bilddaten; der Server nimmt nur Bilder ohne Metadaten an. */
 function ohneMetadaten(daten) {
@@ -39,14 +50,31 @@ async function istHeic(datei) {
   return kopf.slice(4, 8) === "ftyp" && HEIC_MARKEN.includes(kopf.slice(8, 12));
 }
 
-/** Liest die Datei unabhängig von Endung und Typ; wirft den Grund (`quelle`, `heic`, `art`, `klein`). */
-export async function fotoLesen(datei) {
+/**
+ * Holt die Datei vollständig in den Speicher; wirft den Grund (`quelle`, `lesen`).
+ * Die Android-WebView liefert Galeriebilder zeitweise erst nach mehreren Versuchen (NotReadableError).
+ */
+export async function inSpeicher(datei) {
   if (datei.size > MAX_QUELLE) throw new Error("quelle");
+  for (const [i, pause] of PAUSEN.entries()) {
+    if (pause) await new Promise((weiter) => setTimeout(weiter, pause));
+    try {
+      return new Blob([await WEGE[i % WEGE.length](datei)], { type: datei.type });
+    } catch {
+      // nächster Versuch
+    }
+  }
+  throw new Error("lesen");
+}
+
+/** Liest die Datei unabhängig von Endung und Typ; wirft den Grund (`quelle`, `lesen`, `heic`, `art`, `klein`). */
+export async function fotoLesen(datei) {
+  const inhalt = await inSpeicher(datei);
   let bild;
   try {
-    bild = await createImageBitmap(datei, { imageOrientation: "from-image" });
+    bild = await createImageBitmap(inhalt, { imageOrientation: "from-image" });
   } catch {
-    throw new Error((await istHeic(datei)) ? "heic" : "art");
+    throw new Error((await istHeic(inhalt)) ? "heic" : "art");
   }
   if (Math.min(bild.width, bild.height) < MIN_SEITE) {
     bild.close();
