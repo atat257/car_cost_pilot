@@ -503,6 +503,14 @@ describe("Vergleich: Einheiten und Kosten je Strecke", () => {
     expect(richtung(spalte(sicht(), SPALTE.jeKm))).toBe("ascending");
   });
 
+  it("test_p9_der_sortierpfeil_haengt_fest_am_letzten_wort_der_ueberschrift", async () => {
+    const { sicht } = await auf();
+    for (const nr of [SPALTE.jeKm, SPALTE.monat]) {
+      if (nr !== SPALTE.jeKm) await sortiere(sicht(), nr);
+      expect(spalte(sicht(), nr).textContent.trim(), `Spalte ${nr}`).toMatch(/[^\s]\u00a0[▲▼▴▾↑↓]$/);
+    }
+  });
+
   it.each([
     ["Tabelle", "vergleich"],
     ["Nebeneinander", "vergleich/f1/f2"],

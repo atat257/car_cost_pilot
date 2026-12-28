@@ -179,6 +179,7 @@ describe("Foto", () => {
     });
     await oeffneZeile(r.el, "Testwagen 1");
     await waehleDatei(r.el, typ);
+    await druecke(r.el, "Übernehmen");
     return { ...r, ...flaeche };
   };
 
@@ -194,12 +195,6 @@ describe("Foto", () => {
     const { el, qualitaeten } = await mitFoto("image/jpeg", () => 900 * 1024);
     expect(Math.min(...qualitaeten)).toBeCloseTo(0.5);
     expect(text(el)).toMatch(/zu groß/i);
-  });
-
-  it("test_p28 ein abgelehnter Typ wird am Feld gemeldet", async () => {
-    const { el, qualitaeten } = await mitFoto("image/gif", () => 1024);
-    expect(qualitaeten).toHaveLength(0);
-    expect(text(el)).toMatch(/JPEG|Format|Dateityp/);
   });
 
   it("test_p28 scheitert nur das Foto, bleibt der Dialog mit Grund offen", async () => {
@@ -729,6 +724,7 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(BILD);
     const { el, aufrufe } = await bearbeiten({});
     await waehle_(el, new File(["x"], "bild", { type: "image/jpeg" }));
+    await druecke(el, "Übernehmen");
     await druecke(el, "Foto entfernen");
     expect(knopf(el, "Foto entfernen")).toBeFalsy();
     await druecke(el, "Speichern");
@@ -737,7 +733,7 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
 
   it.each([
     ["größer als 20 MB", { type: "image/jpeg", size: 21 * 1024 * 1024 }, "höchstens 20 MB"],
-    ["nicht lesbar", { type: "image/png", size: 10 }, "Format geht nicht"],
+    ["nicht lesbar", { type: "image/png", size: 10 }, "Dieses Bild kann der Browser nicht lesen. Es gehen JPEG, PNG, WebP, AVIF, GIF und BMP."],
   ])("test_p28 Quelle %s wird am Feld gemeldet", async (_n, { type, size }, meldung) => {
     vi.stubGlobal("createImageBitmap", vi.fn(async () => Promise.reject(new Error("kaputt"))));
     const { el, aufrufe } = await bearbeiten({});
@@ -746,6 +742,155 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
     await waehle_(el, datei);
     expect(text(el)).toContain(meldung);
     expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+});
+
+describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
+  const HEIC = "Das Foto ist im Format HEIC (auch bei der Endung „.jpg“ möglich), das dieser Browser nicht lesen kann. Bitte am Handy als JPEG speichern oder ein Bildschirmfoto davon wählen.";
+  const ART = "Dieses Bild kann der Browser nicht lesen. Es gehen JPEG, PNG, WebP, AVIF, GIF und BMP.";
+  const KLEIN = "Das Bild ist zu klein (mindestens 64 × 64 Bildpunkte).";
+  const kopf = (marke) => [0, 0, 0, 24, ...Buffer.from(`ftyp${marke}`), 0, 0, 0, 0];
+
+  /** Ausgabe der Zeichenfläche; die Größe des Ergebnisses ist je Fall wählbar. */
+  function zeichne(bytes = () => 100) {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, drawImage() {}, set fillStyle(_w) {} });
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation((typ) => `data:${typ};base64,${Buffer.alloc(bytes()).toString("base64")}`);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((fertig, typ) => fertig(new Blob([new Uint8Array(bytes())], { type: typ })));
+  }
+
+  /** Lesen des Bildes: `masse` null heißt, der Browser kann die Datei nicht lesen. */
+  function leser(masse = { width: 1600, height: 900 }) {
+    const zustand = { masse, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => {
+      if (!zustand.masse) throw new Error("nicht lesbar");
+      return { ...zustand.masse, close: zustand.close };
+    }));
+    return zustand;
+  }
+
+  async function bearbeiten(bilder = {}, antworten = {}) {
+    const r = await verwaltung("fahrzeuge", {
+      antworten: { fahrzeugbilder_klein: { bilder }, fahrzeug_speichern: { id: "f1" }, fahrzeugbild_speichern: {}, fahrzeugbild_loeschen: {}, ...antworten },
+    });
+    await oeffneZeile(r.el, "Testwagen 1");
+    return r;
+  }
+
+  async function datei(el, { bytes = [1, 2, 3], name = "foto.jpg", groesse } = {}) {
+    const eingabe = suche(el, "input[type=file]")[0];
+    const f = new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
+    if (groesse) Object.defineProperty(f, "size", { value: groesse });
+    Object.defineProperty(eingabe, "files", { configurable: true, value: [f] });
+    sende(eingabe, "change");
+    await ruhe(25);
+  }
+
+  const flaechen = (el) => suche(el, '[aria-label="Ausschnitt wählen"]');
+  const bildbefehle = (aufrufe) => aufrufe.filter((a) => /fahrzeugbild_(speichern|loeschen)$/.test(a.type));
+
+  it("test_p5_waehlen_zuschneiden_uebernehmen_speichert_das_foto_genau_einmal", async () => {
+    zeichne();
+    const bild = leser();
+    const { el, aufrufe } = await bearbeiten();
+    expect(suche(el, "input[type=file]")[0].getAttribute("accept")).toBe("image/*,.heic,.heif");
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    expect(flaechen(el)).toHaveLength(0);
+    expect(bild.close).toHaveBeenCalled();
+    expect(suche(el, "img").some((i) => i.getAttribute("src")?.startsWith("data:image/jpeg"))).toBe(true);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe)).toHaveLength(1);
+    expect(bildbefehle(aufrufe)[0]).toMatchObject({ type: "car_cost_pilot/fahrzeugbild_speichern", fahrzeug_id: "f1" });
+    for (const feldname of ["klein", "gross"]) expect(bildbefehle(aufrufe)[0][feldname]).toMatch(/^[A-Za-z0-9+/]+=*$/);
+  });
+
+  it.each(["Abbrechen", "Schließen-Symbol", "Esc"])("test_p5_%s_laesst_foto_und_formular_unveraendert", async (weg) => {
+    zeichne();
+    const bild = leser();
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el);
+    const zuschnitt = suche(el, "ccp-foto-zuschnitt")[0];
+    if (weg === "Abbrechen") knopf(zuschnitt, "Abbrechen").click();
+    else if (weg === "Esc") suche(zuschnitt, "dialog")[0].dispatchEvent(new Event("cancel", { cancelable: true }));
+    else suche(zuschnitt, "button").find((b) => b.getAttribute("aria-label") === "Schließen").click();
+    await ruhe(8);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(bild.close).toHaveBeenCalled();
+    expect(knopf(el, "Foto entfernen")).toBeFalsy();
+    expect(knopf(el, "Ausschnitt ändern")).toBeFalsy();
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  it.each([
+    ["quelle", { datei: { groesse: 21 * 1024 * 1024 } }, "höchstens 20 MB"],
+    ["heic", { masse: null, datei: { bytes: kopf("heic") } }, HEIC],
+    ["art", { masse: null }, ART],
+    ["klein", { masse: { width: 63, height: 200 } }, KLEIN],
+    ["zu_gross", { bytes: 900 * 1024 }, "zu groß"],
+  ])("test_p5_meldung_%s_steht_am_feld_und_verschwindet_beim_naechsten_versuch", async (_n, fall, meldung) => {
+    let groesse = fall.bytes ?? 100;
+    zeichne(() => groesse);
+    const bild = leser(fall.masse === undefined ? { width: 1600, height: 900 } : fall.masse);
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el, fall.datei);
+    if (fall.bytes) await druecke(el, "Übernehmen");
+    expect(text(el)).toContain(meldung);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+    groesse = 100;
+    bild.masse = { width: 1600, height: 900 };
+    if (flaechen(el).length) await druecke(el, "Abbrechen");
+    await datei(el);
+    expect(text(el)).not.toContain(meldung);
+    expect(flaechen(el)).toHaveLength(1);
+  });
+
+  it("test_p5_ausschnitt_aendern_nutzt_die_gewaehlte_datei_ohne_befehl", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD });
+    await datei(el);
+    await druecke(el, "Übernehmen");
+    const vorher = aufrufe.length;
+    await druecke(el, "Ausschnitt ändern");
+    expect(flaechen(el)).toHaveLength(1);
+    expect(aufrufe.slice(vorher)).toEqual([]);
+  });
+
+  it("test_p5_ausschnitt_aendern_holt_das_gespeicherte_grosse_foto", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: { gross: BILD } });
+    const namen = suche(el, "button").map((b) => b.textContent.trim()).filter((n) => /^(Foto wählen|Ausschnitt ändern|Foto entfernen)$/.test(n));
+    expect(namen).toEqual(["Foto wählen", "Ausschnitt ändern", "Foto entfernen"]);
+    await druecke(el, "Ausschnitt ändern");
+    await ruhe(25);
+    expect(aufrufeVon(aufrufe, "fahrzeugbild")).toEqual([expect.objectContaining({ fahrzeug_id: "f1" })]);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe).map((a) => a.type)).toEqual(["car_cost_pilot/fahrzeugbild_speichern"]);
+  });
+
+  it("test_p5_scheitert_der_abruf_des_fotos_steht_die_meldung_am_feld", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: wirfFehler("unknown_error") });
+    const vorher = text(el);
+    await druecke(el, "Ausschnitt ändern");
+    expect(aufrufeVon(aufrufe, "fahrzeugbild")).toHaveLength(1);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(text(el)).not.toBe(vorher);
+    expect(feld(el, "Hersteller")).toBeTruthy();
+  });
+
+  it("test_p5_ohne_foto_und_nach_entfernen_gibt_es_ausschnitt_aendern_nicht", async () => {
+    const { el } = await bearbeiten({ f1: BILD });
+    expect(knopf(el, "Ausschnitt ändern")).toBeTruthy();
+    await druecke(el, "Foto entfernen");
+    expect(knopf(el, "Ausschnitt ändern")).toBeFalsy();
   });
 });
 

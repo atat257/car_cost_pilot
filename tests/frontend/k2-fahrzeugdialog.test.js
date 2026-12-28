@@ -88,11 +88,12 @@ async function waehleFoto(el) {
   Object.defineProperty(eingabe, "files", { configurable: true, value: [new File(["x"], "bild", { type: "image/jpeg" })] });
   sende(eingabe, "change");
   await ruhe(20);
+  await druecke(el, "Übernehmen");
 }
 
 /** Zeichenfläche, die genau das Bild eines echten Chrome-Browsers liefert. */
 function chromeFlaeche() {
-  vi.stubGlobal("createImageBitmap", async () => ({ width: 16, height: 16, close() {} }));
+  vi.stubGlobal("createImageBitmap", async () => ({ width: 640, height: 360, close() {} }));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ fillRect() {}, drawImage() {}, set fillStyle(_w) {} }));
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((fertig, typ) => fertig(new Blob([Buffer.from(CHROME, "base64")], { type: typ })));
   vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation((typ) => `data:${typ};base64,${CHROME}`);

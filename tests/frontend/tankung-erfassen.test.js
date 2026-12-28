@@ -117,9 +117,9 @@ describe("Fahrzeugwahl", () => {
     await ruhe(3);
     knopf(el, "Testwagen 2").click();
     await ruhe(6);
-    spaet.aufloesen({ eintraege: [tankung(1, { km: 9000 })] });
+    spaet.aufloesen({ eintraege: [tankung(1, { km: 20000 })] });
     await ruhe(6);
-    setze(el, "Kilometerstand", "100");
+    setze(el, "Kilometerstand", "15000");
     await ruhe(3);
     const mit = text(el);
     setze(el, "Kilometerstand", "99999");
@@ -444,6 +444,52 @@ describe("Kraftstoffsorte beim Fahrzeugwechsel", () => {
     expect(feld(el, "Kilometerstand").value).toBe("5000");
     expect(feld(el, "Menge").value).toBe("40");
     expect(feld(el, "Gesamtpreis").value).toBe("60");
+  });
+});
+
+describe("Hinweis unter dem Stand bei der Übernahme", () => {
+  // benziner(1): Übernahme am 04.05.2020 mit 12.345 km.
+  const UEBERNAHME = "Der Kilometerstand liegt unter dem bei der Übernahme (12.345 km).";
+  const beleg = (zeitpunkt) => ({ tankungen: { eintraege: [tankung(1, { km: 1000, zeitpunkt })] } });
+
+  async function eingeben(km, { datum, antworten = {} } = {}) {
+    const r = await bereit({ antworten });
+    await ruhe(6);
+    if (datum) {
+      setze(r.el, "Datum", datum);
+      setze(r.el, "Uhrzeit", "12:00");
+    }
+    await fuelle(r.el, { ...GUELTIG, km });
+    await ruhe(3);
+    return r;
+  }
+
+  it.each([
+    ["darunter", "12344", undefined, true],
+    ["gleich", "12345", undefined, false],
+    ["darunter am Tag der Übernahme", "100", "2020-05-04", true],
+    ["darunter vor der Übernahme", "100", "2020-05-03", false],
+  ])("test_p8_tankung_%s", async (_n, km, datum, erwartet) => {
+    const { el } = await eingeben(km, { datum });
+    expect(text(el).includes(UEBERNAHME)).toBe(erwartet);
+  });
+
+  it("test_p8_tankung_mit_frueherem_beleg_gilt_nur_dessen_hinweis", async () => {
+    const { el } = await eingeben("500", { antworten: beleg("2026-11-01T10:00:00+01:00") });
+    expect(text(el)).toContain("Kilometerstand liegt unter dem der vorherigen Tankung");
+    expect(text(el)).not.toContain(UEBERNAHME);
+  });
+
+  it("test_p8_tankung_nur_mit_spaeterem_beleg_zeigt_den_uebernahmehinweis", async () => {
+    const { el } = await eingeben("500", { datum: "2026-10-01", antworten: beleg("2026-11-01T10:00:00+01:00") });
+    expect(text(el)).toContain(UEBERNAHME);
+  });
+
+  it("test_p8_tankung_der_uebernahmehinweis_sperrt_das_speichern_nicht", async () => {
+    const { el, aufrufe } = await eingeben("100");
+    expect(text(el)).toContain(UEBERNAHME);
+    await speichern(el);
+    expect(werteVon(aufrufe)).toMatchObject({ km: 100 });
   });
 });
 
