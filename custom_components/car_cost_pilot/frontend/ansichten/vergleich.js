@@ -90,10 +90,10 @@ export class Vergleich extends AnsichtBasis {
   }
 
   updated(geaendert) {
-    const pfad = geaendert.has("unterpfad") && geaendert.get("unterpfad") !== undefined;
-    const inaktiv = geaendert.has("inaktivAnzeigen") && geaendert.get("inaktivAnzeigen") !== undefined;
-    if (pfad) this._daten = null;
-    if (pfad || inaktiv) this.lade();
+    if (geaendert.has("unterpfad") && geaendert.get("unterpfad") !== undefined) {
+      this._daten = null;
+      this.lade();
+    }
   }
 
   async laden() {
@@ -101,7 +101,7 @@ export class Vergleich extends AnsichtBasis {
       this.api.fahrzeuge(true),
       this.api.vergleich(),
       this.rechte?.finanzdetails
-        ? this.api.haushalt(Boolean(this.inaktivAnzeigen)).catch(() => ({ fehler: true }))
+        ? this.api.haushalt(true).catch(() => ({ fehler: true }))
         : null,
     ]);
     return { fahrzeuge: liste.eintraege, kennzahlen: new Map(vergleich.eintraege.map((k) => [k.fahrzeug_id, k])), haushalt };
@@ -168,7 +168,7 @@ export class Vergleich extends AnsichtBasis {
     }
     const gesamt = this._mit ? "gesamt" : "gesamt_ohne_wertverlust";
     const aktiv = h.summe_aktiv;
-    const alle = this.inaktivAnzeigen ? h.summe_alle : null;
+    const alle = h.summe_alle;
     const n = h.fahrzeuge.filter((f) => f.aktiv).length;
     return html`<section class="karte">
       <h2>${t.haushalt}</h2>
@@ -177,10 +177,8 @@ export class Vergleich extends AnsichtBasis {
         ${wert(t.kosten_im_jahr, geld(aktiv.je_jahr[gesamt]))}
         ${wert(t.energie_im_jahr, geld(aktiv.je_jahr.energie))}
         ${wert(t.fahrleistung, strecke(aktiv.fahrleistung_jahr), t.je_jahr_einheit)}
-        ${alle
-          ? html`${wert(t.bisher_gesamt, geld(this._mit ? alle.gesamt_cent : alle.gesamt_ohne_wertverlust_cent))}
-              ${wert(t.bisher_gefahren, strecke(alle.gefahren), "km")}`
-          : nothing}
+        ${wert(t.bisher_gesamt, geld(this._mit ? alle.gesamt_cent : alle.gesamt_ohne_wertverlust_cent))}
+        ${wert(t.bisher_gefahren, strecke(alle.gefahren), "km")}
       </dl>
       <p class="fuss">${n === 1 ? t.haushalt_fuss_eins : t.haushalt_fuss.replace("{n}", n)}</p>
     </section>`;
@@ -267,9 +265,13 @@ export class Vergleich extends AnsichtBasis {
       @change=${(e) => (this._wahl = e.target.checked ? [...wahl, f.id] : wahl.filter((id) => id !== f.id))} />`;
   }
 
+  _markeInaktiv(f) {
+    return istInaktiv(f, this.heute) ? html` <span class="marke">${this.t.marke_inaktiv}</span>` : nothing;
+  }
+
   _name({ f, k }, wahl) {
     return html`${k ? this._kaestchen(f, wahl) : nothing}
-      <span><a href=${`${LISTE}/${f.id}`}>${f.name}</a><span class="art">${this._antrieb(f)}</span></span>`;
+      <span><a href=${`${LISTE}/${f.id}`}>${f.name}</a><span class="art">${this._antrieb(f)}</span>${this._markeInaktiv(f)}</span>`;
   }
 
   _tabelle(zeilen, spalten, wahl) {
@@ -310,7 +312,7 @@ export class Vergleich extends AnsichtBasis {
           ${z.k ? this._kaestchen(z.f, wahl) : nothing}
           <div class="links">
             <span class="fahrzeug"><a href=${`${LISTE}/${z.f.id}`}>${z.f.name}</a></span>
-            <span class="art">${this._antrieb(z.f)}</span>
+            <span class="art">${this._antrieb(z.f)}${this._markeInaktiv(z.f)}</span>
             ${z.k ? html`<span class="art">${verbrauchstext(z.k, z.f.kraftstoffart, this.sprache, true) ?? "–"}</span>` : nothing}
           </div>
           <div class="rechts">

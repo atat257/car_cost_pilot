@@ -15,6 +15,7 @@ export default {
   "stelle": "{name}: position {n} of {m}",
   "inaktive_anzeigen": "Show inactive vehicles",
   "inaktiv": "(inactive)",
+  "marke_inaktiv": "Inactive",
   "optional": "(optional)",
   "schliessen": "Close",
   "keine_fahrzeuge": "No vehicles recorded yet.",
