@@ -80,7 +80,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # The action downloads hacs.json at run time and reports a failed download
+      # as an invalid file, so a failed check is retried once.
       - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        id: hacs
+        continue-on-error: true
+        with:
+          category: integration
+      - run: sleep 30
+        if: steps.hacs.outcome == 'failure'
+      - uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        if: steps.hacs.outcome == 'failure'
         with:
           category: integration
 
