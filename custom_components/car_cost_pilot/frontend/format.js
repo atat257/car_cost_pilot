@@ -23,6 +23,12 @@ export function dezimal(wert, min, max, sprache) {
   return new Intl.NumberFormat(sprache, { minimumFractionDigits: min, maximumFractionDigits: max }).format(n);
 }
 
+/** Der Tag `tage` vor `iso`, wieder als ISO-Datum. */
+export function tageZurueck(iso, tage) {
+  const [jahr, monat, tag] = iso.split("-").map(Number);
+  return new Date(Date.UTC(jahr, monat - 1, tag - tage)).toISOString().slice(0, 10);
+}
+
 /** Zeitpunkt als `TT.MM.JJJJ HH:MM` in der Zeitzone von Home Assistant. */
 export function zeitpunktAnzeige(zeitpunkt, zeitzone) {
   const f = datumUhrzeitAus(zeitpunkt, zeitzone);
