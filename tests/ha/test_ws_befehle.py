@@ -13,6 +13,7 @@ from .hilfen_ha import kontext, roh
 from .hilfen_ws import (
     BESITZ,
     FAHRZEUG,
+    FEHLENDE_ID,
     Umgebung,
     anlegen,
     posten,
@@ -723,4 +724,42 @@ async def test_p4_haushalt_und_zeitraum(hass, hass_ws_client, freezer):
     for befehl in ("haushalt", "zeitraum"):
         for eingabe in falsch:
             await umgebung.erwarte("invalid_format", befehl, **eingabe)
+    await umgebung.schliessen()
+
+
+async def test_k1_3_haushalt_nur_mit_gewaehlten_fahrzeugen(
+    hass, hass_ws_client, freezer
+):
+    """Schnittmenge mit den berechenbaren Fahrzeugen; 1 bis 100 Kennungen."""
+    freezer.move_to("2026-12-25T12:00:00+01:00")
+    umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
+    ids = {}
+    for name, beginn in (
+        ("eins", "2025-01-10"),
+        ("zwei", "2025-02-01"),
+        ("geplant", "2027-03-01"),
+    ):
+        werte = FAHRZEUG | {"name": f"Testwagen {name}"}
+        ids[name] = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+        besitz = BESITZ | {"fahrzeug_id": ids[name], "beginn": beginn}
+        await umgebung.ok("besitz_speichern", werte=besitz)
+        kosten = posten(ids[name], "2025-07-02")
+        await umgebung.ok("kostenposten_speichern", werte=kosten)
+
+    einzeln = await umgebung.ok("kennzahlen", fahrzeug_id=ids["zwei"])
+    wahl = [ids["zwei"], ids["geplant"], FEHLENDE_ID]
+    alle = (await umgebung.ok("haushalt", fahrzeuge=wahl))["alle"]
+    assert (alle["fahrzeuge"], alle["gesamt_cent"]) == (
+        1,
+        einzeln["kosten"]["gesamt_cent"],
+    )
+    grenzen = {"von": "2025-07-01", "bis": "2025-07-31"}
+    im_juli = await umgebung.ok("haushalt", fahrzeuge=wahl, **grenzen)
+    assert im_juli["alle"]["fahrzeuge"] == 1
+    leer = await umgebung.ok("haushalt", fahrzeuge=[FEHLENDE_ID])
+    assert leer == {"aktive": None, "alle": None}
+
+    for falsch in ([], [FEHLENDE_ID] * 101, ids["eins"]):
+        await umgebung.erwarte("invalid_format", "haushalt", fahrzeuge=falsch)
+    await umgebung.erwarte("invalid_format", "zeitraum", fahrzeuge=[ids["eins"]])
     await umgebung.schliessen()

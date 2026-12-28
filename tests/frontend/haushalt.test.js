@@ -171,3 +171,79 @@ describe("Startseite: Haushalt", () => {
     expect(haushaltAufrufe(aufrufe)).toHaveLength(1);
   });
 });
+
+describe("Startseite: gesamter Zeitraum", () => {
+  it("test_k1_1 dritter Wert nach „Letzte 365 Tage“, sendet weder „von“ noch „bis“", async () => {
+    const { el, aufrufe } = await start();
+    const gesamt = () => knopf(el, "Gesamter Zeitraum");
+    expect(gesamt()).toBeTruthy();
+    const alle = alleElemente(el);
+    expect(alle.indexOf(knopf(el, "Letzte 365 Tage"))).toBeLessThan(alle.indexOf(gesamt()));
+    expect(istGewaehlt(gesamt())).toBe(false);
+    expect(istGewaehlt(knopf(el, "Aktuelles Jahr"))).toBe(true);
+    await klick(gesamt());
+    expect(istGewaehlt(gesamt())).toBe(true);
+    expect(istGewaehlt(knopf(el, "Aktuelles Jahr"))).toBe(false);
+    expect(gesendet(aufrufe)).toEqual([{ von: "2026-01-01" }, {}]);
+  });
+});
+
+describe("Karte „Haushalt“ mit angekreuzten Fahrzeugen", () => {
+  const mitAuswahl = (msg) =>
+    msg.fahrzeuge
+      ? haushaltAntwort({ gesamt_cent: 111100, fahrzeuge: 1 }, { gesamt_cent: 222200, fahrzeuge: msg.fahrzeuge.length })
+      : haushaltAntwort();
+  const haken = (el, name) => suche(suche(el, "tr").find((tr) => text(tr).includes(name)), 'input[type="checkbox"]')[0];
+  const letzte = (aufrufe) => {
+    const msg = gesendet(aufrufe).at(-1);
+    return msg.fahrzeuge ? { ...msg, fahrzeuge: [...msg.fahrzeuge].sort() } : msg;
+  };
+
+  it("test_k1_3 die Karte rechnet nur mit der Auswahl, ohne Haken wieder wie bisher", async () => {
+    const { el, aufrufe } = await start({ route: "vergleich", fahrzeuge: [ALPHA, BRAVO, ECHO], antwort: mitAuswahl });
+    const andere = () => aufrufe.length - haushaltAufrufe(aufrufe).length;
+    const vorher = andere();
+    await klick(haken(el, "Alpha"));
+    expect(letzte(aufrufe)).toEqual({ fahrzeuge: ["f1"] });
+    expect(karteText(el)).toContain("2.222,00");
+    expect(karteText(el)).not.toContain("1.111,00");
+    expect(karteText(el)).toContain("01.03.2023 bis 25.12.2026, 1 ");
+    expect(karteText(el)).toContain("ausgewählt");
+    expect(karteText(el)).not.toContain("1 ausgewählte Fahrzeuge");
+    expect(karteText(el)).not.toContain("inaktiv");
+    await klick(haken(el, "Bravo"));
+    expect(letzte(aufrufe)).toEqual({ fahrzeuge: ["f1", "f2"] });
+    expect(karteText(el)).toContain("01.03.2023 bis 25.12.2026, 2 ausgewählte Fahrzeuge");
+    expect(karteText(el)).not.toContain("inaktiv");
+    expect(andere()).toBe(vorher);
+    await klick(haken(el, "Alpha"));
+    await klick(haken(el, "Bravo"));
+    expect(letzte(aufrufe)).toEqual({});
+    expect(karteText(el)).toContain("39.461,95");
+    expect(karteText(el)).toContain("5 Fahrzeuge, ohne 1 inaktives");
+    expect(karteText(el)).not.toContain("ausgewählt");
+  });
+
+  it("test_k1_3 ein ausgeblendetes inaktives Fahrzeug zählt nicht mehr", async () => {
+    const { el, aufrufe } = await start({ route: "vergleich", fahrzeuge: [ALPHA, BRAVO, ECHO], antwort: mitAuswahl });
+    await inaktive(el);
+    await klick(haken(el, "Alpha"));
+    await klick(haken(el, "Echo"));
+    expect(letzte(aufrufe)).toEqual({ fahrzeuge: ["f1", "f3"] });
+    await inaktive(el);
+    expect(letzte(aufrufe)).toEqual({ fahrzeuge: ["f1"] });
+  });
+
+  it("test_k1_3 eine überholte Antwort zur Auswahl wird verworfen", async () => {
+    const erste = aufschiebbar();
+    const antwort = (msg) => (msg.fahrzeuge?.length === 1 ? erste.versprechen : mitAuswahl(msg));
+    const { el } = await start({ route: "vergleich", antwort });
+    await klick(haken(el, "Alpha"));
+    await klick(haken(el, "Bravo"));
+    expect(karteText(el)).toContain("2.222,00");
+    erste.aufloesen(haushaltAntwort({}, { gesamt_cent: 9876500 }));
+    await ruhe(8);
+    expect(karteText(el)).toContain("2.222,00");
+    expect(karteText(el)).not.toContain("98.765,00");
+  });
+});

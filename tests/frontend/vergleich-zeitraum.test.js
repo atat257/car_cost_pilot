@@ -183,8 +183,8 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     for (const [name, wert] of Object.entries(eingaben)) await tag(sicht, name, wert);
     expect(gesendet(aufrufe, "zeitraum").at(-1)).toEqual(erwartet);
     expect(gesendet(aufrufe, "haushalt").at(-1)).toEqual(erwartet);
-    for (const teil of ["15.647,12", "44,4", "33,3"]) expect(t()).toContain(teil);
-    for (const teil of ["39.461,95", "40,2"]) expect(t()).not.toContain(teil);
+    for (const teil of ["15.647,12", "0,444", "0,333"]) expect(t()).toContain(teil);
+    for (const teil of ["39.461,95", "0,402"]) expect(t()).not.toContain(teil);
     expect(leeren(sicht)).toBeTruthy();
   });
 
@@ -194,7 +194,7 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     const vorher = gesendet(aufrufe, "zeitraum").length;
     await klick(leeren(sicht));
     expect(datumsfelder(sicht).map((f) => f.value)).toEqual(["", ""]);
-    for (const teil of ["39.461,95", "40,2", "30,3", "50,4"]) expect(t()).toContain(teil);
+    for (const teil of ["39.461,95", "0,402", "0,303", "0,504"]) expect(t()).toContain(teil);
     for (const teil of ["15.647,12", "keine Daten im Zeitraum"]) expect(t()).not.toContain(teil);
     expect(gesendet(aufrufe, "zeitraum")).toHaveLength(vorher);
     expect(leeren(sicht)).toBeUndefined();
@@ -206,15 +206,15 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     const zeitraum = (msg) => (msg.bis ? zweite.versprechen : erste.versprechen);
     const { sicht, t } = await auf({ antworten: { zeitraum } });
     await tag(sicht, "Von", "2025-01-01");
-    for (const teil of ["39.461,95", "40,2"]) expect(t()).toContain(teil);
+    for (const teil of ["39.461,95", "0,402"]) expect(t()).toContain(teil);
     expect(t()).not.toContain("15.647,12");
     await tag(sicht, "Bis", "2025-12-31");
     zweite.aufloesen({ eintraege: IM_ZEITRAUM });
     await ruhe(8);
     erste.aufloesen({ eintraege: [eintrag("f1", [77.7, 70000, 100, 7])] });
     await ruhe(8);
-    expect(t()).toContain("44,4");
-    expect(t()).not.toContain("77,7");
+    expect(t()).toContain("0,444");
+    expect(t()).not.toContain("0,777");
   });
 
   it("test_p07 eine überholte, gescheiterte Anfrage zeigt keine Meldung", async () => {
@@ -225,7 +225,7 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     erste.ablehnen(new Error("Servertext"));
     await ruhe(8);
     expect(suche(sicht(), '[role="alert"]')).toEqual([]);
-    expect(t()).toContain("44,4");
+    expect(t()).toContain("0,444");
   });
 
   it.each([
@@ -250,7 +250,7 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     await tag(sicht, "Von", "2026-02-01");
     expect(t().split("„Von“ liegt nach „Bis“.")).toHaveLength(2);
     expect(aufrufe).toHaveLength(vorher);
-    for (const teil of ["15.647,12", "44,4"]) expect(t()).toContain(teil);
+    for (const teil of ["15.647,12", "0,444"]) expect(t()).toContain(teil);
     await tag(sicht, "Von", "2025-01-01");
     expect(t()).not.toContain("liegt nach");
   });
@@ -259,7 +259,7 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     const { sicht, t } = await auf({ antworten: { zeitraum: wirfFehler("unbekannt", "Servertext") } });
     await tag(sicht, "Von", "2025-01-01");
     expect(suche(sicht(), '[role="alert"]')).toHaveLength(1);
-    expect(t()).toContain("40,2");
+    expect(t()).toContain("0,402");
     expect(t()).not.toContain("Servertext");
   });
 
@@ -267,7 +267,7 @@ describe("Vergleich mit Zeitraum: Laden und Eingaben", () => {
     const haushalt = (msg) => (msg.von ? wirfFehler("unbekannt", "Servertext") : haushaltAntwort());
     const { sicht, t } = await auf({ antworten: { haushalt } });
     await tag(sicht, "Von", "2025-01-01");
-    expect(t()).toContain("44,4");
+    expect(t()).toContain("0,444");
     expect(t()).not.toContain("39.461,95");
     expect(suche(sicht(), '[role="alert"]')).toHaveLength(1);
   });
@@ -300,7 +300,9 @@ describe("Vergleich mit Zeitraum: Fahrzeuge ohne Werte", () => {
   it("test_p07 Sortieren mit Zeitraum: nach dessen Werten, ohne Daten immer am Ende", async () => {
     const { sicht, t } = await auf({ fahrzeuge: [CHARLIE, ALPHA, BRAVO] });
     await jahr2025(sicht);
-    const sortiere = () => klick(suche(suche(sicht(), "th").find((th) => text(th).includes("ct/km")), "button")[0]);
+    const koepfe = () => suche(sicht(), "th");
+    const jeKm = () => koepfe()[koepfe().findIndex((th) => text(th).includes("Fahrzeug")) + 1];
+    const sortiere = () => klick(suche(jeKm(), "button")[0]);
     expect(reihenfolge(t())).toEqual(["Bravo", "Alpha", "Charlie"]);
     await sortiere();
     expect(reihenfolge(t())).toEqual(["Alpha", "Bravo", "Charlie"]);
@@ -330,8 +332,8 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
     await jahr2025(sicht);
     await neben(el, "vergleich/f1/f2");
     expect(datumsfelder(sicht).map((f) => f.value)).toEqual(["2025-01-01", "2025-12-31"]);
-    for (const teil of ["Im Zeitraum in Besitz", "km im Zeitraum", "44,4", "33,3"]) expect(t()).toContain(teil);
-    for (const teil of ["km seit Übernahme", "40,2", "keine Daten"]) expect(t()).not.toContain(teil);
+    for (const teil of ["Im Zeitraum in Besitz", "km im Zeitraum", "0,444", "0,333"]) expect(t()).toContain(teil);
+    for (const teil of ["km seit Übernahme", "0,402", "keine Daten"]) expect(t()).not.toContain(teil);
     expect(abschnitt(t(), "km im Zeitraum", "Fahrleistung")).toMatch(/9\.000\D+18\.000/);
     expect(t()).toContain("★");
     await neben(el, "vergleich");
@@ -342,10 +344,10 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
 
   it("test_p08 im Nebeneinander gewählt: ohne Zeitraum heißen die Zeilen wie bisher", async () => {
     const { sicht, t } = await auf({ pfad: "vergleich/f1/f2" });
-    for (const teil of ["In Besitz", "km seit Übernahme", "40,2"]) expect(t()).toContain(teil);
+    for (const teil of ["In Besitz", "km seit Übernahme", "0,402"]) expect(t()).toContain(teil);
     expect(t()).not.toContain("km im Zeitraum");
     await tag(sicht, "Von", "2025-01-01");
-    for (const teil of ["Im Zeitraum in Besitz", "km im Zeitraum", "44,4"]) expect(t()).toContain(teil);
+    for (const teil of ["Im Zeitraum in Besitz", "km im Zeitraum", "0,444"]) expect(t()).toContain(teil);
   });
 
   it.each([
@@ -357,13 +359,13 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
     expect(t()).toMatch(/Charlie.{0,20}keine Daten im Zeitraum/);
     expect(t().split("keine Daten im Zeitraum")).toHaveLength(2);
     for (const [von, bis] of [
-      ["Gesamt, ct/km", "im Monat"],
+      ["Gesamt", "im Monat"],
+      ["Verbrauch", "nach Kategorie"],
       ["km im Zeitraum", "Fahrleistung"],
-      ["Fahrleistung, km/Jahr", "Verbrauch"],
     ]) {
       expect(abschnitt(t(), von, bis), von).toContain("–");
     }
-    expect(abschnitt(t(), "Gesamt, ct/km", "im Monat")).toContain("44,4");
+    expect(abschnitt(t(), "Gesamt", "im Monat")).toContain("0,444");
     expect(t().replace(/★ niedrigster Wert der Zeile/g, "")).not.toContain("★");
   });
 
@@ -374,7 +376,27 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
     const vorher = gesendet(aufrufe, "zeitraum").length;
     await neben(el, "vergleich");
     expect(datumsfelder(sicht).map((f) => f.value)).toEqual(["", ""]);
-    expect(t()).toContain("40,2");
+    expect(t()).toContain("0,402");
     expect(gesendet(aufrufe, "zeitraum")).toHaveLength(vorher);
+  });
+});
+
+describe("Vergleich mit Zeitraum: Verbrauch und Auswahl", () => {
+  it("test_k1_6 der Verbrauch unter den Energiekosten kommt mit Zeitraum aus „zeitraum“", async () => {
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2" });
+    await jahr2025(sicht);
+    const alles = t();
+    const reihe = alles.slice(alles.indexOf("Verbrauch"), alles.indexOf("nach Kategorie"));
+    expect(reihe).toMatch(/7,00? L.*5,50? L/);
+    expect(reihe).not.toMatch(/6,60? L|5,10? L/);
+  });
+
+  it("test_k1_3 die Auswahl geht mit dem Zeitraum an „haushalt“; ohne Daten zählt ein Fahrzeug nicht mehr", async () => {
+    const { sicht, aufrufe } = await auf();
+    await klick(haken(sicht, "Alpha"));
+    await klick(haken(sicht, "Charlie"));
+    await jahr2025(sicht);
+    expect(gesendet(aufrufe, "haushalt").at(-1)).toEqual({ von: "2025-01-01", bis: "2025-12-31", fahrzeuge: ["f1"] });
+    expect(gesendet(aufrufe, "zeitraum").at(-1)).toEqual({ von: "2025-01-01", bis: "2025-12-31" });
   });
 });
