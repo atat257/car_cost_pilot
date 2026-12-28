@@ -11,7 +11,7 @@ const selektoren = [...alles.matchAll(/([^{}]+)\{/g)].flatMap((t) => t[1].split(
 describe("stile.js", () => {
   it.each([
     ["img.foto", /img\.foto(?![\w-])/],
-    [".leerfoto", /\.leerfoto(?![\w-])/],
+    ["leerfoto", /\.leerfoto(?![\w-])/],
     [".fahrzeug .titelzeile", /\.fahrzeug\s+\.titelzeile(?![\w-])/],
     [".fahrzeug.hintergrund", /\.fahrzeug\.hintergrund(?![\w-])/],
     [".feld.fotofeld", /\.fotofeld(?![\w-])/],

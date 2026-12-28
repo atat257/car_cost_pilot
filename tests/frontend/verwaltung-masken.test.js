@@ -886,6 +886,35 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(feld(el, "Hersteller")).toBeTruthy();
   });
 
+  it("test_p5_ein_spaeter_gelesenes_frueheres_bild_wird_nur_freigegeben", async () => {
+    zeichne();
+    const frueher = { width: 1600, height: 900, close: vi.fn() };
+    const spaeter = { width: 800, height: 600, close: vi.fn() };
+    let liefern;
+    vi.stubGlobal("createImageBitmap", vi.fn()
+      .mockImplementationOnce(() => new Promise((fertig) => (liefern = fertig)))
+      .mockImplementation(async () => spaeter));
+    const { el } = await bearbeiten();
+    await datei(el);
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(1);
+    liefern(frueher);
+    await ruhe(25);
+    expect(frueher.close).toHaveBeenCalled();
+    expect(spaeter.close).not.toHaveBeenCalled();
+    expect(flaechen(el)).toHaveLength(1);
+  });
+
+  it("test_p5_abruf_ohne_berechtigung_fragt_die_rechte_neu_ab", async () => {
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: wirfFehler("unauthorized") });
+    const vorher = aufrufeVon(aufrufe, "rechte").length;
+    await druecke(el, "Ausschnitt ändern");
+    await ruhe(10);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(aufrufeVon(aufrufe, "rechte").length).toBeGreaterThan(vorher);
+  });
+
   it("test_p5_ohne_foto_und_nach_entfernen_gibt_es_ausschnitt_aendern_nicht", async () => {
     const { el } = await bearbeiten({ f1: BILD });
     expect(knopf(el, "Ausschnitt ändern")).toBeTruthy();
