@@ -89,6 +89,7 @@ BEFEHLE = {
     "ladungsliste": "belege_lesen",
     "vergleich": "kennzahlen_lesen",
     "haushalt": "haushalt_lesen",
+    "zeitraum": "kennzahlen_lesen",
     "kalenderjahre": "kennzahlen_lesen",
     "einstellungen": "einstellungen_verwalten",
     "einstellungen_speichern": "einstellungen_verwalten",

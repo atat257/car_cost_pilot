@@ -26,11 +26,12 @@ Beschreibung die Feldnamen der Ergebnisse offenlässt, legen die Tests sie fest:
 * `Jahreswerte`: `jahr`, `von`, `bis`, `tage`, `km`, `kategorien`, `wertverlust_cent`,
   `unterhalt_cent`, `unterhalt_ohne_wertverlust_cent`, `energie_cent`, `gesamt_cent`,
   `gesamt_ohne_wertverlust_cent`, `je_km`, `je_monat`, `liter_ml`, `real_l_100km`
-* `Haushaltswerte`: `fahrzeuge` (Einträge mit `kennzahlen`, `aktiv`), `summe_aktiv`
-  (`je_monat`, `je_jahr` je Block `gesamt`, `gesamt_ohne_wertverlust`, `unterhalt`,
-  `energie`; `fahrleistung_monat`, `fahrleistung_jahr`, `gesamt_cent`, `gefahren`),
-  `summe_alle` (`gesamt_cent`, `gesamt_ohne_wertverlust_cent`, `gezahlt` je
-  Kategorie, `gefahren`; `None` ohne vergangene Fahrzeuge)
+* `Zeitraumwerte`: `fahrzeug_id`, `aktiv`, `von`, `bis`, `zeit` (`besitztage`,
+  `besitzmonate`), `km` (`gefahren`, `fahrleistung_jahr`), `kosten`, `verbrauch`,
+  `strom` (nur Elektro), `mix` (nur Plug-in-Hybrid)
+* `Haushaltswerte`: `aktive`, `alle`; je `None` oder `von`, `bis`, `fahrzeuge`,
+  `gesamt_cent`, `gesamt_ohne_wertverlust_cent`, `energie_cent`, `gefahren`,
+  `je_monat`, `je_monat_ohne_wertverlust`
 * `monate_addieren` liegt in `zeit.py`.
 """
 

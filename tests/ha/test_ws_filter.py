@@ -14,6 +14,7 @@ from .hilfen_ws import (
     anlegen,
     posten,
     regel,
+    tankung,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
@@ -71,6 +72,7 @@ async def _lesende_antworten(umgebung, profil: str) -> dict:
     antworten = {
         "fahrzeuge": await umgebung.ok("fahrzeuge", profil),
         "vergleich": await umgebung.ok("vergleich", profil),
+        "zeitraum": await umgebung.ok("zeitraum", profil),
     }
     for kennung, name in ((a, "a"), (b, "b")):
         for befehl in (
@@ -115,6 +117,9 @@ async def test_ohne_finanzdetails_fehlen_die_schluessel(umgebung):
     assert "km_nicht_monoton" in {
         h["code"] for h in antworten["kennzahlen_b"]["hinweise"]
     }
+    zeitraum = antworten["zeitraum"]["eintraege"]
+    assert len(zeitraum) == 2
+    assert all("km" in eintrag and "kosten" not in eintrag for eintrag in zeitraum)
     for name in ("kalenderjahre_a", "kalenderjahre_b"):
         for jahr in antworten[name]["eintraege"]:
             assert not KOSTENFELDER_JAHR & set(jahr)
@@ -273,35 +278,25 @@ async def test_zwischenspeicher_je_tag_in_der_zeitzone(umgebung, freezer):
     freezer.tick(timedelta(seconds=1))
 
 
-async def test_p3_haushalt_zwischenspeicher(umgebung, freezer):
-    """Gehalten je Schalter und Tag, verworfen nach einer Aenderung."""
+async def test_p4_haushalt_und_zeitraum_ohne_zwischenspeicher(umgebung):
+    """Jede Abfrage rechnet neu und legt nichts in den Zwischenspeicher."""
+    a = umgebung.ids["a"]
+    speicher = umgebung.eintrag.runtime_data.kennzahlen
 
-    async def gesamt() -> int:
-        return (await umgebung.ok("haushalt"))["summe_aktiv"]["gesamt_cent"]
+    async def stand() -> list[tuple[int, int]]:
+        haushalt = (await umgebung.ok("haushalt"))["alle"]
+        eintraege = (await umgebung.ok("zeitraum"))["eintraege"]
+        (kosten,) = [e["kosten"] for e in eintraege if e["fahrzeug_id"] == a]
+        return [(k["gesamt_cent"], k["energie_cent"]) for k in (haushalt, kosten)]
 
-    # Restwert gleich Kaufpreis: der Wertverlust haengt nicht vom Tag ab (R4).
-    await roh(
-        umgebung.hass,
-        "UPDATE restwert SET wert_cent = 1500000 WHERE id = ?",
-        (umgebung.ids["restwert_a"],),
-    )
-    eingabe = await umgebung.eingabe("kostenposten_speichern", "admin")
-    # Vor dem Zeitsprung verbinden: danach ist das Zugriffstoken abgelaufen.
-    await umgebung.client("admin")
-    abends = datetime(2030, 4, 14, 21, 30, tzinfo=UTC)  # 23:30 Ortszeit
-    freezer.move_to(abends)
-    # Der Sprung überholt den geplanten Lauf der täglichen Aufgabe: ihn abwarten,
-    # sonst leert er den Zwischenspeicher zwischen den Abrufen.
-    async_fire_time_changed(umgebung.hass, abends)
-    await umgebung.hass.async_block_till_done(wait_background_tasks=True)
-    vorher = await gesamt()
-    await _an_der_schicht_vorbei(umgebung)
-    assert await gesamt() == vorher
-    assert (await umgebung.ok("haushalt", mit_vergangenen=True))["summe_alle"]
-
-    freezer.move_to(datetime(2030, 4, 14, 22, 30, tzinfo=UTC))  # 00:30 Ortszeit
-    assert await gesamt() == vorher + 100_000
+    belegt = len(speicher)
+    vorher = await stand()
+    assert len(speicher) == belegt
 
     await _an_der_schicht_vorbei(umgebung)
-    await umgebung.ok("kostenposten_speichern", **eingabe)
-    assert await gesamt() == vorher + 200_000 + eingabe["werte"]["betrag_cent"]
+    danach = await stand()
+    assert [n[0] - v[0] for v, n in zip(vorher, danach, strict=True)] == [100_000] * 2
+
+    await umgebung.ok("tankung_speichern", werte=tankung(a, "2025-07-09", 13_000))
+    nachher = await stand()
+    assert [n[1] - v[1] for v, n in zip(danach, nachher, strict=True)] == [7_000] * 2
