@@ -60,7 +60,7 @@ export class Vergleich extends AnsichtBasis {
       :host([schmal]) .haushaltkopf .zeitraum, :host([schmal]) .haushaltkopf .meldung { align-self: stretch; }
       .art { font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
       .art { display: block; }
-      @media (max-width: 860px) { .rollt th, .rollt td { padding-left: 8px; padding-right: 8px; } }
+      @media (max-width: 1100px) { .rollt th, .rollt td { padding-left: 8px; padding-right: 8px; } }
       .fuss { margin: 8px 0 0; font-size: 12px; color: var(--ccp-leise); }
       .sortierknopf { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
       .fahrzeug { display: flex; align-items: center; gap: 8px; }
@@ -108,7 +108,7 @@ export class Vergleich extends AnsichtBasis {
     this._zr = null;
     this._zrFehler = false;
     this._zrNr = 0;
-    this._je100 = false;
+    this._je100 = true;
     // Zuletzt nachgeladener Haushalt { h, auswahl }; null heißt der Stand aus laden().
     this._haushalt = null;
     this._hhSchluessel = "{}";
@@ -363,12 +363,12 @@ export class Vergleich extends AnsichtBasis {
     const leistung = { schluessel: "fahrleistung", titel: t.fahrleistung, wahl: t.fahrleistung, wert: (z) => this._mitEinheit(z.werte.fahrleistung, 0, t.km_jahr) };
     if (!this.rechte?.finanzdetails) return [leistung, verbrauch];
     return [
-      { schluessel: "je_km", titel: t.spalte_kosten, wahl: t.sort_je_km, stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
-      { schluessel: "monat", titel: t.spalte_kosten, wahl: t.kosten_im_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
-      { schluessel: "jahr", titel: t.spalte_kosten, wahl: t.kosten_im_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
+      { schluessel: "je_km", titel: this._je100 ? t.spalte_kosten_100km : t.spalte_kosten_km, wahl: t.sort_je_km, stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
+      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.kosten_im_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
+      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.kosten_im_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
       leistung,
       verbrauch,
-      { schluessel: "energie", titel: t.spalte_energie, wahl: t.sort_energie, wert: (z) => this._jeStrecke(z.werte.energie) },
+      { schluessel: "energie", titel: t.spalte_energiekosten, wahl: t.sort_energie, wert: (z) => this._jeStrecke(z.werte.energie) },
     ];
   }
 
