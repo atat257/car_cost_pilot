@@ -13,6 +13,7 @@ from .hilfen_ha import kontext, roh
 from .hilfen_ws import (
     BESITZ,
     FAHRZEUG,
+    FEHLENDE_ID,
     Umgebung,
     anlegen,
     posten,
@@ -671,7 +672,7 @@ async def test_erfassen_liefert_tankung_vollstaendig(umgebung):
     assert neu["betrag_cent"] == 7_000
 
 
-async def test_p3_haushalt_ohne_und_mit_fahrzeugen(hass, hass_ws_client, freezer):
+async def test_p4_haushalt_und_zeitraum(hass, hass_ws_client, freezer):
     """Kein Fahrzeug; dann zaehlt nur das reale, uebernommene ausserhalb Papierkorb."""
     freezer.move_to("2026-12-25T12:00:00+01:00")
     umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
@@ -684,13 +685,8 @@ async def test_p3_haushalt_ohne_und_mit_fahrzeugen(hass, hass_ws_client, freezer
             await umgebung.ok("besitz_speichern", werte=werte)
         return fz
 
-    leer = await umgebung.ok("haushalt")
-    assert leer["fahrzeuge"] == []
-    assert leer["summe_aktiv"]["gesamt_cent"] == 0
-    assert leer["summe_alle"] is None
-    leer = await umgebung.ok("haushalt", mit_vergangenen=True)
-    assert leer["fahrzeuge"] == []
-    assert leer["summe_alle"]["gesamt_cent"] == 0
+    assert await umgebung.ok("haushalt") == {"aktive": None, "alle": None}
+    assert await umgebung.ok("zeitraum") == {"eintraege": []}
 
     echt = await neu("Testwagen Echt", beginn="2025-01-10")
     await neu("Testwagen Ohne Besitz")
@@ -703,12 +699,67 @@ async def test_p3_haushalt_ohne_und_mit_fahrzeugen(hass, hass_ws_client, freezer
     await roh(hass, "UPDATE fahrzeug SET typ = 'szenario' WHERE id = ?", (szenario,))
 
     einzeln = await umgebung.ok("kennzahlen", fahrzeug_id=echt)
-    for mit in (False, True):
-        antwort = await umgebung.ok("haushalt", mit_vergangenen=mit)
-        assert antwort["fahrzeuge"] == [{"fahrzeug_id": echt, "aktiv": True}]
-        gesamt = antwort["summe_aktiv"]["gesamt_cent"]
-        assert gesamt == einzeln["kosten"]["gesamt_cent"]
+    gesamt = einzeln["kosten"]["gesamt_cent"]
+    haushalt = await umgebung.ok("haushalt")
+    for summe in (haushalt["aktive"], haushalt["alle"]):
+        assert (summe["fahrzeuge"], summe["gesamt_cent"]) == (1, gesamt)
+    (eintrag,) = (await umgebung.ok("zeitraum"))["eintraege"]
+    assert (eintrag["fahrzeug_id"], eintrag["kosten"]["gesamt_cent"]) == (echt, gesamt)
 
-    await umgebung.erwarte("invalid_format", "haushalt", mit_vergangenen="vielleicht")
-    await umgebung.erwarte("invalid_format", "haushalt", unbekannt=1)
+    grenzen = {"von": "2025-07-01", "bis": "2025-07-31"}
+    haushalt = await umgebung.ok("haushalt", **grenzen)
+    (eintrag,) = (await umgebung.ok("zeitraum", **grenzen))["eintraege"]
+    for antwort in (haushalt["alle"], eintrag):
+        assert {feld: antwort[feld] for feld in grenzen} == grenzen
+    for leer in ({"von": "2025-07-02", "bis": "2025-07-01"}, {"von": "2027-01-01"}):
+        assert await umgebung.ok("haushalt", **leer) == {"aktive": None, "alle": None}
+        assert await umgebung.ok("zeitraum", **leer) == {"eintraege": []}
+
+    falsch = (
+        {"von": "gestern"},
+        {"bis": "2026-13-01"},
+        {"mit_vergangenen": True},
+        {"unbekannt": 1},
+    )
+    for befehl in ("haushalt", "zeitraum"):
+        for eingabe in falsch:
+            await umgebung.erwarte("invalid_format", befehl, **eingabe)
+    await umgebung.schliessen()
+
+
+async def test_k1_3_haushalt_nur_mit_gewaehlten_fahrzeugen(
+    hass, hass_ws_client, freezer
+):
+    """Schnittmenge mit den berechenbaren Fahrzeugen; 1 bis 100 Kennungen."""
+    freezer.move_to("2026-12-25T12:00:00+01:00")
+    umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
+    ids = {}
+    for name, beginn in (
+        ("eins", "2025-01-10"),
+        ("zwei", "2025-02-01"),
+        ("geplant", "2027-03-01"),
+    ):
+        werte = FAHRZEUG | {"name": f"Testwagen {name}"}
+        ids[name] = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+        besitz = BESITZ | {"fahrzeug_id": ids[name], "beginn": beginn}
+        await umgebung.ok("besitz_speichern", werte=besitz)
+        kosten = posten(ids[name], "2025-07-02")
+        await umgebung.ok("kostenposten_speichern", werte=kosten)
+
+    einzeln = await umgebung.ok("kennzahlen", fahrzeug_id=ids["zwei"])
+    wahl = [ids["zwei"], ids["geplant"], FEHLENDE_ID]
+    alle = (await umgebung.ok("haushalt", fahrzeuge=wahl))["alle"]
+    assert (alle["fahrzeuge"], alle["gesamt_cent"]) == (
+        1,
+        einzeln["kosten"]["gesamt_cent"],
+    )
+    grenzen = {"von": "2025-07-01", "bis": "2025-07-31"}
+    im_juli = await umgebung.ok("haushalt", fahrzeuge=wahl, **grenzen)
+    assert im_juli["alle"]["fahrzeuge"] == 1
+    leer = await umgebung.ok("haushalt", fahrzeuge=[FEHLENDE_ID])
+    assert leer == {"aktive": None, "alle": None}
+
+    for falsch in ([], [FEHLENDE_ID] * 101, ids["eins"]):
+        await umgebung.erwarte("invalid_format", "haushalt", fahrzeuge=falsch)
+    await umgebung.erwarte("invalid_format", "zeitraum", fahrzeuge=[ids["eins"]])
     await umgebung.schliessen()

@@ -1,10 +1,11 @@
 // Fahrzeugkacheln mit Kosten je Kilometer; unter einer Fahrzeugkennung die Detailansicht.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
+import { haushaltskarte, haushaltStile } from "../bausteine/haushalt.js";
 import { verbrauchstext } from "../bausteine/verbrauch.js";
-import { besitzdauer, datum, dezimal, zahl, zustand } from "../format.js";
+import { besitzdauer, datum, dezimal, tageZurueck, zahl, zustand } from "../format.js";
 import { schalterfeld } from "../formular.js";
-import { karten, formular, knoepfe } from "../stile.js";
-import { istInaktiv } from "../bausteine/wahl.js";
+import { auswahl, karten, formular, knoepfe } from "../stile.js";
+import { istInaktiv, umschaltgruppe } from "../bausteine/wahl.js";
 import { AnsichtBasis } from "./basis.js";
 import "./fahrzeug-detail.js";
 import "./verwaltung-fahrzeuge.js";
@@ -18,6 +19,8 @@ export class Fahrzeuge extends AnsichtBasis {
     unterpfad: {},
     inaktivAnzeigen: { type: Boolean },
     _neu: { state: true },
+    _bereich: { state: true },
+    _haushalt: { state: true },
   };
 
   static styles = [
@@ -25,6 +28,8 @@ export class Fahrzeuge extends AnsichtBasis {
     karten,
     formular,
     knoepfe,
+    auswahl,
+    haushaltStile,
     css`
       a.karte {
         display: block;
@@ -60,6 +65,28 @@ export class Fahrzeuge extends AnsichtBasis {
     `,
   ];
 
+  constructor() {
+    super();
+    this._bereich = "jahr";
+    this._hNr = 0;
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._ladeHaushalt();
+  }
+
+  /** Unabhängig von den Kacheln; eine überholte Antwort zählt nicht. */
+  async _ladeHaushalt() {
+    if (this.unterpfad || !this.rechte?.finanzdetails) return;
+    const nr = ++this._hNr;
+    // „Gesamter Zeitraum“ sendet weder „von“ noch „bis“.
+    const zeitraum = this._bereich === "gesamt" ? {}
+      : { von: this._bereich === "jahr" ? `${this.heute.slice(0, 4)}-01-01` : tageZurueck(this.heute, 364) };
+    const antwort = await this.api.haushalt(zeitraum).catch(() => ({ fehler: true }));
+    if (nr === this._hNr) this._haushalt = antwort;
+  }
+
   laden() {
     // Unter einer Fahrzeugkennung lädt die Detailansicht selbst.
     if (this.unterpfad) return Promise.resolve({ fahrzeuge: [], vergleich: null, bilder: {} });
@@ -79,6 +106,8 @@ export class Fahrzeuge extends AnsichtBasis {
     // Der erste Wert gehört zum Start; spätere Änderungen laden neu.
     const neu = (name) => geaendert.has(name) && geaendert.get(name) !== undefined;
     if (neu("inaktivAnzeigen") || neu("unterpfad")) this.lade();
+    // Die Antwort enthält Summen mit und ohne Inaktive; der Schalter fragt nicht neu.
+    if (neu("unterpfad")) this._ladeHaushalt();
   }
 
   render() {
@@ -126,6 +155,7 @@ export class Fahrzeuge extends AnsichtBasis {
             @ccp-fertig=${() => {
               this._neu = false;
               this.lade();
+              this._ladeHaushalt();
             }}
           ></ccp-verwaltung-fahrzeuge>`
         : nothing}`;
@@ -142,8 +172,27 @@ export class Fahrzeuge extends AnsichtBasis {
         : nothing}
       ${fahrzeuge.length === 0
         ? html`<p>${t.keine_fahrzeuge}</p>`
-        : html`${karten(fahrzeuge.filter((f) => !istAus(f)))}
+        : html`${this.rechte?.finanzdetails ? this._haushaltskarte() : nothing}
+          ${karten(fahrzeuge.filter((f) => !istAus(f)))}
           ${inaktiv.length ? html`<h2 class="gruppe">${t.inaktive_fahrzeuge}</h2>${karten(inaktiv)}` : nothing}`}`;
+  }
+
+  _haushaltskarte() {
+    const t = this.t;
+    return haushaltskarte({
+      h: this._haushalt,
+      inaktivAnzeigen: this.inaktivAnzeigen,
+      sprache: this.sprache,
+      steuerung: umschaltgruppe({
+        eintraege: [{ wert: "jahr", text: t.aktuelles_jahr }, { wert: "tage", text: t.letzte_365 }, { wert: "gesamt", text: t.zeitraum_gesamt }],
+        gewaehlt: this._bereich,
+        bei: (w) => {
+          this._bereich = w;
+          this._ladeHaushalt();
+        },
+        beschriftung: t.haushalt,
+      }),
+    });
   }
 
   _karte(f, k, bild) {

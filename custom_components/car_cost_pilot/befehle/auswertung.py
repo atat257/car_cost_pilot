@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import date
 from typing import Any
 
 from ..kern.daten import berechtigung, zugriff
@@ -89,28 +90,37 @@ def _vergleich(a: Anfrage, daten: dict) -> dict:
     return {"eintraege": _filtern(a, "vergleich", werte)}
 
 
-def _haushalt(a: Anfrage, daten: dict) -> dict:
-    mit_vergangenen = daten["mit_vergangenen"]
+def _grenzen(daten: dict) -> tuple[date | None, date | None]:
+    von, bis = (
+        date.fromisoformat(daten[name]) if name in daten else None
+        for name in ("von", "bis")
+    )
+    return von, bis
 
-    def berechnen() -> dict:
-        werte = asdict(
-            kennzahlen.haushalt(
-                [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in _berechenbare(a)],
-                a.heute,
-                mit_vergangenen,
+
+# Ohne Speicher: Frei wählbare Zeiträume würden ihn ungebremst füllen.
+def _haushalt(a: Anfrage, daten: dict) -> dict:
+    ids = _berechenbare(a)
+    if "fahrzeuge" in daten:
+        ids = [fahrzeug_id for fahrzeug_id in ids if fahrzeug_id in daten["fahrzeuge"]]
+    liste = [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in ids]
+    werte = kennzahlen.haushalt(liste, a.heute, *_grenzen(daten))
+    return _filtern(a, "haushalt", als_json(asdict(werte)))
+
+
+def _zeitraum(a: Anfrage, daten: dict) -> dict:
+    von, bis = _grenzen(daten)
+    werte = [
+        als_json(asdict(eintrag))
+        for fahrzeug_id in _berechenbare(a)
+        if (
+            eintrag := kennzahlen.zeitraum(
+                _fahrzeugdaten(a, fahrzeug_id), a.heute, von, bis
             )
         )
-        werte["fahrzeuge"] = [
-            {
-                "fahrzeug_id": eintrag["kennzahlen"]["fahrzeug_id"],
-                "aktiv": eintrag["aktiv"],
-            }
-            for eintrag in werte["fahrzeuge"]
-        ]
-        return werte
-
-    werte = _gespeichert(a, ("haushalt", mit_vergangenen, a.heute), berechnen)
-    return _filtern(a, "haushalt", werte)
+        is not None
+    ]
+    return {"eintraege": _filtern(a, "zeitraum", werte)}
 
 
 def _tankungsliste(a: Anfrage, daten: dict) -> dict:
@@ -137,6 +147,7 @@ BEFEHLE = {
     "ladungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _ladungsliste),
     "vergleich": Befehl("kennzahlen_lesen", schema.VERGLEICH, _vergleich),
     "haushalt": Befehl("haushalt_lesen", schema.HAUSHALT, _haushalt),
+    "zeitraum": Befehl("kennzahlen_lesen", schema.ZEITRAUM, _zeitraum),
     "verlauf": Befehl("kosten_lesen", schema.FAHRZEUG_PFLICHT, _verlauf),
     "kalenderjahre": Befehl(
         "kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _kalenderjahre

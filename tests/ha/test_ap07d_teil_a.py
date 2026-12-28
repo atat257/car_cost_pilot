@@ -190,42 +190,106 @@ async def test_p3_vergleich_jahre_und_verlauf_stimmen_ueberein(demo, name):
     assert letzter["je_km"] == kosten["je_km"]["gesamt"]
 
 
-# ------------------------------------- Demodaten Haushalt und Jahreswerte
-AKTIV = {
-    "Musterkombi",
-    "Stadtflitzer",
-    "Erdgaskombi",
-    "Pendlerlimousine",
-    "Stromer",
-}
+# ------------------------------------- Demodaten Zeitraum, Haushalt, Jahreswerte
+JAHR_2025 = {"von": "2025-01-01", "bis": "2025-12-31"}
+QUARTAL = {"von": "2026-07-01", "bis": "2026-09-30"}
+# (Zeitraum, Fahrzeug, Cent, ohne Wertverlust, Energie, km, Fahrleistung je Jahr,
+# Verbrauch); Verbrauch beim Plug-in-Hybrid als (km, l_100km, kwh_100km)
+# fmt: off
+ZEITRAUM_SOLL = (
+    (JAHR_2025, "Musterkombi", 568_993, 291_988, 171_492, 14_690,
+     "14700.061644", "6.617063"),
+    (JAHR_2025, "Stadtflitzer", 436_071, 226_071, 103_342, 12_361,
+     "12506.524238", "5.114046"),
+    (JAHR_2025, "Stromer", 163_790, 163_790, 23_198, 3_838,
+     "15237.277174", "19.831496"),
+    (QUARTAL, "Pendlerlimousine", 165_131, 74_935, 26_707, 2_953,
+     "11723.730978", (3_459, "2.753397", "10.012663")),
+)
+# fmt: on
+
+
+async def test_p1_zeitraum_demodaten(demo):
+    ids = await _nach_name(demo)
+    abweichungen = []
+    for grenzen, name, *soll in ZEITRAUM_SOLL:
+        antwort = (await demo.ok("zeitraum", **grenzen))["eintraege"]
+        eintraege = {e["fahrzeug_id"]: e for e in antwort}
+        if grenzen == JAHR_2025:
+            fehlend = {ids["Pendlerlimousine"], ids["Altwagen"]}
+            assert set(eintraege) == set(ids.values()) - fehlend
+        e = eintraege[ids[name]]
+        if name == "Stromer":
+            assert e["strom"]["naeherung"] is False
+            assert (e["von"], e["bis"]) == ("2025-10-01", "2025-12-31")
+            verbrauch = e["strom"]["real_kwh_100km"]
+        elif name == "Pendlerlimousine":
+            verbrauch = tuple(e["mix"][f] for f in ("km", "l_100km", "kwh_100km"))
+        else:
+            verbrauch = e["verbrauch"]["real_l_100km"]
+        kosten = e["kosten"]
+        ist = [
+            kosten["gesamt_cent"],
+            kosten["gesamt_ohne_wertverlust_cent"],
+            kosten["energie_cent"],
+            e["km"]["gefahren"],
+            e["km"]["fahrleistung_jahr"],
+            verbrauch,
+        ]
+        if ist != soll:
+            abweichungen.append((name, ist))
+    assert not abweichungen
+
+
+SUMMENFELDER = (
+    "von",
+    "fahrzeuge",
+    "gesamt_cent",
+    "gesamt_ohne_wertverlust_cent",
+    "energie_cent",
+    "gefahren",
+    "je_monat",
+)
+AB_2026 = ("2026-01-01", 5, 2_368_488, 1_437_756, 457_786, 56_458, "200810.176880")
+AB_26_12 = ("2025-12-26", 5, 2_406_005, 1_464_512, 472_840, 57_286, "200637.745719")
+IM_2025 = ("2025-01-01", 4, 1_564_712, 847_707, 343_394, 39_054, "130481.976712")
+# (Zeitraum, aktive, alle) in der Reihenfolge von SUMMENFELDER
+# fmt: off
+HAUSHALT_SOLL = (
+    (
+        {},
+        ("2024-12-15", 5, 3_946_195, 2_285_463, 801_180, 95_944, "162094.885712"),
+        ("2023-03-01", 6, 4_490_427, 2_559_695, 964_412, 111_450, "97906.426800"),
+    ),
+    ({"von": "2026-01-01"}, AB_2026, AB_2026),
+    ({"von": "2025-12-26"}, AB_26_12, AB_26_12),
+    (JAHR_2025, IM_2025, IM_2025),
+    (
+        {"von": "2024-01-01", "bis": "2024-12-31"},
+        ("2024-12-15", 1, 12_995, 0, 0, 432, None),
+        ("2024-01-01", 2, 327_541, 152_879, 81_975, 8_141, "27239.150786"),
+    ),
+)
+# fmt: on
 
 
 async def test_p3_haushalt_demodaten(demo):
-    namen = {kennung: name for name, kennung in (await _nach_name(demo)).items()}
-
-    ohne = await demo.ok("haushalt")
-    assert set(ohne) == {"fahrzeuge", "summe_aktiv", "summe_alle"}
-    assert all(set(e) == {"fahrzeug_id", "aktiv"} for e in ohne["fahrzeuge"])
-    assert {namen[e["fahrzeug_id"]] for e in ohne["fahrzeuge"]} == AKTIV
-    assert len(ohne["fahrzeuge"]) == len(AKTIV)
-    assert all(e["aktiv"] for e in ohne["fahrzeuge"])
-    assert ohne["summe_alle"] is None
-
-    summe = ohne["summe_aktiv"]
-    assert summe["je_monat"]["gesamt"] == "211229.021778"
-    assert summe["je_jahr"]["gesamt"] == "2534748.261344"
-    assert summe["je_jahr"]["gesamt_ohne_wertverlust"] == "1491764.470065"
-    assert summe["je_jahr"]["energie"] == "481592.164584"
-    assert summe["fahrleistung_jahr"] == "62256.405327"
-
-    mit = await demo.ok("haushalt", mit_vergangenen=True)
-    assert {namen[e["fahrzeug_id"]]: e["aktiv"] for e in mit["fahrzeuge"]} == {
-        **dict.fromkeys(AKTIV, True),
-        "Altwagen": False,
-    }
-    assert mit["summe_aktiv"] == summe
-    assert mit["summe_alle"]["gesamt_cent"] == 4_490_427
-    assert mit["summe_alle"]["gefahren"] == 111_450
+    abweichungen = []
+    for grenzen, *soll in HAUSHALT_SOLL:
+        antwort = await demo.ok("haushalt", **grenzen)
+        assert set(antwort) == {"aktive", "alle"}
+        for teil, erwartet in zip(("aktive", "alle"), soll, strict=True):
+            summe = antwort[teil]
+            assert set(summe) == {*SUMMENFELDER, "bis", "je_monat_ohne_wertverlust"}
+            assert summe["bis"] == grenzen.get("bis", JETZT[:10])
+            ohne = summe["je_monat_ohne_wertverlust"]
+            assert (ohne is None) == (summe["je_monat"] is None)
+            ist = tuple(summe[feld] for feld in SUMMENFELDER)
+            if ist != erwartet:
+                abweichungen.append((grenzen, teil, ist))
+    assert not abweichungen
+    vorher = await demo.ok("haushalt", von="2020-01-01", bis="2022-12-31")
+    assert vorher == {"aktive": None, "alle": None}
 
 
 # (geladen_wh, real_kwh_100km, (km, l_100km, kwh_100km)); sonst (0, None, None)

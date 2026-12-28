@@ -73,6 +73,7 @@ ART_SOLL = {
     "verlauf": (None, None, VOLL),
     "kalenderjahre": (None, "ohne_kostenfelder", VOLL),
     "haushalt": (None, None, VOLL),
+    "zeitraum": (None, "je_eintrag_nur_ohne_kosten", VOLL),
 }
 
 
@@ -131,21 +132,13 @@ def _eingaben() -> dict:
         "kalenderjahre": [
             dataclasses.asdict(j) for j in kz.kalenderjahre(fall_jahre(), heute_j)
         ],
-        "haushalt": _haushalt_antwort(
-            kz.haushalt(haushalt_daten(), d("2031-01-01"), mit_vergangenen=True)
+        "haushalt": dataclasses.asdict(
+            kz.haushalt(haushalt_daten(), d("2031-01-01"), None, None)
         ),
-    }
-
-
-def _haushalt_antwort(haushalt) -> dict:
-    """Form der Antwort: je Fahrzeug nur Kennung und Zustand, dazu die Summen."""
-    return {
-        "fahrzeuge": [
-            {"fahrzeug_id": e.kennzahlen.fahrzeug_id, "aktiv": e.aktiv}
-            for e in haushalt.fahrzeuge
+        "zeitraum": [
+            dataclasses.asdict(kz.zeitraum(fall, heute_j, None, None))
+            for fall in (fall_k(), fall_jahre())
         ],
-        "summe_aktiv": dataclasses.asdict(haushalt.summe_aktiv),
-        "summe_alle": dataclasses.asdict(haushalt.summe_alle),
     }
 
 
@@ -177,6 +170,8 @@ def _soll(art: str, name: str, eingabe):
         return _ohne_kosten(eingabe)
     if regel == "je_eintrag_ohne_kosten":
         return [_ohne_kosten(k) for k in eingabe]
+    if regel == "je_eintrag_nur_ohne_kosten":
+        return [{k: v for k, v in z.items() if k != "kosten"} for z in eingabe]
     assert regel == "ohne_kostenfelder"
     return [{k: v for k, v in j.items() if k not in KOSTENFELDER_JAHR} for j in eingabe]
 

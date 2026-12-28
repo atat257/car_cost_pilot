@@ -23,6 +23,12 @@ export function dezimal(wert, min, max, sprache) {
   return new Intl.NumberFormat(sprache, { minimumFractionDigits: min, maximumFractionDigits: max }).format(n);
 }
 
+/** Der Tag `tage` vor `iso`, wieder als ISO-Datum. */
+export function tageZurueck(iso, tage) {
+  const [jahr, monat, tag] = iso.split("-").map(Number);
+  return new Date(Date.UTC(jahr, monat - 1, tag - tage)).toISOString().slice(0, 10);
+}
+
 /** Zeitpunkt als `TT.MM.JJJJ HH:MM` in der Zeitzone von Home Assistant. */
 export function zeitpunktAnzeige(zeitpunkt, zeitzone) {
   const f = datumUhrzeitAus(zeitpunkt, zeitzone);
@@ -92,4 +98,11 @@ export function tagMonat(iso, sprache) {
   return new Intl.DateTimeFormat(sprache, { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(
     new Date(Date.UTC(jahr, monat - 1, tag)),
   );
+}
+
+/** Kosten je Strecke aus ct/km: je km mit drei, je 100 km mit zwei Nachkommastellen; „–“ ohne Einheit. */
+export function jeStrecke(ctJeKm, je100, einheit, sprache) {
+  if (ctJeKm === null) return "–";
+  const stellen = je100 ? 2 : 3;
+  return `${dezimal(je100 ? ctJeKm : ctJeKm / 100, stellen, stellen, sprache)} ${einheit}`;
 }

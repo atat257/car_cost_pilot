@@ -132,28 +132,20 @@ def test_kalenderjahr_tankungen_am_ersten_und_letzten_tag():
 
 
 # -------------------------------------------------------------- Haushalt
-def test_haushalt_ohne_aktive_fahrzeuge_saetze_als_dezimal():
+def test_haushalt_ohne_aktive_fahrzeuge():
     vergangen = daten([besitz(beginn="2030-01-01", ende="2030-12-31")])
-    werte = kz.haushalt([vergangen], d("2031-06-01"), mit_vergangenen=True)
-    assert [e.aktiv for e in werte.fahrzeuge] == [False]
-    summe = werte.summe_aktiv
-    for wert in (
-        *summe.je_monat.values(),
-        *summe.je_jahr.values(),
-        summe.fahrleistung_monat,
-        summe.fahrleistung_jahr,
-    ):
-        assert type(wert) is Decimal
-        assert wert == 0
-        assert wert.as_tuple().exponent == -6
+    werte = kz.haushalt([vergangen], d("2031-06-01"), None, None)
+    assert werte.aktive is None
+    assert werte.alle.fahrzeuge == 1
+    assert type(werte.alle.je_monat) is Decimal
+    assert werte.alle.je_monat.as_tuple().exponent == -6
 
 
 def test_haushalt_besitz_beginnt_heute_enthalten():
     neu = daten([besitz(beginn="2031-06-01")], fz=fahrzeug(id="fz-b"))
-    werte = kz.haushalt([neu], d("2031-06-01"))
-    assert [(e.kennzahlen.fahrzeug_id, e.aktiv) for e in werte.fahrzeuge] == [
-        ("fz-b", True)
-    ]
+    werte = kz.haushalt([neu], d("2031-06-01"), None, None)
+    assert (werte.aktive.fahrzeuge, werte.alle.fahrzeuge) == (1, 1)
+    assert werte.aktive.je_monat is None
 
 
 # ------------------------------------------------------------ Wertverlust (R4)

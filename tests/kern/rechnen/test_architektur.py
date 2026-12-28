@@ -188,8 +188,9 @@ def _alle_ergebnisse():
         kz.verlauf(fall_verlauf(mindest_km=0), d("2030-04-10")),
         kz.kalenderjahre(fall_jahre(), heute),
         kz.vergleich([fall_k(), fall_jahre()], heute),
-        kz.haushalt(haushalt_daten(), d("2031-01-01"), mit_vergangenen=True),
-        kz.haushalt(haushalt_daten(), d("2031-01-01")),
+        kz.haushalt(haushalt_daten(), d("2031-01-01"), None, None),
+        kz.zeitraum(fall_jahre(), heute, None, None),
+        kz.zeitraum(fall_jahre(), heute, d("2031-03-01"), d("2031-03-02")),
         kz.kennzahlen(
             daten([besitz(beginn="2030-01-01")], tankungen_v()), d("2030-03-31")
         ),

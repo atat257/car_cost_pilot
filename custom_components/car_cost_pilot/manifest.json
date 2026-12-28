@@ -2,6 +2,7 @@
   "domain": "car_cost_pilot",
   "name": "Car Cost Pilot",
   "after_dependencies": ["panel_custom"],
+  "categories": ["vehicles_transport.cars_evs", "finance"],
   "codeowners": ["@atat257"],
   "config_flow": true,
   "dependencies": ["http", "websocket_api"],
@@ -10,5 +11,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/atat257/car_cost_pilot/issues",
   "single_config_entry": true,
-  "version": "0.8.1"
+  "version": "0.8.6"
 }

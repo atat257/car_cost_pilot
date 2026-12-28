@@ -1,9 +1,10 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import "../bausteine/auswahlfeld.js";
+import { haushaltskarte, haushaltStile } from "../bausteine/haushalt.js";
 import { kostenzeilen } from "../bausteine/kostenband.js";
-import { verbrauchstext } from "../bausteine/verbrauch.js";
+import { verbrauchstext, verbrauchswert } from "../bausteine/verbrauch.js";
 import { istInaktiv, umschaltgruppe } from "../bausteine/wahl.js";
-import { betrag, besitzdauer, dezimal } from "../format.js";
+import { betrag, besitzdauer, dezimal, jeStrecke } from "../format.js";
 import { schalterfeld } from "../formular.js";
 import { auswahl, formular, karten, knoepfe, tabellen } from "../stile.js";
 import { symbol } from "../symbole.js";
@@ -25,6 +26,12 @@ export class Vergleich extends AnsichtBasis {
     _mit: { state: true },
     _sortierung: { state: true },
     _wahl: { state: true },
+    _von: { state: true },
+    _bis: { state: true },
+    _zr: { state: true },
+    _zrFehler: { state: true },
+    _je100: { state: true },
+    _haushalt: { state: true },
   };
 
   static styles = [
@@ -34,18 +41,26 @@ export class Vergleich extends AnsichtBasis {
     karten,
     tabellen,
     formular,
+    haushaltStile,
     css`
       .kopfzeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
       .titel { display: flex; align-items: center; gap: 8px; }
       h1 { margin: 0; font-size: 20px; }
       .karte { margin-bottom: 12px; }
-      h2 { margin: 0 0 8px; font-size: 14px; }
-      .werte { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
-      :host([schmal]) .werte { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      dt { font-size: 12px; color: var(--ccp-leise); }
-      dd { margin: 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-      dd small, .art { font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
+      .werkzeuge { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-left: auto; }
+      .zeitraum { display: flex; align-items: center; gap: 8px; }
+      .zeitraum label { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--ccp-leise); }
+      /* So hoch und in derselben Schrift wie die Umschalter, nur so breit wie das Datum. */
+      .zeitraum .eingabe { box-sizing: border-box; height: var(--ccp-hoehe); }
+      .zeitraum .eingabe input { flex: none; width: auto; padding: 0 8px; font-size: 14px; }
+      .zeitraum .platzhalter { width: var(--ccp-hoehe); flex: none; }
+      :host([schmal]) .zeitraum { gap: 4px; }
+      :host([schmal]) .zeitraum .eingabe input { padding: 0 4px; }
+      :host([schmal]) .zeitraum .symbolknopf { width: 32px; flex: none; }
+      :host([schmal]) .haushaltkopf .zeitraum, :host([schmal]) .haushaltkopf .meldung { align-self: stretch; }
+      .art { font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
       .art { display: block; }
+      @media (max-width: 1100px) { .rollt th, .rollt td { padding-left: 8px; padding-right: 8px; } }
       .fuss { margin: 8px 0 0; font-size: 12px; color: var(--ccp-leise); }
       .sortierknopf { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
       .fahrzeug { display: flex; align-items: center; gap: 8px; }
@@ -87,6 +102,17 @@ export class Vergleich extends AnsichtBasis {
     this._mit = true;
     this._sortierung = null;
     this._wahl = [];
+    this._von = "";
+    this._bis = "";
+    // Werte des gewählten Zeitraums; null heißt gesamter Zeitraum.
+    this._zr = null;
+    this._zrFehler = false;
+    this._zrNr = 0;
+    this._je100 = true;
+    // Zuletzt nachgeladener Haushalt { h, auswahl }; null heißt der Stand aus laden().
+    this._haushalt = null;
+    this._hhSchluessel = "{}";
+    this._hhNr = 0;
   }
 
   updated(geaendert) {
@@ -94,17 +120,126 @@ export class Vergleich extends AnsichtBasis {
       this._daten = null;
       this.lade();
     }
+    this._haushaltNachfuehren();
   }
 
   async laden() {
+    this._haushaltZuruecksetzen();
     const [liste, vergleich, haushalt] = await Promise.all([
       this.api.fahrzeuge(true),
       this.api.vergleich(),
       this.rechte?.finanzdetails
-        ? this.api.haushalt(true).catch(() => ({ fehler: true }))
+        ? this.api.haushalt({}).catch(() => ({ fehler: true }))
         : null,
     ]);
     return { fahrzeuge: liste.eintraege, kennzahlen: new Map(vergleich.eintraege.map((k) => [k.fahrzeug_id, k])), haushalt };
+  }
+
+  // ---- Haushalt ----
+  /** Angekreuzte Fahrzeuge mit Werten; ausgeblendete zählen nicht. */
+  _auswahl() {
+    const da = new Set(
+      this._daten.fahrzeuge
+        .filter((f) => (this.inaktivAnzeigen || !istInaktiv(f, this.heute)) && this._werte(f.id))
+        .map((f) => f.id),
+    );
+    return this._wahl.filter((id) => da.has(id));
+  }
+
+  _haushaltParameter(zeitraum) {
+    const fahrzeuge = this._auswahl();
+    return { ...zeitraum, ...(fahrzeuge.length && { fahrzeuge }) };
+  }
+
+  /** Merkt die angeforderten Parameter; ältere Antworten gelten damit als überholt. */
+  _haushaltMerken(parameter) {
+    this._hhSchluessel = JSON.stringify(parameter);
+    return ++this._hhNr;
+  }
+
+  _haushaltZuruecksetzen() {
+    this._haushalt = null;
+    this._haushaltMerken({});
+  }
+
+  /** Lädt nur „haushalt“ neu, sobald sich die wirksame Auswahl ändert. */
+  _haushaltNachfuehren() {
+    if (!this.rechte?.finanzdetails || !this._daten || this._gewaehlte().length) return;
+    const parameter = this._haushaltParameter(this._zr?.zeitraum);
+    if (JSON.stringify(parameter) === this._hhSchluessel) return;
+    const nr = this._haushaltMerken(parameter);
+    this.api.haushalt(parameter).catch(() => ({ fehler: true })).then((h) => {
+      if (nr === this._hhNr) this._haushalt = { h, auswahl: !!parameter.fahrzeuge };
+    });
+  }
+
+  // ---- Zeitraum ----
+  /** „Von“ liegt nach „Bis“; unfertige Jahreszahlen zählen nicht. */
+  _verdreht() {
+    return this._von >= "1900" && this._bis >= "1900" && this._von > this._bis;
+  }
+
+  _setzeZeitraum(von, bis) {
+    this._von = von;
+    this._bis = bis;
+    this._zrFehler = false;
+    const nr = ++this._zrNr;
+    if (!von && !bis) {
+      this._zr = null;
+      this._haushaltZuruecksetzen();
+      return;
+    }
+    if ([von, bis].some((tag) => tag && tag < "1900") || this._verdreht()) return;
+    const zeitraum = { ...(von && { von }), ...(bis && { bis }) };
+    const parameter = this._haushaltParameter(zeitraum);
+    Promise.all([
+      this.api.zeitraum(zeitraum),
+      this.rechte?.finanzdetails ? this.api.haushalt(parameter).catch(() => ({ fehler: true })) : null,
+    ]).then(
+      ([z, haushalt]) => {
+        if (nr !== this._zrNr) return;
+        const werte = new Map(z.eintraege.map((k) => [k.fahrzeug_id, k]));
+        this._zr = { werte, zeitraum };
+        this._haushaltMerken(parameter);
+        this._haushalt = { h: haushalt, auswahl: !!parameter.fahrzeuge };
+        this._wahl = this._wahl.filter((id) => werte.has(id));
+      },
+      () => {
+        if (nr === this._zrNr) this._zrFehler = true;
+      },
+    );
+  }
+
+  /** Werte eines Fahrzeugs im gewählten Zeitraum, ohne Daten undefined. */
+  _werte(id) {
+    return (this._zr?.werte ?? this._daten.kennzahlen).get(id);
+  }
+
+  _zeitraumfelder() {
+    const t = this.t;
+    const beginne = this._daten.fahrzeuge.filter((f) => this._daten.kennzahlen.has(f.id)).map((f) => f.besitz.beginn);
+    const min = beginne.sort()[0];
+    const feld = (name, wert, bei) => html`<label>${name}
+      <span class="eingabe"><input type="date" min=${min ?? nothing} max=${this.heute} .value=${wert} @input=${(e) => bei(e.target.value)} /></span>
+    </label>`;
+    return html`<div class="zeitraum">
+        ${feld(t.zeitraum_von, this._von, (v) => this._setzeZeitraum(v, this._bis))}
+        ${feld(t.zeitraum_bis, this._bis, (v) => this._setzeZeitraum(this._von, v))}
+        ${this._von || this._bis
+          ? html`<button type="button" class="symbolknopf" aria-label=${t.zeitraum_gesamt} title=${t.zeitraum_gesamt}
+              @click=${() => this._setzeZeitraum("", "")}>${symbol("zu")}</button>`
+          : this.schmal ? nothing : html`<span class="platzhalter"></span>`}
+      </div>`;
+  }
+
+  _zeitraumMeldung() {
+    const text = this._verdreht() ? this.t.zeitraum_verdreht : this._zrFehler ? this.t.bereich_fehler : null;
+    return text ? html`<p class="meldung fehler" role="alert">${text}</p>` : nothing;
+  }
+
+  /** Felder samt Meldung am Handy außerhalb der Karte „Haushalt“. */
+  _zeitraumOben() {
+    return this.schmal ? html`${this._zeitraumfelder()}${this._zeitraumMeldung()}` : nothing;
   }
 
   /** Fahrzeuge aus der Adresse, die bekannt und berechenbar sind; unter zwei gilt die Übersicht. */
@@ -134,15 +269,27 @@ export class Vergleich extends AnsichtBasis {
         <a class="symbolknopf" href=${ziel} aria-label=${t.zurueck} title=${t.zurueck}>${symbol("zurueck")}</a>
         <h1>${t.vergleich_titel}</h1>
       </div>
-      ${this.rechte?.finanzdetails
-        ? umschaltgruppe({
-            eintraege: [{ wert: "mit", text: t.mit_wertverlust }, { wert: "ohne", text: t.ohne_wertverlust }],
-            gewaehlt: this._mit ? "mit" : "ohne",
-            bei: (w) => (this._mit = w === "mit"),
-            beschriftung: t.kat_wertverlust,
-          })
-        : nothing}
-    </div>`;
+      <div class="werkzeuge">
+        ${this._daten && !this.schmal ? this._zeitraumfelder() : nothing}
+        ${this.rechte?.finanzdetails
+          ? umschaltgruppe({
+              eintraege: [{ wert: "mit", text: t.mit_wertverlust }, { wert: "ohne", text: t.ohne_wertverlust }],
+              gewaehlt: this._mit ? "mit" : "ohne",
+              bei: (w) => (this._mit = w === "mit"),
+              beschriftung: t.kat_wertverlust,
+            })
+          : nothing}
+        ${this.rechte?.finanzdetails
+          ? umschaltgruppe({
+              eintraege: [{ wert: "km", text: t.euro_km }, { wert: "100", text: t.euro_100km }],
+              gewaehlt: this._je100 ? "100" : "km",
+              bei: (w) => (this._je100 = w === "100"),
+              beschriftung: this._nameJeStrecke(),
+            })
+          : nothing}
+      </div>
+    </div>
+    ${this._daten && !this.schmal ? this._zeitraumMeldung() : nothing}`;
   }
 
   inhalt() {
@@ -157,40 +304,15 @@ export class Vergleich extends AnsichtBasis {
   }
 
   // ---- Übersicht ----
-  _haushalt(h) {
-    const t = this.t;
-    const s = this.sprache;
-    const geld = (x) => (x === null || x === undefined ? "–" : betrag(x, s));
-    const strecke = (x) => (x === null || x === undefined ? "–" : dezimal(x, 0, 0, s));
-    const wert = (name, inhalt, klein) => html`<div><dt>${name}</dt><dd>${inhalt}${klein ? html` <small>${klein}</small>` : nothing}</dd></div>`;
-    if (h.fehler) {
-      return html`<section class="karte"><h2>${t.haushalt}</h2><p class="meldung fehler" role="alert">${t.bereich_fehler}</p></section>`;
-    }
-    const gesamt = this._mit ? "gesamt" : "gesamt_ohne_wertverlust";
-    const aktiv = h.summe_aktiv;
-    const alle = h.summe_alle;
-    const n = h.fahrzeuge.filter((f) => f.aktiv).length;
-    return html`<section class="karte">
-      <h2>${t.haushalt}</h2>
-      <dl class="werte">
-        ${wert(t.kosten_im_monat, geld(aktiv.je_monat[gesamt]))}
-        ${wert(t.kosten_im_jahr, geld(aktiv.je_jahr[gesamt]))}
-        ${wert(t.energie_im_jahr, geld(aktiv.je_jahr.energie))}
-        ${wert(t.fahrleistung, strecke(aktiv.fahrleistung_jahr), t.je_jahr_einheit)}
-        ${wert(t.bisher_gesamt, geld(this._mit ? alle.gesamt_cent : alle.gesamt_ohne_wertverlust_cent))}
-        ${wert(t.bisher_gefahren, strecke(alle.gefahren), "km")}
-      </dl>
-      <p class="fuss">${n === 1 ? t.haushalt_fuss_eins : t.haushalt_fuss.replace("{n}", n)}</p>
-    </section>`;
-  }
-
   _zeile(f) {
-    const k = this._daten.kennzahlen.get(f.id);
+    const k = this._werte(f.id);
     const kosten = k?.kosten;
     const gesamt = this._mit ? "gesamt" : "gesamt_ohne_wertverlust";
     return {
       f,
       k,
+      // 0 mit Werten, 1 ohne Daten im Zeitraum, 2 noch nicht berechenbar
+      rang: k ? 0 : this._daten.kennzahlen.has(f.id) ? 1 : 2,
       werte: {
         name: f.name,
         je_km: zahlOderNull(kosten?.je_km[gesamt]),
@@ -206,11 +328,11 @@ export class Vergleich extends AnsichtBasis {
     return this._sortierung ?? (this.rechte?.finanzdetails ? { spalte: "je_km", auf: true } : { spalte: "fahrleistung", auf: false });
   }
 
-  /** Nach der gewählten Spalte; fehlende Werte stehen immer am Ende, nicht berechenbare Fahrzeuge zuletzt. */
+  /** Nach der gewählten Spalte; fehlende Werte stehen immer am Ende, Fahrzeuge ohne Werte zuletzt. */
   _zeilenSortiert() {
     const { spalte, auf } = this._sortiert();
     const vergleiche = (a, b) => {
-      if (!a.k !== !b.k) return a.k ? -1 : 1;
+      if (a.rang !== b.rang) return a.rang - b.rang;
       const x = a.werte[spalte];
       const y = b.werte[spalte];
       if (x === null || y === null) return (x === null) - (y === null);
@@ -223,20 +345,35 @@ export class Vergleich extends AnsichtBasis {
       .sort(vergleiche);
   }
 
+  /** „12,5 Einheit“; fehlende Werte ohne Einheit. */
+  _mitEinheit(x, stellen, einheit) {
+    return x === null ? "–" : `${dezimal(x, stellen, stellen, this.sprache)} ${einheit}`;
+  }
+
+  _jeStrecke(ctJeKm) {
+    const einheit = this._je100 ? this.t.euro_100km : this.t.euro_km;
+    // Umbruch nur zwischen Zahl und Einheit, nicht innerhalb von „€/100 km“.
+    return jeStrecke(ctJeKm, this._je100, einheit.replace(" ", "\u00a0"), this.sprache);
+  }
+
+  /** Name der Kosten je Strecke, passend zum Schalter; gilt für jede Darstellung. */
+  _nameJeStrecke() {
+    return this._je100 ? this.t.spalte_kosten_100km : this.t.spalte_kosten_km;
+  }
+
   _spalten() {
     const t = this.t;
-    const s = this.sprache;
-    const zahl = (x, stellen) => (x === null ? "–" : dezimal(x, stellen, stellen, s));
-    const verbrauch = { titel: t.verbrauch, einheit: t.je_100km, wert: (z) => (z.k && verbrauchstext(z.k, z.f.kraftstoffart, s, true)) || "–" };
-    const leistung = { schluessel: "fahrleistung", titel: t.fahrleistung, einheit: t.km_jahr, wahl: t.fahrleistung, wert: (z) => zahl(z.werte.fahrleistung, 0) };
+    const euro = (cent) => (cent === null ? null : cent / 100);
+    const verbrauch = { titel: t.verbrauch, wert: (z) => (z.k && verbrauchstext(z.k, z.f.kraftstoffart, this.sprache)) || "–" };
+    const leistung = { schluessel: "fahrleistung", titel: t.fahrleistung, wahl: t.fahrleistung, wert: (z) => this._mitEinheit(z.werte.fahrleistung, 0, t.km_jahr) };
     if (!this.rechte?.finanzdetails) return [leistung, verbrauch];
     return [
-      { schluessel: "je_km", titel: t.spalte_kosten, einheit: t.cent_km_kurz, wahl: t.sort_je_km, stark: true, wert: (z) => zahl(z.werte.je_km, 1) },
-      { schluessel: "monat", titel: t.spalte_kosten, einheit: t.euro_monat, wahl: t.kosten_im_monat, wert: (z) => zahl(z.werte.monat === null ? null : z.werte.monat / 100, 2) },
-      { schluessel: "jahr", titel: t.spalte_kosten, einheit: t.euro_jahr, wahl: t.kosten_im_jahr, wert: (z) => zahl(z.werte.jahr === null ? null : z.werte.jahr / 100, 0) },
+      { schluessel: "je_km", titel: this._nameJeStrecke(), wahl: this._nameJeStrecke(), stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
+      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.spalte_kosten_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
+      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.spalte_kosten_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
       leistung,
       verbrauch,
-      { schluessel: "energie", titel: t.spalte_energie, einheit: t.euro_100km, wahl: t.sort_energie, wert: (z) => zahl(z.werte.energie, 2) },
+      { schluessel: "energie", titel: t.spalte_energiekosten, wahl: t.spalte_energiekosten, wert: (z) => this._jeStrecke(z.werte.energie) },
     ];
   }
 
@@ -245,13 +382,12 @@ export class Vergleich extends AnsichtBasis {
     this._sortierung = { spalte, auf: jetzt.spalte === spalte ? !jetzt.auf : true };
   }
 
-  _th(spalte, titel, einheit, klasse) {
+  _th(spalte, titel, klasse) {
     const { spalte: gewaehlt, auf } = this._sortiert();
     const aktiv = spalte === gewaehlt;
     return html`<th class=${klasse} scope="col" aria-sort=${aktiv ? (auf ? "ascending" : "descending") : nothing}>
       <button type="button" class="sortierknopf" @click=${() => this._sortiere(spalte)}>
         ${titel}${aktiv ? html` <span aria-hidden="true">${auf ? "▲" : "▼"}</span>` : nothing}
-        ${einheit ? html`<span class="einheit">${einheit}</span>` : nothing}
       </button>
     </th>`;
   }
@@ -269,6 +405,10 @@ export class Vergleich extends AnsichtBasis {
     return istInaktiv(f, this.heute) ? html` <span class="marke">${this.t.marke_inaktiv}</span>` : nothing;
   }
 
+  _ohneWerte(z) {
+    return z.rang === 1 ? this.t.keine_daten_zeitraum : this.t.noch_nicht_berechenbar;
+  }
+
   _name({ f, k }, wahl) {
     return html`${k ? this._kaestchen(f, wahl) : nothing}
       <span><a href=${`${LISTE}/${f.id}`}>${f.name}</a><span class="art">${this._antrieb(f)}</span>${this._markeInaktiv(f)}</span>`;
@@ -278,17 +418,17 @@ export class Vergleich extends AnsichtBasis {
     const t = this.t;
     return html`<div class="rollt"><table>
       <thead><tr>
-        ${this._th("name", t.fahrzeug, "", "")}
+        ${this._th("name", t.fahrzeug, "")}
         ${spalten.map((s) => s.schluessel
-          ? this._th(s.schluessel, s.titel, s.einheit, "r")
-          : html`<th class="r" scope="col">${s.titel}<span class="einheit">${s.einheit}</span></th>`)}
+          ? this._th(s.schluessel, s.titel, "r")
+          : html`<th class="r" scope="col">${s.titel}</th>`)}
       </tr></thead>
       <tbody>
         ${zeilen.map((z) => html`<tr>
           <td><div class="fahrzeug">${this._name(z, wahl)}</div></td>
           ${z.k
             ? spalten.map((s) => html`<td class=${s.stark ? "r stark" : "r"}>${s.wert(z)}</td>`)
-            : html`<td class="r leise" colspan=${spalten.length}>${t.noch_nicht_berechenbar}</td>`}
+            : html`<td class="r leise" colspan=${spalten.length}>${this._ohneWerte(z)}</td>`}
         </tr>`)}
       </tbody>
     </table></div>`;
@@ -313,16 +453,16 @@ export class Vergleich extends AnsichtBasis {
           <div class="links">
             <span class="fahrzeug"><a href=${`${LISTE}/${z.f.id}`}>${z.f.name}</a></span>
             <span class="art">${this._antrieb(z.f)}${this._markeInaktiv(z.f)}</span>
-            ${z.k ? html`<span class="art">${verbrauchstext(z.k, z.f.kraftstoffart, this.sprache, true) ?? "–"}</span>` : nothing}
+            ${z.k ? html`<span class="art">${verbrauchstext(z.k, z.f.kraftstoffart, this.sprache) ?? "–"}</span>` : nothing}
           </div>
           <div class="rechts">
             ${!z.k
-              ? html`<span class="leise">${t.noch_nicht_berechenbar}</span>`
+              ? html`<span class="leise">${this._ohneWerte(z)}</span>`
               : fin
-                ? html`<b>${wert("je_km", z)} ${t.cent_km_kurz}</b>
-                    <div>${z.werte.monat === null ? "–" : betrag(z.werte.monat, this.sprache)} ${t.im_monat}</div>
-                    <div>${wert("energie", z)} € ${t.energie_je_100}</div>`
-                : html`<b>${wert("fahrleistung", z)}</b><div>${t.km_jahr}</div>`}
+                ? html`<b>${wert("je_km", z)}</b>
+                    <div>${wert("monat", z)}</div>
+                    <div>${t.spalte_energiekosten} ${wert("energie", z)}</div>`
+                : html`<b>${wert("fahrleistung", z)}</b>`}
           </div>
         </li>`)}
       </ul>`;
@@ -332,11 +472,19 @@ export class Vergleich extends AnsichtBasis {
     const t = this.t;
     const zeilen = this._zeilenSortiert();
     const spalten = this._spalten();
-    // Ausgeblendete Fahrzeuge zählen nicht zur Auswahl.
-    const wahl = this._wahl.filter((id) => zeilen.some((z) => z.f.id === id && z.k));
-    const haushalt = this._daten.haushalt;
+    const wahl = this._auswahl();
+    const haushalt = this._haushalt ? this._haushalt.h : this._daten.haushalt;
     return html`${this._leasingHinweis(zeilen.map((z) => z.f))}
-      ${haushalt ? this._haushalt(haushalt) : nothing}
+      ${haushalt
+        ? haushaltskarte({
+            h: haushalt,
+            mit: this._mit,
+            inaktivAnzeigen: this.inaktivAnzeigen,
+            auswahl: !!this._haushalt?.auswahl,
+            sprache: this.sprache,
+            steuerung: this._zeitraumOben(),
+          })
+        : this._zeitraumOben()}
       <section class="karte">
         ${this.schmal ? this._eintraege(zeilen, spalten, wahl) : this._tabelle(zeilen, spalten, wahl)}
       </section>
@@ -357,7 +505,8 @@ export class Vergleich extends AnsichtBasis {
   _gruppen(fahrzeuge) {
     const t = this.t;
     const s = this.sprache;
-    const ks = fahrzeuge.map((f) => this._daten.kennzahlen.get(f.id));
+    // Ohne Daten im Zeitraum bleibt die Spalte stehen.
+    const ks = fahrzeuge.map((f) => this._werte(f.id));
     const gesamt = this._mit ? "gesamt" : "gesamt_ohne_wertverlust";
     const dez = (x, stellen) => (x === null ? "–" : dezimal(x, stellen, stellen, s));
     const geld = (x) => (x === null ? "–" : betrag(x, s));
@@ -371,16 +520,27 @@ export class Vergleich extends AnsichtBasis {
     const nutzung = {
       name: t.gruppe_nutzung,
       zeilen: [
-        schlicht(t.in_besitz, ks.map((k) => besitzdauer(k.zeit.besitzmonate, s))),
-        schlicht(t.km_seit_uebernahme, ks.map((k) => dez(zahlOderNull(k.km.gefahren), 0))),
-        schlicht(t.zeile_fahrleistung, ks.map((k) => dez(zahlOderNull(k.km.fahrleistung_jahr), 0))),
-        schlicht(t.verbrauch, ks.map((k, i) => verbrauchstext(k, fahrzeuge[i].kraftstoffart, s) ?? "–")),
+        schlicht(this._zr ? t.im_zeitraum_besitz : t.in_besitz, ks.map((k) => (k ? besitzdauer(k.zeit.besitzmonate, s) : "–"))),
+        schlicht(this._zr ? t.km_im_zeitraum : t.km_seit_uebernahme, ks.map((k) => dez(zahlOderNull(k?.km.gefahren), 0))),
+        schlicht(t.zeile_fahrleistung, ks.map((k) => dez(zahlOderNull(k?.km.fahrleistung_jahr), 0))),
       ],
     };
-    if (!this.rechte?.finanzdetails) return [nutzung];
+    // Ein Stern beim Verbrauch nur, wenn alle Werte vorliegen und dieselbe Einheit haben.
+    const messwerte = ks.map((k, i) => k && verbrauchswert(k, fahrzeuge[i].kraftstoffart));
+    const vergleichbar = messwerte.every((w) => w && w.einheit === messwerte[0]?.einheit);
+    const min = vergleichbar ? Math.min(...messwerte.map((w) => w.zahl)) : null;
+    const verbrauch = {
+      name: t.verbrauch,
+      zellen: ks.map((k, i) => ({
+        inhalt: (k && verbrauchstext(k, fahrzeuge[i].kraftstoffart, s)) || "–",
+        bester: vergleichbar && messwerte[i].zahl === min,
+      })),
+    };
+    if (!this.rechte?.finanzdetails) return [{ name: "", zeilen: [verbrauch] }, nutzung];
 
-    const kosten = (feld, art) => ks.map((k) => zahlOderNull(k.kosten[feld][art]));
+    const kosten = (feld, art) => ks.map((k) => zahlOderNull(k?.kosten[feld][art]));
     const jeFahrzeug = fahrzeuge.map((f, i) => {
+      if (!ks[i]) return new Map();
       const { ausgaben, einnahmen } = kostenzeilen(ks[i].kosten, f.besitz?.art, this._mit && f.besitz?.art === "kauf", t);
       return new Map([...ausgaben, ...einnahmen].map((z) => [z.schluessel, z]));
     });
@@ -388,12 +548,13 @@ export class Vergleich extends AnsichtBasis {
     const kategoriezeilen = [...kategorien].map(([schluessel, name]) => {
       const werte = fahrzeuge.map((f, i) => {
         const k = ks[i];
+        if (!k) return null;
         const fehlt = schluessel === "wertverlust" && this._mit && f.besitz?.art === "kauf" && k.kosten.wertverlust.wertverlust_cent === null;
         if (!(k.km.gefahren > 0) || fehlt) return null;
         return (jeFahrzeug[i].get(schluessel)?.cent ?? 0) / k.km.gefahren;
       });
       return {
-        ...schlicht(name, werte.map((w) => dez(w, 2))),
+        ...schlicht(name, werte.map((w) => this._jeStrecke(w))),
         summe: werte.reduce((a, b) => a + (b ?? 0), 0),
         einnahme: schluessel.startsWith("einnahme"),
         leer: werte.every((w) => !w),
@@ -404,14 +565,15 @@ export class Vergleich extends AnsichtBasis {
       {
         name: t.gruppe_kosten,
         zeilen: [
-          gewertet(t.zeile_gesamt, kosten("je_km", gesamt), (w) => dez(w, 1)),
-          gewertet(t.zeile_monat, kosten("je_monat", gesamt), geld),
-          gewertet(t.zeile_jahr, kosten("je_jahr", gesamt), geld),
-          gewertet(t.zeile_energie, kosten("je_km", "energie"), (w) => dez(w, 2)),
+          gewertet(this._nameJeStrecke(), kosten("je_km", gesamt), (w) => this._jeStrecke(w)),
+          gewertet(t.spalte_kosten_monat, kosten("je_monat", gesamt), geld),
+          gewertet(t.spalte_kosten_jahr, kosten("je_jahr", gesamt), geld),
+          gewertet(t.spalte_energiekosten, kosten("je_km", "energie"), (w) => this._jeStrecke(w)),
+          verbrauch,
         ],
       },
       {
-        name: t.gruppe_kategorien,
+        name: t.gruppe_kategorien.replace("{name}", this._nameJeStrecke()),
         zeilen: kategoriezeilen.filter((z) => !z.leer).sort((a, b) => a.einnahme - b.einnahme || b.summe - a.summe),
       },
       nutzung,
@@ -429,19 +591,24 @@ export class Vergleich extends AnsichtBasis {
     const zeile = (z) => oben
       ? html`<tr><th class="zeile oben" scope="colgroup" colspan=${spalten}>${z.name}</th></tr><tr>${zellen(z)}</tr>`
       : html`<tr><th class="zeile" scope="row">${z.name}</th>${zellen(z)}</tr>`;
+    const gruppen = this._gruppen(fahrzeuge);
+    const sterne = gruppen.some((g) => g.zeilen.some((z) => z.zellen.some((c) => c.bester)));
     return html`${this._leasingHinweis(fahrzeuge)}
+      ${this._zeitraumOben()}
       <section class="karte">
         <table class="nebeneinander">
           <thead><tr>
             ${oben ? nothing : html`<td></td>`}
-            ${fahrzeuge.map((f) => html`<th scope="col">${f.name}<span class="art">${this._antrieb(f)}</span></th>`)}
+            ${fahrzeuge.map((f) => html`<th scope="col">${f.name}<span class="art">${this._antrieb(f)}</span>${this._werte(f.id)
+              ? nothing
+              : html`<span class="art">${t.keine_daten_zeitraum}</span>`}</th>`)}
           </tr></thead>
-          ${this._gruppen(fahrzeuge).map((g) => html`<tbody>
-            <tr><th class="gruppenname" scope="colgroup" colspan=${oben ? spalten : spalten + 1}>${g.name}</th></tr>
+          ${gruppen.map((g) => html`<tbody>
+            ${g.name ? html`<tr><th class="gruppenname" scope="colgroup" colspan=${oben ? spalten : spalten + 1}>${g.name}</th></tr>` : nothing}
             ${g.zeilen.map(zeile)}
           </tbody>`)}
         </table>
-        ${this.rechte?.finanzdetails ? html`<p class="fuss"><span aria-hidden="true">★</span> ${t.stern_fuss}</p>` : nothing}
+        ${this.rechte?.finanzdetails || sterne ? html`<p class="fuss"><span aria-hidden="true">★</span> ${t.stern_fuss}</p>` : nothing}
       </section>`;
   }
 }
