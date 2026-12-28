@@ -224,3 +224,35 @@ export async function kachel({ fahrzeuge = [benziner(1)], vergleichAntwort, antw
 }
 
 export { antwortenFuer, benziner, besitz, fahrzeug };
+
+/** Eine Summe der Antwort `haushalt` (Beträge in Cent). */
+export const haushaltssumme = (extra = {}) => ({
+  von: "2024-12-15",
+  bis: "2026-12-25",
+  fahrzeuge: 5,
+  gesamt_cent: 3946195,
+  gesamt_ohne_wertverlust_cent: 2285463,
+  energie_cent: 801180,
+  gefahren: 95944,
+  je_monat: 162094.885712,
+  je_monat_ohne_wertverlust: 93000,
+  ...extra,
+});
+
+/** Antwort von `haushalt` mit einem inaktiven Fahrzeug mehr unter „alle“. */
+export const haushaltAntwort = (aktive = {}, alle = {}) => ({
+  aktive: aktive && haushaltssumme(aktive),
+  alle:
+    alle &&
+    haushaltssumme({
+      von: "2023-03-01",
+      fahrzeuge: 6,
+      gesamt_cent: 4490427,
+      gesamt_ohne_wertverlust_cent: 2559695,
+      energie_cent: 964412,
+      gefahren: 111450,
+      je_monat: 97906.4268,
+      je_monat_ohne_wertverlust: 55800,
+      ...alle,
+    }),
+});
