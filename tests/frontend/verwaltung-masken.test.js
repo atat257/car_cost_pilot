@@ -847,6 +847,83 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(flaechen(el)).toHaveLength(1);
   });
 
+  /**
+   * FIX-013: Die gewählte Datei lässt sich bei den ersten `fehlversuche` Zugriffen nicht lesen
+   * (Android-WebView, NotReadableError), auf welchem Weg auch immer gelesen wird.
+   */
+  async function waehleSchwerLesbare(fehlversuche) {
+    zeichne();
+    let zugriffe = 0;
+    const eigene = new WeakSet();
+    const fehler = () => new DOMException("The requested file could not be read.", "NotReadableError");
+    const lesen = () => {
+      zugriffe += 1;
+      if (zugriffe <= fehlversuche) throw fehler();
+    };
+    const inhalt = new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 1]);
+    const huelle = (blob, bytes) => {
+      eigene.add(blob);
+      return Object.defineProperties(blob, {
+        arrayBuffer: { value: async () => (lesen(), bytes.slice().buffer) },
+        text: { value: async () => (lesen(), new TextDecoder().decode(bytes)) },
+        stream: { value: () => (lesen(), new Response(bytes.slice()).body) },
+        slice: { value: (von, bis, art) => huelle(new Blob([bytes.slice(von, bis)], { type: art }), bytes.slice(von, bis)) },
+      });
+    };
+    for (const weg of ["readAsArrayBuffer", "readAsDataURL", "readAsText"]) {
+      const echt = FileReader.prototype[weg];
+      vi.spyOn(FileReader.prototype, weg).mockImplementation(function (blob, ...rest) {
+        try {
+          if (eigene.has(blob)) lesen();
+        } catch (e) {
+          Object.defineProperty(this, "error", { configurable: true, value: e });
+          queueMicrotask(() => {
+            this.dispatchEvent(new ProgressEvent("error"));
+            this.dispatchEvent(new ProgressEvent("loadend"));
+          });
+          return undefined;
+        }
+        return echt.call(this, blob, ...rest);
+      });
+    }
+    vi.stubGlobal("createImageBitmap", vi.fn(async (quelle) => {
+      if (eigene.has(quelle)) lesen();
+      return { width: 1080, height: 2400, close() {} };
+    }));
+
+    const r = await bearbeiten();
+    const vorher = text(r.el);
+    const eingabe = suche(r.el, "input[type=file]")[0];
+    const f = huelle(new File([inhalt], "foto.jpg", { type: "image/jpeg" }), inhalt);
+    Object.defineProperty(eingabe, "files", { configurable: true, value: [f] });
+    // Wartezeiten zwischen zwei Leseversuchen laufen im Zeitraffer ab (bis 30 s).
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+    try {
+      sende(eingabe, "change");
+      for (let i = 0; i < 60; i += 1) await vi.advanceTimersByTimeAsync(500);
+    } finally {
+      vi.useRealTimers();
+    }
+    await ruhe(25);
+    return { ...r, vorher };
+  }
+
+  it("FIX-013 voruebergehend nicht lesbare Datei: der Ausschnitt-Dialog erscheint beim ersten Versuch", async () => {
+    const { el } = await waehleSchwerLesbare(3);
+    expect(flaechen(el), text(el)).toHaveLength(1);
+    for (const meldung of [ART, HEIC]) expect(text(el)).not.toContain(meldung);
+  });
+
+  it("FIX-013 dauerhaft nicht lesbare Datei: Meldung am Fotofeld, die nicht das Format beschuldigt", async () => {
+    const { el, aufrufe, vorher } = await waehleSchwerLesbare(Infinity);
+    const meldung = /(Foto|Bild|Datei)[^.]*(lesen|gelesen|laden|geladen|öffnen|geöffnet)/i;
+    expect(flaechen(el)).toHaveLength(0);
+    expect(vorher).not.toMatch(meldung);
+    expect(text(el)).toMatch(meldung);
+    for (const falsch of [ART, HEIC, KLEIN, "Es gehen JPEG"]) expect(text(el)).not.toContain(falsch);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
   it("test_p5_ausschnitt_aendern_nutzt_die_gewaehlte_datei_ohne_befehl", async () => {
     zeichne();
     leser();
