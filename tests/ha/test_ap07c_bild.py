@@ -136,6 +136,13 @@ def test_p26_fuellbytes_sind_zulaessig(stelle):
     assert bildparser.pruefen(b64(daten), "klein")[1:] == (160, 120)
 
 
+@pytest.mark.parametrize(("breite", "hoehe"), [(640, 360), (320, 180)])
+def test_p26_kleine_fassung_bis_640_breite(breite, hoehe):
+    """640 ist die Obergrenze; gespeicherte Fotos mit 320 bleiben gültig."""
+    wert = b64(jpeg(breite, hoehe))
+    assert bildparser.pruefen(wert, "klein")[1:] == (breite, hoehe)
+
+
 # ------------------------------------------------------------------ Parser-Matrix
 def _faelle() -> dict:
     gut = jpeg(640, 480)
@@ -206,7 +213,7 @@ async def test_p26_zu_viele_bytes(umgebung):
         ("gross", 961, 480),
         ("gross", 640, 15),
         ("gross", 15, 15),
-        ("klein", 321, 241),
+        ("klein", 641, 481),
         ("klein", 15, 15),
     ],
 )

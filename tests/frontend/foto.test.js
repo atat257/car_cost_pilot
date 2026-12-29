@@ -77,10 +77,10 @@ describe("Ausschnitt", () => {
       const fall = JSON.stringify(lage);
       for (const teil of [ergebnis.klein, ergebnis.gross]) expect(teil, fall).toMatch(/^[A-Za-z0-9+/]+=*$/);
       const [klein, gross] = [...ausgaben].sort((p, q) => p.breite - q.breite);
-      expect(klein.breite, fall).toBe(Math.min(320, Math.round(a.breite)));
+      expect(klein.breite, fall).toBe(Math.min(640, Math.round(a.breite)));
       expect(gross.breite, fall).toBe(Math.min(960, Math.round(a.breite)));
       for (const b of [klein, gross]) expect(b.hoehe, fall).toBe(Math.round((b.breite * 9) / 16));
-      expect(Math.max(klein.breite, klein.hoehe), fall).toBeLessThanOrEqual(320);
+      expect(Math.max(klein.breite, klein.hoehe), fall).toBeLessThanOrEqual(640);
       expect(Math.max(gross.breite, gross.hoehe), fall).toBeLessThanOrEqual(960);
       const [v1, v2] = [klein.breite / klein.hoehe, gross.breite / gross.hoehe];
       expect(Math.abs(v1 - v2) / Math.max(v1, v2), fall).toBeLessThanOrEqual(0.02);
