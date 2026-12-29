@@ -2,7 +2,7 @@
 const MAX_QUELLE = 20 * 1024 * 1024;
 const MIN_SEITE = 64;
 const HEIC_MARKEN = ["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"];
-const FASSUNGEN = { gross: { breite: 960, bytes: 400 * 1024 }, klein: { breite: 320, bytes: 60 * 1024 } };
+const FASSUNGEN = { gross: { breite: 960, bytes: 400 * 1024 }, klein: { breite: 640, bytes: 60 * 1024 } };
 const QUALITAETEN = [0.85, 0.75, 0.65, 0.55, 0.5];
 /** Wartezeit vor jedem Leseversuch in Millisekunden. */
 const PAUSEN = [0, 100, 300, 700, 1200, 1800];
