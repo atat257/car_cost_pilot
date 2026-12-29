@@ -517,3 +517,66 @@ describe("Ladeart", () => {
     expect(aufrufeVon(aufrufe, "ladung_speichern")[0].werte.ladeart).toBe(art.toLowerCase());
   });
 });
+
+describe("Ladevorgang: Akkukapazität und Kilometerstand", () => {
+  const WARNUNG = "Mehr als die Akkukapazität (12,8 kWh). Bitte prüfen.";
+  const ABLEHNUNG = "Mehr als 125 % der Akkukapazität des Fahrzeugs.";
+
+  async function plugin(antworten = {}) {
+    const r = await erfassen(benziner(1, { ...HYBRID, akku_netto_wh: 12800 }), antworten);
+    await ladevorgangWaehlen(r.el);
+    await fuellen(r.el);
+    setze(r.el, "Menge", "12");
+    await ruhe(4);
+    return r;
+  }
+  async function absenden(el) {
+    speichernKnopf(el).click();
+    await ruhe(10);
+  }
+
+  it.each([
+    ["12,8", false, false],
+    ["12,801", true, false],
+    ["16", true, false],
+    ["16,001", false, true],
+  ])("test_p4_Menge %s kWh bei 12,8 kWh Kapazität: Warnung %s, Ablehnung %s", async (menge, warnung, abgelehnt) => {
+    const { el, aufrufe } = await plugin({ ladung_speichern: { id: "l1" } });
+    setze(el, "Menge", menge);
+    await ruhe(4);
+    expect(text(el).includes(WARNUNG)).toBe(warnung);
+    await absenden(el);
+    expect(text(el).includes(ABLEHNUNG)).toBe(abgelehnt);
+    expect(aufrufeVon(aufrufe, "ladung_speichern")).toHaveLength(abgelehnt ? 0 : 1);
+  });
+
+  const beleg = (art) => ({ km: 13000, datum: "2026-12-01", art });
+  it.each([
+    ["schon", "uebernahme", { unten: beleg("uebernahme"), oben: null }],
+    ["erst", "ladung", { unten: null, oben: { ...beleg("ladung"), km: 12000 } }],
+  ])("test_p4_abgelehnter Kilometerstand: Meldung „waren es %s“ (%s), Eingaben bleiben", async (wort, _art, rahmenAntwort) => {
+    const { el, aufrufe } = await plugin({
+      ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+      km_rahmen: rahmenAntwort,
+    });
+    await absenden(el);
+    expect(aufrufeVon(aufrufe, "km_rahmen")).toMatchObject([{ fahrzeug_id: "f1" }]);
+    expect(text(el)).toMatch(new RegExp(`Am 01\\.12\\.2026 waren es ${wort} 1[23]\\.000 km \\(.+\\)\\. Bitte Kilometerstand oder Datum ändern\\.`));
+    expect(feld(el, "Kilometerstand").value).toBe("12500");
+    expect(feld(el, "Menge").value).toBe("12");
+    expect(feld(el, "Kommentar").value).toBe("Wallbox");
+    setze(el, "Kilometerstand", "13100");
+    await ruhe(4);
+    expect(text(el)).not.toContain(`waren es ${wort}`);
+  });
+
+  it("test_p4_ohne Antwort von km_rahmen steht die allgemeine Meldung", async () => {
+    const { el } = await plugin({
+      ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+      km_rahmen: wirfFehler("unbekannt", "x"),
+    });
+    await absenden(el);
+    expect(text(el)).toContain("Der Kilometerstand passt nicht zum Datum.");
+    expect(feld(el, "Kilometerstand").value).toBe("12500");
+  });
+});

@@ -51,7 +51,7 @@ describe("Rechte-Matrix", () => {
     const { hass } = erzeugeHass({ rechte: RECHTE.verwalten, user: { id: "u1", is_admin: false } });
     const el = await oeffne(hass);
     await warte(el, (t) => !t.includes("Kein Zugriff") && t.includes("Einstellungen"));
-    setzeRoute(el, adr("verwaltung"));
+    setzeRoute(el, adr("verwaltung/darstellung"));
     await warte(el, (t) => t.includes("Papierkorb"));
   });
 
@@ -235,7 +235,7 @@ describe("Fehler", () => {
     const { hass } = erzeugeHass({ antworten: { fahrzeuge: () => spaet.versprechen } });
     const el = await oeffne(hass);
     await warte(el, (t) => t.includes("Fahrzeuge"));
-    setzeRoute(el, adr("verwaltung"));
+    setzeRoute(el, adr("verwaltung/darstellung"));
     await warte(el, (t) => t.includes("Papierkorb"));
     spaet.aufloesen({ eintraege: [fahrzeug(1, besitz())] });
     await ruhe();
@@ -248,7 +248,7 @@ describe("Fehler", () => {
     const { hass } = erzeugeHass({ antworten: { fahrzeuge: () => spaet.versprechen } });
     const el = await oeffne(hass);
     await warte(el, (t) => t.includes("Fahrzeuge"));
-    setzeRoute(el, adr("verwaltung"));
+    setzeRoute(el, adr("verwaltung/darstellung"));
     await warte(el, (t) => t.includes("Papierkorb"));
     spaet.ablehnen({ code: "nicht_bereit", message: "x" });
     await ruhe();

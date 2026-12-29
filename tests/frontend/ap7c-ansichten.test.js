@@ -143,7 +143,7 @@ describe("Einstellungen", () => {
     ...extra,
   });
   const oeffne = (rechte, extra) =>
-    rahmen({ route: adr("verwaltung"), rechte, antworten: antworten(extra), warteAuf: "Darstellung" });
+    rahmen({ route: adr("verwaltung/darstellung"), rechte, antworten: antworten(extra), warteAuf: "Darstellung" });
   const wahl = (el, name) => knopf(el, name);
   const an = (b) => ["aria-pressed", "aria-checked"].some((a) => b.getAttribute(a) === "true");
   const auswahl = (el, name) => suche(el, "ccp-auswahlfeld").find((f) => `${f.beschriftung}`.startsWith(name));

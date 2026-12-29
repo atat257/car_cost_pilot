@@ -1,12 +1,15 @@
 // Masken der Verwaltung (AP7c Teil E, Pflichtprüfung 28). Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AUSWAHL_LEER, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, unterartenVoll, wirfFehler, wirfOhneCode } from "./hilfen.js";
+import { bildErsatz, aufschiebbar, AUSWAHL_LEER, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, unterartenVoll, wirfFehler, wirfOhneCode } from "./hilfen.js";
 import { benziner, feld, fehlertext, knopf, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, setzeSteuer, vorbereiten } from "./hilfen-ap7b.js";
 
 beforeEach(() => {
   vorbereiten();
   uhr();
+});
+beforeEach(() => {
+  bildErsatz();
 });
 afterEach(() => {
   aufraeumen();
@@ -1040,6 +1043,93 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(knopf(el, "Ausschnitt ändern")).toBeTruthy();
     await druecke(el, "Foto entfernen");
     expect(knopf(el, "Ausschnitt ändern")).toBeFalsy();
+  });
+
+  const LIEST = "Foto wird gelesen …";
+  const liestMeldung = (el) => suche(el, "[role=status]").filter((e) => e.textContent.includes(LIEST));
+  const erwarteGesperrt = (el, namen) => {
+    expect(liestMeldung(el), text(el)).toHaveLength(1);
+    for (const name of ["Speichern", ...namen]) expect(knopf(el, name)?.disabled, name).toBe(true);
+    expect(flaechen(el)).toHaveLength(0);
+  };
+  const erwarteFrei = (el) => {
+    expect(liestMeldung(el)).toHaveLength(0);
+    expect(knopf(el, "Speichern").disabled).toBe(false);
+    expect(knopf(el, "Foto wählen").disabled).toBe(false);
+  };
+
+  it("test_p9_waehrend_des_lesens_nach_foto_waehlen_steht_liest_und_speichern_ist_gesperrt", async () => {
+    zeichne();
+    leser();
+    const bilder = bildErsatz({ sofort: false });
+    const { el } = await bearbeiten();
+    await datei(el);
+    erwarteGesperrt(el, ["Foto wählen"]);
+    bilder.fertig();
+    await ruhe(25);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    erwarteFrei(el);
+  });
+
+  it("test_p9_waehrend_des_lesens_nach_ausschnitt_aendern_sind_alle_foto_schaltflaechen_gesperrt", async () => {
+    zeichne();
+    leser();
+    const gespeichert = aufschiebbar();
+    const { el } = await bearbeiten({ f1: BILD }, { fahrzeugbild: () => gespeichert.versprechen });
+    await druecke(el, "Ausschnitt ändern");
+    await ruhe(25);
+    erwarteGesperrt(el, ["Foto wählen", "Ausschnitt ändern", "Foto entfernen"]);
+    gespeichert.aufloesen({ gross: BILD });
+    await ruhe(25);
+    expect(flaechen(el)).toHaveLength(1);
+  });
+
+  it.each([
+    ["zu viele Bildpunkte", { breite: 12001, hoehe: 10000 }, "Das Bild hat zu viele Bildpunkte (höchstens 120 Megapixel)."],
+    ["nicht lesbar", { laedt: false }, ART],
+  ])("test_p9_scheitert_das_lesen_%s_steht_die_meldung_und_speichern_ist_wieder_frei", async (_n, maße, meldung) => {
+    zeichne();
+    leser(maße.laedt === false ? null : { width: 1600, height: 900 });
+    const bilder = bildErsatz({ ...maße, sofort: false });
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el);
+    erwarteGesperrt(el, ["Foto wählen"]);
+    bilder.fertig();
+    await ruhe(25);
+    erwarteFrei(el);
+    expect(text(el)).toContain(meldung);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  it("test_p9_eine_ueberholte_wahl_laesst_keinen_lese_zustand_zurueck", async () => {
+    zeichne();
+    leser();
+    const bilder = bildErsatz({ sofort: false });
+    const { el } = await bearbeiten();
+    await datei(el);
+    await datei(el);
+    bilder.fertig();
+    await ruhe(25);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    erwarteFrei(el);
+  });
+
+  it("test_p9_die_gewaehlte_datei_wird_nur_einmal_gelesen", async () => {
+    zeichne();
+    leser();
+    const { el } = await bearbeiten();
+    const eingabe = suche(el, "input[type=file]")[0];
+    const gewaehlt = new File([new Uint8Array([1, 2, 3])], "foto.jpg", { type: "image/jpeg" });
+    const gelesen = vi.fn(async () => new Uint8Array([1, 2, 3]).buffer);
+    Object.defineProperty(gewaehlt, "arrayBuffer", { value: gelesen });
+    Object.defineProperty(eingabe, "files", { configurable: true, value: [gewaehlt] });
+    sende(eingabe, "change");
+    await ruhe(25);
+    expect(flaechen(el)).toHaveLength(1);
+    expect(gelesen).toHaveBeenCalledTimes(1);
   });
 });
 

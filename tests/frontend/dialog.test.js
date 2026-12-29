@@ -66,6 +66,41 @@ describe("ccp-dialog", () => {
     expect(nativ.hasAttribute("open")).toBe(true);
   });
 
+  it("test_p8_cancel aus einem Dateifeld im Dialog (steigt auf) schließt ihn nicht, cancel am Dialog selbst schon", async () => {
+    const { dialog, nativ, gehoert } = await oeffneDialog();
+    const datei = document.createElement("input");
+    datei.type = "file";
+    dialog.appendChild(datei);
+    await ruhe(2);
+    const vomFeld = new Event("cancel", { bubbles: true, cancelable: true });
+    datei.dispatchEvent(vomFeld);
+    await ruhe(2);
+    expect(gehoert).toHaveLength(0);
+    expect(nativ.hasAttribute("open")).toBe(true);
+    nativ.dispatchEvent(new Event("cancel", { cancelable: true }));
+    await ruhe(2);
+    expect(gehoert).toHaveLength(1);
+  });
+
+  it("test_p8_bei gestapelten Dialogen wirkt cancel nur auf den gemeinten", async () => {
+    const unten = await oeffneDialog();
+    const oben = document.createElement("ccp-dialog");
+    oben.titel = "Ausschnitt";
+    const datei = document.createElement("input");
+    datei.type = "file";
+    oben.appendChild(datei);
+    const obenGehoert = [];
+    oben.addEventListener("ccp-schliessen", () => obenGehoert.push(1));
+    unten.dialog.appendChild(oben);
+    await ruhe(4);
+    datei.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+    await ruhe(2);
+    expect([obenGehoert.length, unten.gehoert.length]).toEqual([0, 0]);
+    suche(oben, "dialog")[0].dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+    await ruhe(2);
+    expect(obenGehoert).toHaveLength(1);
+  });
+
   it("ein Klick auf den Hintergrund schließt nicht", async () => {
     const { nativ, gehoert } = await oeffneDialog();
     nativ.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));

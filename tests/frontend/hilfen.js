@@ -229,6 +229,43 @@ export function dialogErsatz() {
   };
 }
 
+/**
+ * jsdom lädt keine Bilder: Ersatz für `Image` und Objekt-Adressen. `laedt: false` meldet statt „load“ einen Fehler,
+ * `von Hand` (`sofort: false`) lässt das Laden offen, bis `fertig()` gerufen wird.
+ */
+export function bildErsatz({ breite = 4000, hoehe = 3000, laedt = true, sofort = true } = {}) {
+  const stand = { erzeugt: [], freigegeben: [], offen: [] };
+  stand.fertig = () => stand.offen.splice(0).forEach((melden) => melden());
+  URL.createObjectURL = vi.fn(() => {
+    const adresse = `blob:test/${stand.erzeugt.length}`;
+    stand.erzeugt.push(adresse);
+    return adresse;
+  });
+  URL.revokeObjectURL = vi.fn((adresse) => stand.freigegeben.push(adresse));
+  vi.stubGlobal(
+    "Image",
+    class extends EventTarget {
+      set src(wert) {
+        this.adresse = wert;
+        const melden = () => {
+          this.naturalWidth = this.width = laedt ? breite : 0;
+          this.naturalHeight = this.height = laedt ? hoehe : 0;
+          const ereignis = new Event(laedt ? "load" : "error");
+          this[`on${ereignis.type}`]?.(ereignis);
+          this.dispatchEvent(ereignis);
+        };
+        if (sofort) queueMicrotask(melden);
+        else stand.offen.push(melden);
+      }
+
+      get src() {
+        return this.adresse;
+      }
+    },
+  );
+  return stand;
+}
+
 /** Ersatz für `ResizeObserver`: `groesse(el, breite)` meldet eine Breite an alle Beobachter dieses Elements. */
 export const beobachter = { liste: [], getrennt: 0 };
 
