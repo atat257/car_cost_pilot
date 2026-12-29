@@ -6,7 +6,7 @@ import "./auswahlfeld.js";
 import { mitErklaerung } from "./erklaerung.js";
 
 export const RHYTHMEN = [1, 3, 6, 12];
-export const MIT_ZEITRAUM = ["behoerde", "versicherung", "leasing_miete", "dienstwagen"];
+export const MIT_ZEITRAUM = ["behoerde", "versicherung", "leasing_miete", "dienstwagen", "sonstiges"];
 export const EINNAHMEN = ["einnahme", "einnahme_energie"];
 
 /** Prüft Rhythmus, Fälligkeitstag und Ende; `fehler` sind fertige Texte. */

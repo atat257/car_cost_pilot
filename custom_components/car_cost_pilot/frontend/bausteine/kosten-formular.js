@@ -186,7 +186,6 @@ export class KostenFormular extends LitElement {
       erste: null,
       ende: "",
       modus: "automatisch",
-      leistungszeitraum: true,
     };
   }
 
@@ -274,7 +273,9 @@ export class KostenFormular extends LitElement {
     this._w = { ...this._w, unterart, art: EINNAHME.includes(kategorie) ? "einnahme" : this._w.art };
     const ohne = !MIT_ZEITRAUM.includes(kategorie);
     this._zeitraumHinweis = ohne && !!(this._w.leistung_von || this._w.leistung_bis);
-    if (ohne) this._w = { ...this._w, zeitraum: false, leistung_von: "", leistung_bis: "" };
+    // Beim neuen wiederholten Posten bleibt die Wahl des Schalters über den Kategoriewechsel erhalten.
+    const zeitraum = this._w.wiederholen && !this.eintrag && this._w.zeitraum;
+    if (ohne) this._w = { ...this._w, zeitraum, leistung_von: "", leistung_bis: "" };
     if (this._fehler.unterart) this._setze("unterart", unterart);
   }
 
@@ -291,6 +292,14 @@ export class KostenFormular extends LitElement {
   _wiederholen(an) {
     const tag = /-(\d\d)$/.exec(this._w.datum)?.[1];
     this._w = { ...this._w, wiederholen: an, faelligkeitstag: an && tag ? String(Number(tag)) : this._w.faelligkeitstag };
+    // Nur beim neuen Posten vorbelegt; beim vorhandenen bleibt, was gespeichert ist.
+    if (!this.eintrag) this._w = { ...this._w, zeitraum: an || !!(this._w.leistung_von || this._w.leistung_bis) };
+  }
+
+  /** Außer bei den verteilbaren Kategorien auch, solange der Posten selbst einen Zeitraum hat. */
+  _mitSchalter(w) {
+    const e = this.eintrag;
+    return MIT_ZEITRAUM.includes(w.kategorie) || (!!(e?.leistung_von || e?.leistung_bis) && w.kategorie === e.kategorie);
   }
 
   /** Erster Termin nach heute: Monat des Postens plus ganze Vielfache des Rhythmus, am Fälligkeitstag. */
@@ -433,7 +442,7 @@ export class KostenFormular extends LitElement {
       start,
       ende: w.ende || null,
       modus: w.modus,
-      leistungszeitraum: MIT_ZEITRAUM.includes(w.kategorie) && w.leistungszeitraum ? 1 : 0,
+      leistungszeitraum: this._mitSchalter(w) && w.zeitraum ? 1 : 0,
     };
     for (const k of Object.keys(regel)) if (regel[k] == null) delete regel[k];
     return { fehler, werte, regel };
@@ -630,8 +639,7 @@ export class KostenFormular extends LitElement {
         fehler: fehlertext("km"),
         bei: (v) => this._setze("km", v),
       });
-    const gespeichert = this.eintrag && (this.eintrag.leistung_von || this.eintrag.leistung_bis);
-    const mitSchalter = MIT_ZEITRAUM.includes(w.kategorie) || (!!gespeichert && w.kategorie === this.eintrag.kategorie);
+    const mitSchalter = this._mitSchalter(w);
     const zeitraum = () => html`<div class="zeile">${eingabefeld({
         id: "leistung_von",
         label: t.von,
@@ -648,6 +656,12 @@ export class KostenFormular extends LitElement {
         fehler: fehlertext("leistung_bis"),
         bei: (v) => this._setze("leistung_bis", v),
       })}</div>`;
+    // Ein Schalter für Posten und Regel; die neue Regel braucht kein Von und Bis.
+    const zeitraumTeil = () =>
+      mitSchalter
+        ? html`${schalterfeld({ label: t.zeitraum_schalter, an: w.zeitraum, bei: (v) => this._setze("zeitraum", v) })}
+          ${w.zeitraum && !nurRegel ? zeitraum() : nothing}`
+        : nothing;
     const textFeld = (k) =>
       VORSCHLAGSFELDER.includes(k)
         ? html`<ccp-auswahlfeld
@@ -804,7 +818,6 @@ export class KostenFormular extends LitElement {
             bei: (k, v) => this._setze(k, v),
             info: this._info,
             umschalten: (k) => (this._info = { ...this._info, [k]: !this._info[k] }),
-            mitZeitraum: MIT_ZEITRAUM.includes(w.kategorie),
             start: eingabefeld({
               id: "erste",
               label: this.eintrag ? t.naechste_faelligkeit : t.erste_faelligkeit,
@@ -821,6 +834,7 @@ export class KostenFormular extends LitElement {
             }),
           })
         : nothing}
+      ${w.wiederholen && mitSchalter ? html`<div class="inhalt ganz">${zeitraumTeil()}</div>` : nothing}
       ${nurRegel ? nothing : html`${kmFeld()} ${TEXTFELDER.filter(draussen).map(textFeld)}`}
       <details ?hidden=${nurRegel} class="ganz" ?open=${this._offen} @toggle=${(e) => (this._offen = e.target.open)}>
         <summary>${symbol("winkel")}${t.bereich_kosten}</summary>
@@ -846,10 +860,7 @@ export class KostenFormular extends LitElement {
                 bei: () => {},
               })
             : nothing}
-          ${mitSchalter
-            ? schalterfeld({ label: t.zeitraum_schalter, an: w.zeitraum, bei: (v) => this._setze("zeitraum", v) })
-            : nothing}
-          ${mitSchalter && w.zeitraum ? zeitraum() : nothing}
+          ${w.wiederholen ? nothing : zeitraumTeil()}
           ${TEXTFELDER.filter((k) => !draussen(k)).map(textFeld)}
         </div>
       </details>
