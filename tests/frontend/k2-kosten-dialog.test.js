@@ -154,14 +154,17 @@ describe("Kostendialog: Regelmäßig wiederholen", () => {
     expect(schalter(el, WIEDERHOLEN)).toBeUndefined();
   });
 
-  it("test_p12_AB-75 beim Bearbeiten eines Postens gibt es den Schalter nicht", async () => {
+  it("test_p12_AB-75 beim Bearbeiten eines Postens steht der Schalter ausgeschaltet da", async () => {
     const { el } = await kostenOeffnen({ zeilen: [posten(1)], rechte: RECHTE.admin });
     suche(el, "td").find((z) => z.textContent.includes("Posten 1")).click();
     await ruhe(8);
     knopf(el, "Bearbeiten").click();
     await ruhe(8);
     expect(feld(el, "Bezeichnung")?.value).toBe("Posten 1");
-    expect(schalter(el, WIEDERHOLEN)).toBeUndefined();
+    const s = schalter(el, WIEDERHOLEN);
+    expect(s).toBeDefined();
+    expect(istAn(s)).toBe(false);
+    for (const name of REGELFELDER) expect(sichtbaresFeld(el, name), name).toBe(false);
   });
 
   it("test_p12_AB-75 eingeschaltet erscheinen die Regelfelder, Fälligkeitstag aus dem Datum", async () => {

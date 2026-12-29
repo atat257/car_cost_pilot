@@ -95,6 +95,7 @@ describe("Bordcomputer im Ladeformular", () => {
     const { el, aufrufe } = await phev({ ladung_speichern: { id: "l1" } });
     for (const n of ["Ab Reset", "Ab Laden", "Zähler zurückgesetzt bei"]) expect(feld(el, n), n).toBeUndefined();
     await fuellen(el);
+    setze(el, "Menge", "8"); // innerhalb der Akkukapazität von 12 kWh
     setze(el, "Bordcomputer", "16,5");
     if (an) await vollgeladen(el);
     expect(feld(el, "Bordcomputer").value).toBe("16,5");
@@ -312,6 +313,7 @@ describe("AB-53 Speichern", () => {
     const { el, aufrufe } = await erfassen(benziner(1, HYBRID), { ladung_speichern: { id: "l1" } });
     await ladevorgangWaehlen(el);
     await fuellen(el);
+    setze(el, "Menge", "8");
     speichernKnopf(el).click();
     await ruhe(8);
     expect(aufrufeVon(aufrufe, "ladung_speichern")).toHaveLength(1);
