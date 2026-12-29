@@ -225,7 +225,6 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   speichere() {
-    if (this._liest) return;
     const { werte, fehler } = this._fahrzeugWerte();
     if (Object.keys(fehler).length) return this.zeigeFehlerfelder(fehler);
     return this.senden(async () => {

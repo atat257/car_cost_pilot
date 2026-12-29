@@ -361,10 +361,6 @@ export class Diagramm extends LitElement {
     </ccp-dialog>`;
   }
 
-  _zahl(w) {
-    return dezimal(w, this.konfig.stellen, this.konfig.stellen, this.sprache);
-  }
-
   _punktTabelle(k) {
     return html`<table>
       <thead>

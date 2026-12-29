@@ -302,7 +302,10 @@ export class KostenFormular extends LitElement {
     if (!(t >= 1 && t <= 31)) return "";
     for (let k = 1; ; k += 1) {
       const letzter = new Date(Date.UTC(j, m - 1 + k * n + 1, 0)).getUTCDate();
-      const tag = new Date(Date.UTC(j, m - 1 + k * n, Math.min(t, letzter))).toISOString().slice(0, 10);
+      const termin = new Date(Date.UTC(j, m - 1 + k * n, Math.min(t, letzter)));
+      // Jenseits des Jahres 9999 (oder ungültig) gibt es keinen Vorschlag.
+      if (!(termin.getUTCFullYear() <= 9999)) return "";
+      const tag = termin.toISOString().slice(0, 10);
       if (tag > heute(this.zeitzone)) return tag;
     }
   }

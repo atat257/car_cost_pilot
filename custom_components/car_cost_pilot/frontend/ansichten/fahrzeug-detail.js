@@ -19,7 +19,7 @@ const LISTE = "/car_cost_pilot/fahrzeuge";
 const istElektro = (f) => f.kraftstoffart === "strom";
 const laedtStrom = (f) => istElektro(f) || f.antrieb === "phev";
 const istKauf = (f) => f.besitz?.art === "kauf";
-const km = (wert, sprache) => (wert === null || wert === undefined ? "–" : dezimal(wert, 0, 0, sprache));
+const km = (wert, sprache) => dezimal(wert, 0, 0, sprache);
 
 /** Detailansicht eines Fahrzeugs: Kennzahlen, Diagramme, Aktueller Wert, Fahrzeugdaten. */
 export class FahrzeugDetail extends DialogeBasis {

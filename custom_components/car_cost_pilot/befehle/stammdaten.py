@@ -145,7 +145,7 @@ def _regel_aus_posten(a: Anfrage, posten: dict, regel: dict) -> int:
         raise pruefungen.UngueltigeDaten(
             "Ungültiger Wert in Spalte regel_id.", "regel_id", "regel_vorhanden"
         )
-    if "start" in regel and regel["start"] <= posten["datum"]:
+    if isinstance(regel.get("start"), str) and regel["start"] <= posten["datum"]:
         raise pruefungen.UngueltigeDaten(
             "Ungültiger Wert in Spalte start.", "start", "regel_start"
         )

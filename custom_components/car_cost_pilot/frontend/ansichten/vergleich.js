@@ -99,6 +99,11 @@ export class Vergleich extends AnsichtBasis {
       .nebeneinander td .zahl b { font-weight: inherit; }
       :host([schmal]) .nebeneinander th, :host([schmal]) .nebeneinander td { padding-left: 4px; padding-right: 4px; }
       :host([schmal]) .nebeneinander thead th { font-size: 12px; }
+      /* Sehr schmale Geräte: mehr Platz je Spalte, damit Fahrzeugnamen nicht mitten im Wort brechen. */
+      @media (max-width: 374px) {
+        .karte.nebeneinanderkarte { padding-left: 8px; padding-right: 8px; }
+        :host([schmal]) .nebeneinander thead th { padding-left: 2px; padding-right: 2px; font-size: 11px; hyphens: auto; }
+      }
       .stern { color: var(--ccp-akzent); }
       /* Am Handy ist der niedrigste Wert farbig hinterlegt; für einen Stern fehlt neben der Einheit der Platz. */
       :host([schmal]) .stern { display: none; }
