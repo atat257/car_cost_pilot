@@ -51,6 +51,7 @@ NAMEN = ("ohne", "finanz", "erfassen", "beide", "admin")
 # Befehl -> Vorgang (AP05 Teil B)
 BEFEHLE = {
     "ladungen": "belege_lesen",
+    "km_rahmen": "belege_lesen",
     "ladung_loeschen": "belege_schreiben",
     "adblue_speichern": "kostenposten_schreiben",
     "rechte": "rechte_eigene",
@@ -460,6 +461,8 @@ class Umgebung:
         a = ids.get("a", FEHLENDE_ID)
         if befehl in ("restwerte", "tankungen", "kostenposten", "ladungen"):
             return {"fahrzeug_id": a}
+        if befehl == "km_rahmen":
+            return {"fahrzeug_id": a, "zeit": "2025-07-01"}
         if befehl == "ladung_loeschen":
             # Eigene Ladung des Profils; wer nicht erfassen darf, bekommt eine fremde.
             elektrisch = await self.ok("fahrzeug_speichern", werte=dict(ELEKTRO))

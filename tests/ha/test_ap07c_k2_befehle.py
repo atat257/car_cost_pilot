@@ -17,6 +17,7 @@ from .hilfen_ws import (
     darf,
     ergebnis,
     ladung,
+    posten,
     regel,
     tankung,
     umgebung_fixture,  # noqa: F401
@@ -478,6 +479,122 @@ async def test_p4_neue_regel_bucht_sofort_und_nur_einmal(umgebung):
     await umgebung.hass.config_entries.async_reload(umgebung.eintrag.entry_id)
     await umgebung.hass.async_block_till_done(wait_background_tasks=True)
     assert len(await _posten(umgebung, fz)) == 3
+
+
+def _regel_zum_posten(**abweichungen) -> dict:
+    """Felder der Regel im Befehl `kostenposten_speichern` (AP8c A3)."""
+    werte = regel(
+        "",
+        kategorie="wartung",
+        bezeichnung="Wartungspauschale",
+        start="2025-02-01",
+        ende="2025-04-30",
+    )
+    del werte["fahrzeug_id"], werte["erzeugt_bis"]
+    return werte | abweichungen
+
+
+async def _einzelposten(umgebung, fz: str, profil: str = "admin") -> str:
+    werte = posten(fz, "2025-01-28", bezeichnung="Wartungspauschale")
+    antwort = await umgebung.ok("kostenposten_speichern", profil, werte=werte)
+    return antwort["id"]
+
+
+@pytest.mark.parametrize(
+    "aenderung", [{}, {"betrag_cent": 26_000}], ids=["leer", "neu"]
+)
+async def test_p5_posten_und_regel_werden_zusammen_gespeichert(umgebung, aenderung):
+    fz = await _fahrzeug(umgebung, FAHRZEUG | {"name": "Regelwagen"})
+    alt = await _einzelposten(umgebung, fz)
+    antwort = await umgebung.ok(
+        "kostenposten_speichern",
+        eintrag_id=alt,
+        werte=aenderung,
+        regel=_regel_zum_posten(),
+    )
+    assert antwort["gebucht"] == 3
+    alle = await _posten(umgebung, fz)
+    assert sorted(p["datum"] for p in alle) == [
+        "2025-01-28",
+        "2025-02-28",
+        "2025-03-28",
+        "2025-04-28",
+    ]
+    erster = await umgebung.lesen("kostenposten", alt)
+    assert erster["betrag_cent"] == aenderung.get("betrag_cent", 25_000)
+    assert erster["regel_id"] is None
+    regeln = (await umgebung.ok("regeln"))["eintraege"]
+    (neu,) = [r for r in regeln if r["fahrzeug_id"] == fz]
+    assert neu["bezeichnung"] == "Wartungspauschale"
+
+
+async def test_p5_ablehnung_aendert_auch_den_posten_nicht(umgebung):
+    a = Abweichungen()
+    fz = await _fahrzeug(umgebung, FAHRZEUG | {"name": "Regelwagen"})
+    eigene = {
+        profil: await _einzelposten(umgebung, fz, profil)
+        for profil in ("admin", "erfassen", "beide")
+    }
+    await umgebung.ok("regel_speichern", werte=regel(fz, erzeugt_bis=None))
+    aus_regel = next(
+        p["id"]
+        for p in await _posten(umgebung, fz)
+        if p["datum"] == "2025-02-28" and p["id"] not in eigene.values()
+    )
+    neu = {"betrag_cent": 26_000}
+    admin = eigene["admin"]
+    faelle = (
+        (
+            "Start am Postendatum",
+            "admin",
+            admin,
+            {"start": "2025-01-28"},
+            "regel_start",
+        ),
+        ("Start davor", "admin", admin, {"start": "2025-01-01"}, "regel_start"),
+        ("aus Regel", "admin", aus_regel, {}, "regel_vorhanden"),
+        ("Regel ungültig", "admin", admin, {"intervall_monate": 0}, None),
+        ("ohne Verwalten", "erfassen", eigene["erfassen"], {}, "unauthorized"),
+        ("ohne Verwalten", "beide", eigene["beide"], {}, "unauthorized"),
+    )
+    for name, profil, eintrag, abweichung, grund in faelle:
+        vorher = await umgebung.dump()
+        antwort = await umgebung.ws(
+            profil,
+            "kostenposten_speichern",
+            eintrag_id=eintrag,
+            werte=neu,
+            regel=_regel_zum_posten(**abweichung),
+        )
+        if grund == "unauthorized":
+            a.pruefe(name, profil, "unauthorized", ergebnis(antwort))
+        elif grund is None:
+            a.pruefe(name, profil, True, ergebnis(antwort) in ABGELEHNT)
+        else:
+            a.pruefe(name, profil, "ungueltige_daten", ergebnis(antwort))
+            meldung = antwort.get("error", {}).get("message", "")
+            a.pruefe(name, profil, True, grund in meldung)
+        a.pruefe(f"{name}: unverändert", profil, True, await umgebung.dump() == vorher)
+
+    vorher = await umgebung.dump()
+    antwort = await umgebung.ws(
+        "admin",
+        "kostenposten_speichern",
+        werte=posten(fz, "2025-05-02"),
+        regel=_regel_zum_posten(start="2025-06-01", ende="2025-06-30"),
+    )
+    a.pruefe("ohne eintrag_id", "admin", True, ergebnis(antwort) in ABGELEHNT)
+    a.pruefe("ohne eintrag_id: unverändert", "admin", vorher, await umgebung.dump())
+
+    # Ohne `regel` bleibt alles wie bisher
+    antwort = await umgebung.ws(
+        "erfassen",
+        "kostenposten_speichern",
+        eintrag_id=eigene["erfassen"],
+        werte=neu,
+    )
+    a.pruefe("ohne regel", "erfassen", "ok", ergebnis(antwort))
+    a.melden()
 
 
 @pytest.mark.parametrize("kategorie", ["einnahme", "einnahme_energie"])

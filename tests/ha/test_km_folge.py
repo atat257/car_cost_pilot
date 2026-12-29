@@ -1,0 +1,358 @@
+"""AP8c A1: Kilometerfolge in den Schreibbefehlen und Befehl `km_rahmen`.
+
+Alle Werte sind erfunden.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from custom_components.car_cost_pilot.kern.daten import papierkorb
+
+from .hilfen_ap05 import datei, fahrzeugzeile, hochladen, kennung
+from .hilfen_ha import kontext
+from .hilfen_ws import (
+    BESITZ,
+    ELEKTRO,
+    FEHLENDE_ID,
+    Abweichungen,
+    Umgebung,
+    anlegen,
+    ergebnis,
+    ladung,
+    posten,
+    tankung,
+    umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
+)
+
+WAGEN = ELEKTRO | {"antrieb": "phev", "kraftstoffart": "diesel"}
+ABGELEHNT = ("invalid_format", "ungueltige_daten")
+
+
+async def _wagen(umgebung, *staende: tuple[str, int]) -> str:
+    """Fahrzeug mit Übernahme (10.01.2025, 10.000 km) und Tankungen."""
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(WAGEN)))["id"]
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz})
+    for tag, km in staende:
+        await umgebung.ok("tankung_speichern", werte=tankung(fz, tag, km))
+    return fz
+
+
+def _neu(befehl: str, fz: str, tag: str, km: int) -> dict:
+    if befehl == "adblue_speichern":
+        return {
+            "fahrzeug_id": fz,
+            "zeitpunkt": f"{tag}T12:00:00+01:00",
+            "km": km,
+            "menge_ml": 10_000,
+            "betrag_cent": 1_500,
+        }
+    if befehl == "tankung_speichern":
+        return {"werte": tankung(fz, tag, km)}
+    if befehl == "ladung_speichern":
+        return {"werte": ladung(fz, tag, km)}
+    return {"werte": posten(fz, tag, km=km)}
+
+
+async def _abgelehnt(umgebung, a, name, befehl, profil="admin", **daten):
+    """Abgelehnt mit `km_folge`, ohne jede Änderung an der Datenbank."""
+    vorher = await umgebung.dump()
+    antwort = await umgebung.ws(profil, befehl, **daten)
+    a.pruefe(name, profil, "ungueltige_daten", ergebnis(antwort))
+    if not antwort["success"]:
+        a.pruefe(name, profil, True, "km_folge" in antwort["error"]["message"])
+    a.pruefe(f"{name}: unverändert", profil, True, await umgebung.dump() == vorher)
+
+
+async def _angenommen(umgebung, a, name, befehl, profil="admin", **daten):
+    a.pruefe(name, profil, "ok", ergebnis(await umgebung.ws(profil, befehl, **daten)))
+
+
+async def test_p2_je_befehl_angenommen_und_abgelehnt(umgebung):
+    a = Abweichungen()
+    fz = await _wagen(umgebung, ("2025-03-01", 12_000), ("2025-05-01", 14_000))
+    for befehl, tag in (
+        ("tankung_speichern", "2025-04-01"),
+        ("ladung_speichern", "2025-04-05"),
+        ("kostenposten_speichern", "2025-04-10"),
+        ("adblue_speichern", "2025-04-15"),
+    ):
+        for km in (11_999, 14_001):
+            daten = _neu(befehl, fz, tag, km)
+            await _abgelehnt(umgebung, a, f"{befehl} {km}", befehl, **daten)
+        daten = _neu(befehl, fz, tag, 12_000)
+        await _angenommen(umgebung, a, f"{befehl} 12000", befehl, **daten)
+    daten = _neu("tankung_speichern", fz, "2025-04-20", 14_000)
+    await _angenommen(umgebung, a, "obere Grenze", "tankung_speichern", **daten)
+    a.melden()
+
+
+ARTEN = (
+    ("tankung", "tankung_speichern", tankung, "kommentar"),
+    ("ladung", "ladung_speichern", ladung, "kommentar"),
+    ("kostenposten", "kostenposten_speichern", None, "bemerkung"),
+)
+
+
+async def test_p2_aendern_prueft_nur_geaenderten_stand_tag_und_fahrzeug(umgebung):
+    a = Abweichungen()
+    admin = umgebung.benutzer["admin"].id
+    staende = (("2025-03-01", 12_000), ("2025-05-01", 14_000))
+    for tabelle, befehl, bauen, text in ARTEN:
+        # Alter, unpassender Eintrag (Tippfehler), an der Prüfung vorbei angelegt
+        fz = await _wagen(umgebung, *staende)
+        werte = (
+            bauen(fz, "2025-04-01", 90_000)
+            if bauen
+            else posten(fz, "2025-04-01", km=90_000)
+        )
+        if tabelle == "ladung":
+            werte["herkunft"] = "manuell"
+        alt = await umgebung.db(anlegen, tabelle, werte, admin)
+        spaeter = tankung(fz, "2025-06-01", 14_500)
+        await _abgelehnt(
+            umgebung,
+            a,
+            f"{tabelle}: Tippfehler sperrt",
+            "tankung_speichern",
+            werte=spaeter,
+        )
+        for name, neu in (
+            ("nur Text", {text: "Nachtrag"}),
+            ("Stand unverändert gesendet", {text: "Zweiter", "km": 90_000}),
+        ):
+            await _angenommen(
+                umgebung,
+                a,
+                f"{tabelle}: {name}",
+                befehl,
+                eintrag_id=alt,
+                werte=neu,
+            )
+        await _abgelehnt(
+            umgebung,
+            a,
+            f"{tabelle}: weiter falsch",
+            befehl,
+            eintrag_id=alt,
+            werte={"km": 91_000},
+        )
+        await _angenommen(
+            umgebung,
+            a,
+            f"{tabelle}: Korrektur",
+            befehl,
+            eintrag_id=alt,
+            werte={"km": 13_000},
+        )
+        await _angenommen(
+            umgebung,
+            a,
+            f"{tabelle}: danach frei",
+            "tankung_speichern",
+            werte=spaeter,
+        )
+        # Verschieben auf einen Tag, zu dem der Stand nicht passt
+        spalte = {"tankung": "zeitpunkt", "ladung": "start"}.get(tabelle, "datum")
+        neuer_tag = "2025-07-01" if spalte == "datum" else "2025-07-01T12:00:00+02:00"
+        await _abgelehnt(
+            umgebung,
+            a,
+            f"{tabelle}: Datum geändert",
+            befehl,
+            eintrag_id=alt,
+            werte={spalte: neuer_tag},
+        )
+        # Umhängen auf ein Fahrzeug mit anderer Folge
+        anderes = await _wagen(umgebung, ("2025-03-01", 20_000))
+        await _abgelehnt(
+            umgebung,
+            a,
+            f"{tabelle}: Fahrzeug geändert",
+            befehl,
+            eintrag_id=alt,
+            werte={"fahrzeug_id": anderes},
+        )
+
+    # Ohne Kilometerstand keine Prüfung
+    fz = await _wagen(umgebung, *staende)
+    await _angenommen(
+        umgebung,
+        a,
+        "Posten ohne Stand",
+        "kostenposten_speichern",
+        werte=posten(fz, "2025-04-01"),
+    )
+    # 31.03. 23:30 UTC ist in der Zeitzone von Home Assistant der 01.04.
+    await _angenommen(
+        umgebung,
+        a,
+        "Tankung nachts",
+        "tankung_speichern",
+        werte=tankung(fz, "2025-04-01", 13_000, zeitpunkt="2025-03-31T23:30:00+00:00"),
+    )
+    await _angenommen(
+        umgebung,
+        a,
+        "Posten am selben Ortstag",
+        "kostenposten_speichern",
+        werte=posten(fz, "2025-04-01", km=12_500),
+    )
+    a.melden()
+
+
+async def test_p2_wiederherstellen_und_besitz_pruefen_nicht(umgebung):
+    fz = await _wagen(umgebung, ("2025-03-01", 12_000))
+    alt = await umgebung.ok(
+        "tankung_speichern", werte=tankung(fz, "2025-04-01", 13_000)
+    )
+    await umgebung.db(papierkorb.loeschen, "tankung", alt["id"], kontext())
+    await umgebung.ok("tankung_speichern", werte=tankung(fz, "2025-04-10", 12_500))
+    await umgebung.ok(
+        "papierkorb_wiederherstellen", tabelle="tankung", eintrag_id=alt["id"]
+    )
+    assert (await umgebung.lesen("tankung", alt["id"]))["geloescht_am"] is None
+
+    # Die Übernahme liegt danach über den vorhandenen Belegen
+    fahrzeug = (await umgebung.ok("fahrzeug_speichern", werte=dict(WAGEN)))["id"]
+    besitz = await umgebung.ok(
+        "besitz_speichern", werte=BESITZ | {"fahrzeug_id": fahrzeug}
+    )
+    await umgebung.ok(
+        "tankung_speichern", werte=tankung(fahrzeug, "2025-03-01", 12_000)
+    )
+    await umgebung.ok(
+        "besitz_speichern", eintrag_id=besitz["id"], werte={"km_beginn": 13_000}
+    )
+    assert (await umgebung.lesen("besitz", besitz["id"]))["km_beginn"] == 13_000
+
+
+@pytest.fixture(name="leer")
+async def leer_fixture(hass, hass_ws_client, hass_client):
+    umgebung = await Umgebung(hass, hass_ws_client).aufbauen(daten=False)
+    client = await hass_client(umgebung.token["admin"])
+    yield umgebung, client
+    await umgebung.schliessen()
+
+
+async def test_p2_import_prueft_nicht(leer):
+    umgebung, client = leer
+    fz = fahrzeugzeile(1)
+    inhalt = datei(
+        {
+            "fahrzeug": [fz],
+            "tankung": [
+                {"id": kennung(2)} | tankung(fz["id"], "2025-03-01", 30_000),
+                {"id": kennung(3)} | tankung(fz["id"], "2025-04-01", 20_000),
+            ],
+        }
+    )
+    status, koerper = await hochladen(client, inhalt)
+    assert status == 200, koerper
+    await umgebung.ok("import_ausfuehren", import_id=koerper["import_id"])
+    assert len((await umgebung.dump())["tankung"]) == 2
+
+
+async def test_p2_fremde_kostenposten_bleiben_verborgen(umgebung):
+    a = Abweichungen()
+    fz = await _wagen(umgebung, ("2025-03-01", 12_000))
+    await umgebung.ok(
+        "kostenposten_speichern", werte=posten(fz, "2025-03-15", km=20_000)
+    )
+    tanken = {"werte": tankung(fz, "2025-04-01", 13_000)}
+    fremd = {"km": 20_000, "datum": "2025-03-15", "art": "kostenposten"}
+    eigen_tankung = {"km": 12_000, "datum": "2025-03-01", "art": "tankung"}
+    for profil, unten in (
+        ("admin", fremd),
+        ("finanz", fremd),
+        ("beide", fremd),
+        ("erfassen", eigen_tankung),
+    ):
+        antwort = await umgebung.ok(
+            "km_rahmen", profil, fahrzeug_id=fz, zeit="2025-04-01"
+        )
+        a.pruefe("km_rahmen", profil, {"unten": unten, "oben": None}, antwort)
+    for profil in ("admin", "beide"):
+        await _abgelehnt(
+            umgebung, a, "unter fremdem Posten", "tankung_speichern", profil, **tanken
+        )
+    await _angenommen(
+        umgebung,
+        a,
+        "unter fremdem Posten",
+        "tankung_speichern",
+        "erfassen",
+        **tanken,
+    )
+    # Ein eigener Posten zählt auch ohne Finanzdetails
+    await _angenommen(
+        umgebung,
+        a,
+        "eigener Posten",
+        "kostenposten_speichern",
+        "erfassen",
+        werte=posten(fz, "2025-04-10", km=30_000),
+    )
+    antwort = await umgebung.ok(
+        "km_rahmen", "erfassen", fahrzeug_id=fz, zeit="2025-04-15"
+    )
+    eigen = {"km": 30_000, "datum": "2025-04-10", "art": "kostenposten"}
+    a.pruefe("km_rahmen eigener Posten", "erfassen", eigen, antwort["unten"])
+    await _abgelehnt(
+        umgebung,
+        a,
+        "unter eigenem Posten",
+        "tankung_speichern",
+        "erfassen",
+        werte=tankung(fz, "2025-04-15", 29_000),
+    )
+    a.melden()
+
+
+async def test_p2_km_rahmen_antwort_und_ablehnungen(umgebung):
+    a = Abweichungen()
+    fz = await _wagen(umgebung, ("2025-03-01", 12_000))
+    (tanke,) = (await umgebung.ok("tankungen", fahrzeug_id=fz))["eintraege"]
+    await umgebung.ok("ladung_speichern", werte=ladung(fz, "2025-05-01", 15_000))
+    uebernahme = {"km": 10_000, "datum": "2025-01-10", "art": "uebernahme"}
+    getankt = {"km": 12_000, "datum": "2025-03-01", "art": "tankung"}
+    geladen = {"km": 15_000, "datum": "2025-05-01", "art": "ladung"}
+    faelle = (
+        ("Datum", {"zeit": "2025-02-01"}, uebernahme, getankt),
+        ("vor der Übernahme", {"zeit": "2024-12-01"}, None, uebernahme),
+        ("Zeitpunkt davor", {"zeit": "2025-03-01T11:00:00+01:00"}, uebernahme, getankt),
+        ("Zeitpunkt danach", {"zeit": "2025-03-01T13:00:00+01:00"}, getankt, geladen),
+        ("nach allen", {"zeit": "2025-06-01"}, geladen, None),
+        (
+            "eigener Eintrag",
+            {"zeit": "2025-04-01", "tabelle": "tankung", "eintrag_id": tanke["id"]},
+            uebernahme,
+            geladen,
+        ),
+    )
+    for name, daten, unten, oben in faelle:
+        antwort = await umgebung.ws("admin", "km_rahmen", fahrzeug_id=fz, **daten)
+        a.pruefe(name, "admin", "ok", ergebnis(antwort))
+        if antwort["success"]:
+            a.pruefe(name, "admin", {"unten": unten, "oben": oben}, antwort["result"])
+
+    for name, profil, daten, codes in (
+        ("ohne Recht", "ohne", {"fahrzeug_id": fz}, ("unauthorized",)),
+        ("unbekannt", "admin", {"fahrzeug_id": FEHLENDE_ID}, ("not_found",)),
+        (
+            "nur eintrag_id",
+            "admin",
+            {"fahrzeug_id": fz, "eintrag_id": tanke["id"]},
+            ABGELEHNT,
+        ),
+        ("nur tabelle", "admin", {"fahrzeug_id": fz, "tabelle": "tankung"}, ABGELEHNT),
+        (
+            "fremde Tabelle",
+            "admin",
+            {"fahrzeug_id": fz, "tabelle": "fahrzeug", "eintrag_id": fz},
+            ABGELEHNT,
+        ),
+    ):
+        antwort = await umgebung.ws(profil, "km_rahmen", zeit="2025-04-01", **daten)
+        a.pruefe(name, profil, True, ergebnis(antwort) in codes)
+    a.melden()
