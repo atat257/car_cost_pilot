@@ -9,6 +9,7 @@ import { abgelehnt, FAELLE, pruefeMeldung } from "./hilfen-kilometer.js";
 const WIEDERHOLEN = "Regelmäßig wiederholen";
 const REGELFELDER = ["Rhythmus", "Fälligkeitstag", "Ende", "Modus"];
 const VERTEILEN = "Kosten über den Zeitraum verteilen";
+const ZEITRAUM = "Betrag gilt für einen Zeitraum";
 
 /** Das Formular des offenen Dialogs. */
 const formular = (el) => suche(el, "form").at(-1);
@@ -22,6 +23,20 @@ const sichtbaresFeld = (el, name) => {
   const c = feld(el, name);
   return c !== undefined && sichtbar(c);
 };
+
+/** Genau ein sichtbarer Schalter zum Zeitraum, im erwarteten Zustand; „verteilen“ gibt es nicht. */
+function einZeitraumSchalter(el, an) {
+  const alle = suche(el, "input[type=checkbox], [role=switch], [role=checkbox]").filter((s) =>
+    [s.getAttribute("aria-label"), ...[...(s.labels ?? [])].map((l) => l.textContent), s.closest("label")?.textContent]
+      .some((name) => name?.includes("Zeitraum")),
+  );
+  expect(alle).toHaveLength(1);
+  expect(schalter(el, ZEITRAUM)).toBe(alle[0]);
+  expect(sichtbar(alle[0])).toBe(true);
+  expect(istAn(alle[0])).toBe(an);
+  expect(schalter(el, VERTEILEN)).toBeUndefined();
+  return alle[0];
+}
 
 const wahlTasten = (wurzel, fahrzeuge) =>
   fahrzeuge.map((f) =>
@@ -176,9 +191,7 @@ describe("Kostendialog: Regelmäßig wiederholen", () => {
     await einschalten(el);
     for (const name of REGELFELDER) expect(sichtbaresFeld(el, name), name).toBe(true);
     expect(feld(el, "Fälligkeitstag").value).toBe("7");
-    const verteilen = schalter(el, VERTEILEN);
-    expect(verteilen).toBeDefined();
-    expect(sichtbar(verteilen)).toBe(true);
+    einZeitraumSchalter(el, true);
   });
 
   it("test_p12_AB-75 eingeschaltet entfallen Positionen, Werkstatt, Material und Kilometerstand", async () => {
@@ -389,5 +402,96 @@ describe("Regel aus einem vorhandenen Posten", () => {
     const { el } = await bearbeiten(posten(1), { rechte: RECHTE.beides });
     expect(feld(el, "Bezeichnung")?.value).toBe("Posten 1");
     expect(schalter(el, WIEDERHOLEN)).toBeUndefined();
+  });
+});
+
+describe("Ein Schalter „Betrag gilt für einen Zeitraum“", () => {
+  const regel = (aufrufe) => aufrufeVon(aufrufe, "regel_speichern")[0].werte;
+  const ohneVonBis = (el) => {
+    for (const name of ["von", "bis"]) expect(sichtbaresFeld(el, name), name).toBe(false);
+  };
+
+  it.each([
+    ["versicherung", true],
+    ["versicherung", false],
+    ["sonstiges", true],
+    ["sonstiges", false],
+  ])("neuer Posten mit Wiederholung (%s): Schalter an=%s wird zur Regel", async (kategorie, an) => {
+    const { el, aufrufe } = await kostenDialog({ rechte: RECHTE.admin, antworten });
+    await ausfuellen(el, { kategorie });
+    await einschalten(el);
+    const s = einZeitraumSchalter(el, true);
+    if (!an) {
+      umschalten(s);
+      await ruhe(5);
+      einZeitraumSchalter(el, false);
+    }
+    ohneVonBis(el);
+    await speichern(el);
+    expect(regel(aufrufe).leistungszeitraum).toBe(an ? 1 : 0);
+  });
+
+  it.each(["behoerde", "leasing_miete", "dienstwagen", "sonstiges"])(
+    "erst Wiederholung, dann Kategorie %s: der Schalter ist an",
+    async (kategorie) => {
+      const { el, aufrufe } = await kostenDialog({ rechte: RECHTE.admin, antworten });
+      await einschalten(el);
+      await ausfuellen(el, { kategorie });
+      einZeitraumSchalter(el, true);
+      ohneVonBis(el);
+      await speichern(el);
+      expect(regel(aufrufe).leistungszeitraum).toBe(1);
+    },
+  );
+
+  it("die Wiederholung belegt den zuvor ausgeschalteten Schalter an, ein halber Zeitraum hindert nicht", async () => {
+    const { el, aufrufe } = await kostenDialog({ rechte: RECHTE.admin, antworten });
+    await ausfuellen(el);
+    expect(istAn(schalter(el, ZEITRAUM))).toBe(false);
+    umschalten(schalter(el, ZEITRAUM));
+    await ruhe(3);
+    setze(el, "von", "2026-01-01");
+    await einschalten(el);
+    einZeitraumSchalter(el, true);
+    ohneVonBis(el);
+    await speichern(el);
+    expect(regel(aufrufe).leistungszeitraum).toBe(1);
+  });
+
+  it("Einzelposten „Sonstiges“: der Zeitraum wird mit dem Posten gespeichert", async () => {
+    const { el, aufrufe } = await kostenDialog({ rechte: RECHTE.admin });
+    await ausfuellen(el, { kategorie: "sonstiges" });
+    expect(istAn(schalter(el, ZEITRAUM))).toBe(false);
+    umschalten(schalter(el, ZEITRAUM));
+    await ruhe(3);
+    setze(el, "von", "2026-01-01");
+    setze(el, "bis", "2026-12-31");
+    await speichern(el);
+    expect(aufrufeVon(aufrufe, "kostenposten_speichern")[0].werte).toMatchObject({
+      kategorie: "sonstiges",
+      leistung_von: "2026-01-01",
+      leistung_bis: "2026-12-31",
+    });
+  });
+
+  it.each([
+    ["versicherung", true],
+    ["versicherung", false],
+    ["sonstiges", true],
+    ["sonstiges", false],
+  ])("vorhandener Posten mit Wiederholung (%s): Schalter an=%s wird zur Regel", async (kategorie, an) => {
+    const { el, aufrufe } = await bearbeiten(posten(1, { kategorie }), {
+      antworten: { kostenposten_speichern: { id: "k1", gebucht: 0 } },
+    });
+    await einschalten(el);
+    const s = schalter(el, ZEITRAUM);
+    expect(s).toBeDefined();
+    if (istAn(s) !== an) {
+      umschalten(s);
+      await ruhe(5);
+    }
+    einZeitraumSchalter(el, an);
+    await speichern(el);
+    expect(aufrufeVon(aufrufe, "kostenposten_speichern")[0].regel.leistungszeitraum).toBe(an ? 1 : 0);
   });
 });

@@ -1,7 +1,7 @@
 // Masken der Verwaltung (AP7c Teil E, Pflichtprüfung 28). Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bildErsatz, aufschiebbar, AUSWAHL_LEER, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, unterartenVoll, wirfFehler, wirfOhneCode } from "./hilfen.js";
-import { benziner, feld, fehlertext, knopf, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
+import { benziner, feld, fehlertext, istAn, knopf,schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, setzeSteuer, vorbereiten } from "./hilfen-ap7b.js";
 
 beforeEach(() => {
@@ -1273,6 +1273,17 @@ describe("Regeln: Anzeige und Stufen", () => {
     const werte = aufrufeVon(aufrufe, "regel_speichern")[0].werte;
     expect(werte.betraege).toEqual([...REGEL.betraege, { ab: "2026-09-01", betrag_cent: 4550 }]);
     expect(werte.leistungszeitraum).toBe(0);
+  });
+
+  it.each([0, 1])("eine Regel „Sonstiges“ zeigt den gespeicherten Schalter (%s) und sendet die Änderung", async (stand) => {
+    const { el, aufrufe } = await liste({ ...REGEL, kategorie: "sonstiges", leistungszeitraum: stand });
+    await oeffneZeile(el, "Beitrag Muster");
+    const s = schalter(el, "Kosten über den Zeitraum verteilen");
+    expect(istAn(s)).toBe(stand === 1);
+    umschalten(s);
+    await ruhe(6);
+    await druecke(el, "Speichern");
+    expect(aufrufeVon(aufrufe, "regel_speichern")[0].werte.leistungszeitraum).toBe(1 - stand);
   });
 });
 

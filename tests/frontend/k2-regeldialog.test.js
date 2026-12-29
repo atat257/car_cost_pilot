@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import de from "../../custom_components/car_cost_pilot/frontend/sprachen/de.js";
 import en from "../../custom_components/car_cost_pilot/frontend/sprachen/en.js";
 import { aufraeumen, RECHTE, suche, text } from "./hilfen.js";
-import { knopf, ruhe, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
+import { istAn, knopf, ruhe, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { kategorieWaehlen } from "./hilfen-kosten.js";
 import { adr, kostenDialog, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -55,10 +55,8 @@ afterEach(() => {
 });
 
 describe.each(Object.keys(DIALOGE))("%s: Erklärungen", (name) => {
-  it.each([
-    ["Modus", /Modus/, MODUS],
-    ["Verteilen", /Verteilen/i, VERTEILEN],
-  ])("test_p13_AB-73 ⓘ zu %s ist eine Schaltfläche, die den Text auf- und zuklappt", async (_, muster, soll) => {
+  // Den eigenen Schalter zum Verteilen hat nur die Regelmaske; der Kostendialog nutzt „Betrag gilt für einen Zeitraum“.
+  it.each([["Modus", /Modus/, MODUS], ...(name === "Regelmaske" ? [["Verteilen", /Verteilen/i, VERTEILEN]] : [])])("test_p13_AB-73 ⓘ zu %s ist eine Schaltfläche, die den Text auf- und zuklappt", async (_, muster, soll) => {
     const { el } = await DIALOGE[name]();
     const taste = erklaerKnopf(el, muster);
     expect(taste, "ⓘ mit Beschriftung").toBeDefined();
@@ -83,12 +81,6 @@ describe.each(Object.keys(DIALOGE))("%s: Erklärungen", (name) => {
     expect(erklaerung(taste).hidden).toBe(true);
   });
 
-  it("test_p13_AB-73 der Schalter heißt „Kosten über den Zeitraum verteilen“", async () => {
-    const { el } = await DIALOGE[name]();
-    expect(schalter(el, "Kosten über den Zeitraum verteilen")).toBeDefined();
-    expect(text(el)).not.toContain("Als Leistungszeitraum verteilen");
-  });
-
   it("test_p13_AB-72 der Hinweis zum ersten Werktag steht nur bei Tag 1", async () => {
     const { el } = await DIALOGE[name]();
     for (const [tag, werktag] of [["1", true], ["11", false], ["31", false], ["1", true]]) {
@@ -97,6 +89,18 @@ describe.each(Object.keys(DIALOGE))("%s: Erklärungen", (name) => {
       expect(text(el).includes(WERKTAG), `Tag ${tag}`).toBe(werktag);
       expect(text(el).includes(KALENDERTAG), `Tag ${tag}`).toBe(!werktag);
     }
+  });
+});
+
+describe("Regelmaske: Schalter zum Verteilen", () => {
+  it.each(["Versicherung", "Sonstiges"])("test_p13_AB-73 bei %s heißt er „Kosten über den Zeitraum verteilen“ und ist an", async (kategorie) => {
+    const { el } = await DIALOGE.Regelmaske();
+    await waehle(el, "Kategorie", kategorie);
+    await ruhe(3);
+    const s = schalter(el, "Kosten über den Zeitraum verteilen");
+    expect(s).toBeDefined();
+    expect(istAn(s)).toBe(true);
+    expect(text(el)).not.toContain("Als Leistungszeitraum verteilen");
   });
 });
 
