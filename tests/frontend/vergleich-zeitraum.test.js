@@ -364,13 +364,14 @@ describe("Vergleich mit Zeitraum: Nebeneinander", () => {
     expect(t()).toMatch(/Charlie.{0,20}keine Daten im Zeitraum/);
     expect(t().split("keine Daten im Zeitraum")).toHaveLength(2);
     for (const [von, bis] of [
-      ["Kosten pro 100 km", "Kosten pro Monat"],
-      ["Verbrauch", "nach Kategorie"],
+      ["Kosten pro Monat", "Kosten pro Jahr"],
+      ["Verbrauch", "Kosten pro 100 km"],
+      ["Kosten pro 100 km", "nach Kategorie"],
       ["km im Zeitraum", "Fahrleistung"],
     ]) {
       expect(abschnitt(t(), von, bis), von).toContain("–");
     }
-    expect(abschnitt(t(), "Kosten pro 100 km", "Kosten pro Monat")).toContain("44,40");
+    expect(abschnitt(t(), "Kosten pro 100 km", "nach Kategorie")).toContain("44,40");
     expect(t().replace(/★ niedrigster Wert der Zeile/g, "")).not.toContain("★");
   });
 

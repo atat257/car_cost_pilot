@@ -57,7 +57,7 @@ describe("Diagramme der Detailansicht", () => {
   it("test_p10 die Tabelle enthält dieselben Werte wie das Diagramm und steht nur im Dialog", async () => {
     const { el } = await detail({ antworten: { kalenderjahre: { eintraege: jahreswerte(3) } } });
     // Außerhalb der Dialoge steht nur die Tabelle der Karte „Jahre im Überblick“.
-    expect(suche(el, "table").filter((t) => !t.textContent.includes("Gefahrene km"))).toEqual([]);
+    expect(suche(el, "table").filter((t) => !t.textContent.includes("Gefahren"))).toEqual([]);
     const dialoge = await tabellenDialoge(el);
     expect(dialoge.length).toBeGreaterThan(0);
     for (const d of dialoge) expect(d.inhalt).toContain("– Tabelle");
@@ -176,9 +176,10 @@ describe("Näherungen aus dem Füllstand im Diagramm", () => {
     expect(tipp.textContent).toContain("aus Füllstand berechnet");
     suche(d, "button").find((b) => b.textContent.trim() === "Als Tabelle").click();
     await ruhe(3);
-    const zellen = suche(d, "td").map((z) => z.textContent.trim());
+    // Zahl und Einheit sind fest verbunden (geschütztes Leerzeichen).
+    const zellen = suche(d, "td").map((z) => z.textContent.replace(/\s+/g, " ").trim());
     expect(zellen).toContain("7,25 L/100 km");
-    expect(zellen).toContain("6,50");
+    expect(zellen).toContain("6,50 L/100 km");
   });
 
   it("test_p04_ohne_naeherung_keine_kennzeichnung_und_fehlende_werte_als_strich", async () => {

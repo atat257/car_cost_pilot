@@ -1,7 +1,7 @@
 // AP7b Teil D2 und D4: Detailansicht und Aktueller Wert (Pflichtprüfung 12 und 10). Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RECHTE, aufraeumen, aufschiebbar, aufrufeVon, alleElemente, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
-import { AUSWAHL, feld, knopf, setze } from "./hilfen-erfassung.js";
+import { AUSWAHL, feld, knopf, schalter, setze, umschalten } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { kostenAntwort, posten } from "./hilfen-kosten.js";
 import {
@@ -1118,8 +1118,10 @@ describe("Stromwerte in der Detailansicht", () => {
     const strom = { anzeige_vorhanden: true, anzeige_kwh_100km: 17.6, anzeige_km: 1200, abweichung_kwh_100km: abweichung };
     const { el } = await seite(ELEKTRISCH, elektroKennzahlen(strom));
     expect(text(el)).toContain("Bordcomputer");
-    expect(text(el)).toContain("17,6");
-    expect(text(el).replace(/\s+/g, " ")).toMatch(muster);
+    const glatt = text(el).replace(/\s+/g, " ");
+    expect(glatt).toContain("17,6 kWh/100 km");
+    expect(glatt).toMatch(/[+−-] ?1,4 ?kWh\/100 km/);
+    expect(glatt).toMatch(muster);
   });
 
   it("test_p7_Bordcomputer ohne gedeckten Abschnitt", async () => {
@@ -1240,45 +1242,52 @@ describe("Stromwerte in der Detailansicht", () => {
 
 /** Zeilen der Karte „Jahre im Überblick“ als Text je Zelle; die erste Zeile nennt die Jahre. */
 function jahresTabelle(el) {
-  const tabelle = suche(el, "table").find((t) => t.textContent.includes("Kosten gesamt") && /20\d\d/.test(t.textContent));
+  const tabelle = suche(el, "table").find((t) => t.textContent.includes("Gefahren") && /20\d\d/.test(t.textContent));
   if (!tabelle) return null;
   return [...tabelle.querySelectorAll("tr")].map((tr) =>
     [...tr.querySelectorAll("th, td")].map((z) => z.textContent.replace(/\s+/g, " ").trim()),
   );
 }
-const zeilenNamen = (t) => t.slice(1).map((z) => z[0]);
-const zeile = (t, name) => t.find((z) => z[0] === name)?.slice(1);
+// Am Handy steht die Beschriftung in einer eigenen Zeile über den Werten.
+const zeilenNamen = (t) => t.slice(1).map((z) => z[0]).filter((n) => !/\d|^–/.test(n));
+const zeile = (t, name) => {
+  const i = t.findIndex((z) => z[0] === name);
+  if (i < 0) return undefined;
+  return t[i].length > 1 ? t[i].slice(1) : t[i + 1];
+};
 const jahresSpalten = (t) => t[0].filter((z) => /20\d\d/.test(z));
 const jahreSeite = async (eintraege, rest = {}, k) => (await detail({ ...rest, k, antworten: { kalenderjahre: { eintraege } } })).el;
 const KOSTENZEILEN = ["Energiekosten", "Kosten gesamt", "Kosten pro km", "Kosten pro Monat"];
 
 describe("Jahre im Überblick", () => {
-  it.each([
-    ["Benziner", {}, {}, undefined, [["Verbrauch", "6,6 L/100 km"]]],
-    ["CNG", { kraftstoffart: "cng" }, { real_l_100km: 4.2 }, undefined, [["Verbrauch", "4,2 kg/100 km"]]],
-    ["Elektro", ELEKTRISCH, { real_l_100km: null, real_kwh_100km: 19.5, geladen_wh: 2000000 }, elektroKennzahlen(), [["Verbrauch", "19,5 kWh/100 km"]]],
-    ["Plug-in-Hybrid", HYBRID, { geladen_wh: 1000000, mix: { km: 9000, menge_ml: 230000, wh: 900000, l_100km: 2.5, kwh_100km: 10.4, ladestand_beruecksichtigt: true } }, hybridKennzahlen(), [["Kraftstoff", "2,5 L/100 km"], ["Strom", "10,4 kWh/100 km"]]],
-  ])("test_p08 test_p12 %s: Einheit steht an jedem Wert, nicht in der Zeilenbeschriftung", async (_n, fz, werte, k, verbrauch) => {
-    const el = await jahreSeite(jahreswerte(2, werte), { fahrzeuge: [benziner(1, fz)] }, k);
-    const t = jahresTabelle(el);
-    expect(zeilenNamen(t)).toEqual(["Gefahren", ...verbrauch.map(([n]) => n), ...KOSTENZEILEN]);
-    for (const [name, wert] of verbrauch) {
-      const z = t.find((r) => r[0] === name);
-      expect(z.slice(1).every((v) => v.includes(wert))).toBe(true);
-    }
-    expect(t.flat().join(" ")).not.toContain("≈");
-    expect(zeile(t, "Gefahren")[0]).toContain("10.000 km");
-    expect(zeile(t, "Energiekosten")[0]).toMatch(/1\.000(,00)? €/);
-    expect(zeile(t, "Kosten gesamt")).toEqual([expect.stringMatching(/4\.800(,00)? €/), expect.stringMatching(/4\.810(,00)? €/)]);
-    expect(zeile(t, "Kosten pro km")[0]).toMatch(/48(,\d)? ct/);
-    expect(zeile(t, "Kosten pro Monat")[0]).toMatch(/400(,00)? €/);
+  describe.each([["PC", false], ["Handy", true]])("%s", (_geraet, narrow) => {
+    it.each([
+      ["Benziner", {}, {}, undefined, [["Verbrauch", "6,60 L/100 km"]]],
+      ["CNG", { kraftstoffart: "cng" }, { real_l_100km: 4.2 }, undefined, [["Verbrauch", "4,20 kg/100 km"]]],
+      ["Elektro", ELEKTRISCH, { real_l_100km: null, real_kwh_100km: 19.5, geladen_wh: 2000000 }, elektroKennzahlen(), [["Verbrauch", "19,5 kWh/100 km"]]],
+      ["Plug-in-Hybrid", HYBRID, { geladen_wh: 1000000, mix: { km: 9000, menge_ml: 230000, wh: 900000, l_100km: 2.5, kwh_100km: 10.4, ladestand_beruecksichtigt: true } }, hybridKennzahlen(), [["Kraftstoff", "2,5 L/100 km"], ["Strom", "10,4 kWh/100 km"]]],
+    ])("test_p08 test_p12 %s: Einheit steht an jedem Wert, nicht in der Zeilenbeschriftung", async (_n, fz, werte, k, verbrauch) => {
+      const el = await jahreSeite(jahreswerte(2, werte), { narrow, fahrzeuge: [benziner(1, fz)] }, k);
+      const t = jahresTabelle(el);
+      expect(zeilenNamen(t)).toEqual(["Gefahren", ...verbrauch.map(([n]) => n), ...KOSTENZEILEN]);
+      for (const [name, wert] of verbrauch) {
+        expect(zeile(t, name)).toHaveLength(2);
+        for (const v of zeile(t, name)) expect(v).toContain(wert);
+      }
+      expect(t.flat().join(" ")).not.toContain("≈");
+      expect(zeile(t, "Gefahren")[0]).toContain("10.000 km");
+      expect(zeile(t, "Energiekosten")[0]).toMatch(/1\.000(,00)? €/);
+      expect(zeile(t, "Kosten gesamt")).toEqual([expect.stringMatching(/4\.800(,00)? €/), expect.stringMatching(/4\.810(,00)? €/)]);
+      expect(zeile(t, "Kosten pro km")[0]).toMatch(/48(,\d)? ct/);
+      expect(zeile(t, "Kosten pro Monat")[0]).toMatch(/400(,00)? €/);
+    });
   });
 
-  it("test_p08 ohne Finanzdetails nur Gefahrene km und Verbrauch", async () => {
+  it("test_p08 ohne Finanzdetails nur „Gefahren“ und Verbrauch", async () => {
     const ohne = jahreswerte(2).map(({ jahr, von, bis, tage, km, liter_ml, real_l_100km, geladen_wh, real_kwh_100km, mix }) =>
       ({ jahr, von, bis, tage, km, liter_ml, real_l_100km, geladen_wh, real_kwh_100km, mix }));
     const el = await jahreSeite(ohne, { rechte: RECHTE.erfassen }, ohneKosten("f1"));
-    expect(zeilenNamen(jahresTabelle(el))).toEqual(["Gefahrene km", "Verbrauch, L/100 km"]);
+    expect(zeilenNamen(jahresTabelle(el))).toEqual(["Gefahren", "Verbrauch"]);
   });
 
   it.each([
@@ -1289,7 +1298,7 @@ describe("Jahre im Überblick", () => {
     const el = await jahreSeite(jahreswerte(anzahl), { narrow });
     const t = jahresTabelle(el);
     expect(jahresSpalten(t)).toEqual(jahre);
-    expect(zeile(t, "Gefahrene km")).toHaveLength(jahre.length);
+    expect(zeile(t, "Gefahren")).toHaveLength(jahre.length);
   });
 
   it("test_p08 unvollständige Jahre nennen „ab“ und „bis“, volle keines von beiden", async () => {
@@ -1305,7 +1314,7 @@ describe("Jahre im Überblick", () => {
   it("test_p08 fehlende Werte stehen als „–“", async () => {
     const t = jahresTabelle(await jahreSeite(jahreswerte(1, { real_l_100km: null, je_km: null })));
     expect(zeile(t, "Verbrauch")).toEqual(["–"]);
-    expect(zeile(t, "Kosten, ct/km")).toEqual(["–"]);
+    expect(zeile(t, "Kosten pro km")).toEqual(["–"]);
   });
 
   it("test_p08 die Karte bleibt bei „Ohne Wertverlust“ mit Wertverlust", async () => {
@@ -1394,5 +1403,106 @@ describe("Karte „Hinweise“", () => {
     const el = await seiteMitHinweisen([{ code: "ladung_km_ungueltig", bezug_id: null }]);
     expect(ueberschriftHinweise(el)).toHaveLength(1);
     expect(anzahlVon(text(el), "Sein Teilstück zählt nicht im Verbrauch")).toBe(1);
+  });
+});
+
+describe("Fahrzeug aus der Detailansicht bearbeiten", () => {
+  const antworten = { fahrzeug_speichern: { id: "f1" }, besitz_speichern: { id: "b1" }, fahrzeug_loeschen: {}, fahrzeugbild_speichern: {} };
+  const druecke = async (el, name) => {
+    const b = knopf(el, name);
+    expect(b, name).toBeTruthy();
+    b.click();
+    await ruhe(12);
+  };
+  async function oeffne() {
+    const r = await detail({ fahrzeuge: [benziner(1, {}, { art: "kauf" })], antworten, rechte: RECHTE.admin });
+    window.history.replaceState(null, "", adr("fahrzeuge/f1"));
+    kopfKnopf(r.el, "Bearbeiten").click();
+    await ruhe(12);
+    expect(window.location.pathname, "Adresse beim Öffnen").toBe(adr("fahrzeuge/f1"));
+    expect(suche(r.el, "ccp-verwaltung-fahrzeuge")).toHaveLength(1);
+    expect(feld(r.el, "Name").value).toBe("Testwagen 1");
+    return r;
+  }
+  const detailSteht = (el) => {
+    expect(feld(el, "Hersteller"), "Dialog geschlossen").toBeFalsy();
+    expect(kopfKnopf(el, "Bearbeiten")).toBeTruthy();
+    expect(window.location.pathname).toBe(adr("fahrzeuge/f1"));
+  };
+  const abrufe = (aufrufe) => aufrufeVon(aufrufe, "kennzahlen").length;
+
+  it.each([
+    ["admin", true],
+    ["beides", false],
+    ["erfassen", false],
+    ["finanz", false],
+  ])("test_p07_Schaltfläche Bearbeiten mit Profil %s: %s", async (profil, sichtbar) => {
+    const { el } = await detail({ rechte: RECHTE[profil] });
+    expect(Boolean(kopfKnopf(el, "Bearbeiten")), text(el).replace(/\s+/g, " ").slice(0, 300)).toBe(sichtbar);
+    if (sichtbar) expect(text(el)).toContain("Testwagen 1");
+  });
+
+  it("test_p07_Speichern führt mit neu geladenen Werten in die Detailansicht zurück", async () => {
+    const { el, aufrufe } = await oeffne();
+    const vorher = abrufe(aufrufe);
+    setze(el, "Name", "Testwagen 9");
+    await druecke(el, "Speichern");
+    expect(aufrufeVon(aufrufe, "fahrzeug_speichern")).toHaveLength(1);
+    detailSteht(el);
+    expect(abrufe(aufrufe)).toBeGreaterThan(vorher);
+  });
+
+  it.each(["Abbrechen", "×"])("test_p07_%s führt ohne Speichern in die Detailansicht zurück", async (weg) => {
+    const { el, aufrufe } = await oeffne();
+    if (weg === "Abbrechen") await druecke(el, weg);
+    else {
+      suche(el, "ccp-dialog").at(-1).dispatchEvent(new CustomEvent("ccp-schliessen", { bubbles: true, composed: true }));
+      await ruhe(12);
+    }
+    detailSteht(el);
+    expect(aufrufeVon(aufrufe, "fahrzeug_speichern")).toHaveLength(0);
+  });
+
+  it("test_p07_aktiv umschalten: danach ist die Detailansicht neu geladen", async () => {
+    const { el, aufrufe } = await oeffne();
+    const vorher = abrufe(aufrufe);
+    umschalten(schalter(el, "Fahrzeug ist aktiv"));
+    await ruhe(8);
+    await druecke(el, "Inaktiv setzen");
+    expect(aufrufeVon(aufrufe, "besitz_speichern")).toHaveLength(1);
+    if (knopf(el, "Abbrechen")) await druecke(el, "Abbrechen");
+    detailSteht(el);
+    expect(abrufe(aufrufe)).toBeGreaterThan(vorher);
+  });
+
+  it("test_p07_Fahrzeug löschen führt zur Liste Fahrzeuge", async () => {
+    const { el, aufrufe } = await oeffne();
+    await druecke(el, "Fahrzeug löschen");
+    await druecke(el, "Ja, in den Papierkorb");
+    expect(aufrufeVon(aufrufe, "fahrzeug_loeschen")).toHaveLength(1);
+    expect(window.location.pathname).toBe(adr("fahrzeuge"));
+  });
+});
+
+describe("Werte mit Einheit", () => {
+  const glatt = (s) => s.replace(/\s+/g, " ").trim();
+
+  it("test_p12_Kennzahlen nennen die Einheit an jedem Wert", async () => {
+    const { el } = await detail({ rechte: RECHTE.admin });
+    await ruhe(10);
+    const t = glatt(text(el));
+    for (const muster of [/62\.000 ?km/, /20\.000 ?km/, /9\.900 ?km\/Jahr/, /6,60 ?L\/100 km/, /345(,00)? ?€ ?\/ ?Monat/]) expect(t).toMatch(muster);
+    expect(t).not.toContain("≈");
+  });
+
+  it("test_p12_Diagrammtitel nennen die Einheit", async () => {
+    const tankungen = tankungenAntwort([tankungMit(1, 1), tankungMit(2, 20), tankungMit(3, 40)]);
+    const teilstueck = (start_id, ende_id, l_100km) => ({ start_id, ende_id, km: 700, menge_ml: 40000, betrag_cent: 6900, l_100km, anzeige: null });
+    const k = kennzahlen("f1", { verbrauch: { ...kennzahlen().verbrauch, segmente: [teilstueck("t1", "t2", 6.4), teilstueck("t2", "t3", 6.8)] } });
+    const { el } = await detail({ rechte: RECHTE.admin, k, antworten: { tankungen } });
+    await ruhe(10);
+    const titel = suche(el, "h1, h2, h3, h4").map((h) => glatt(h.textContent));
+    for (const muster of [/^Kosten je Kilometer ?ct\/km$/, /^Kosten je Kalenderjahr ?€$/, /^Kraftstoffpreis ?€\/L$/, /^Verbrauch ?L\/100 km$/])
+      expect(titel.filter((x) => muster.test(x)), `${muster} in ${titel.join(" | ")}`).toHaveLength(1);
   });
 });

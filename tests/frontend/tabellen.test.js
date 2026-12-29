@@ -54,10 +54,12 @@ describe("Kosten je Kalenderjahr als Tabelle", () => {
     const titel = zellen(kopf);
     expect(titel[0]).toBe("Kategorie");
     expect(titel.slice(1).map((s) => s.slice(0, 4))).toEqual(JAHRE);
-    for (const s of titel.slice(1)) expect(s).toContain("€");
+    // Die Einheit steht an jedem Wert, nicht in der Kopfzeile.
+    for (const s of titel.slice(1)) expect(s).not.toContain("€");
     for (const z of zeilen) {
       expect(z.cells).toHaveLength(titel.length);
       expect(zellen(z)[0]).not.toMatch(/^20\d\d/);
+      for (const wert of zellen(z).slice(1)) expect(wert).toMatch(/€|^–$/);
     }
     expect(zellen(zeilen.at(-1))[0]).toBe("Gesamt");
   });

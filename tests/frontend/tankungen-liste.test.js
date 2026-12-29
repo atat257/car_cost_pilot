@@ -167,8 +167,8 @@ describe("Liste", () => {
     const ohne = zellen.find((z) => !z.join(" ").includes("Teilbetankung"));
     expect(spalte("bordcomputer")).toBeGreaterThan(-1);
     expect(spalte("verbrauch")).toBeGreaterThan(-1);
-    expect(mitTeil[spalte("bordcomputer")]).toContain("7,5");
-    expect(mitTeil[spalte("bordcomputer")]).toContain("0,15");
+    expect(mitTeil[spalte("bordcomputer")]).toMatch(/7,50? ?L\/100 km/);
+    expect(mitTeil[spalte("bordcomputer")]).toMatch(/0,15 ?L\/100 km/);
     expect(mitTeil.join(" ")).toMatch(/Teilbetankung,?\s*60\s*%/);
     expect(ohne.join(" ")).not.toContain("Teilbetankung");
     expect(ohne[spalte("verbrauch")]).toBe("–");
