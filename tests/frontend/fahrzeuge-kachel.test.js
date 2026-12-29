@@ -248,18 +248,18 @@ describe("Ohne Finanzdetails", () => {
 
   it.each([
     ["genau", false, "19,5 kWh/100 km"],
-    ["als Näherung", true, "≈ 19,5 kWh/100 km"],
+    ["als Näherung", true, "19,5 kWh/100 km"],
   ])("test_p7_Elektro zeigt den Stromverbrauch %s", async (_n, naeherung, erwartet) => {
     const el = await stecker(ELEKTRISCH, elektroKennzahlen({ naeherung }));
     expect(ohneZusatz(text(el))).toContain(erwartet);
-    expect(text(el).includes("≈")).toBe(naeherung);
+    expect(text(el)).not.toContain("≈");
     expect(sagtNaeherung(el)).toBe(naeherung);
     expect(text(el)).not.toContain("L/100 km");
   });
 
   it("test_p7_Plug-in-Hybrid zeigt das Paar, der Stromanteil ist eine Näherung", async () => {
     const el = await stecker(HYBRID, hybridKennzahlen());
-    expect(ohneZusatz(text(el))).toContain("2,5 L + ≈ 10,0 kWh/100 km");
+    expect(ohneZusatz(text(el))).toContain("2,5 L + 10,0 kWh/100 km");
     expect(sagtNaeherung(el)).toBe(true);
   });
 

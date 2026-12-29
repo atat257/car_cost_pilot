@@ -902,7 +902,9 @@ describe("Foto, Verbrauch aus dem Füllstand und Wertverlauf", () => {
     const tankungen = { eintraege: [{ id: "t2", zeitpunkt: "2026-03-10T09:00:00+01:00", km: 2000, menge_ml: 40000, betrag_cent: 6000 }] };
     const { el } = await seite({ k, antworten: { tankungen } });
     const [grafik] = grafiken(el, "Verbrauch");
-    expect(grafik.getAttribute("aria-label")).toContain("≈ 7,25 L/100 km");
+    expect(grafik.getAttribute("aria-label")).toContain("7,25 L/100 km");
+    expect(grafik.getAttribute("aria-label")).toContain("aus Füllstand berechnet");
+    expect(grafik.getAttribute("aria-label")).not.toContain("≈");
     expect(grafik.getAttribute("aria-label")).toContain("10.03.2026");
   });
 
@@ -1097,7 +1099,7 @@ describe("Stromwerte in der Detailansicht", () => {
 
   it.each([true, false])("test_p7_Plug-in-Hybrid, Finanzdetails %s: Paar und Energiekosten", async (finanzen) => {
     const { el } = await mitRecht(finanzen, HYBRID, mitEnergie(hybridKennzahlen()));
-    expect(ohneZusatz(text(el))).toContain("2,5 L + ≈ 10,0 kWh/100 km");
+    expect(ohneZusatz(text(el))).toContain("2,5 L + 10,0 kWh/100 km");
     expect(text(el).split("Kraftstoffverbrauch"), "nur noch die Überschrift des Diagramms").toHaveLength(2);
     expect(text(el).includes("Energiekosten")).toBe(finanzen);
     expect(ohneZusatz(text(el)).includes("5,85 €/100 km")).toBe(finanzen);
@@ -1238,38 +1240,38 @@ describe("Stromwerte in der Detailansicht", () => {
 
 /** Zeilen der Karte „Jahre im Überblick“ als Text je Zelle; die erste Zeile nennt die Jahre. */
 function jahresTabelle(el) {
-  const tabelle = suche(el, "table").find((t) => t.textContent.includes("Gefahrene km"));
+  const tabelle = suche(el, "table").find((t) => t.textContent.includes("Kosten gesamt") && /20\d\d/.test(t.textContent));
   if (!tabelle) return null;
   return [...tabelle.querySelectorAll("tr")].map((tr) =>
     [...tr.querySelectorAll("th, td")].map((z) => z.textContent.replace(/\s+/g, " ").trim()),
   );
 }
 const zeilenNamen = (t) => t.slice(1).map((z) => z[0]);
-const zeile = (t, anfang) => t.find((z) => z[0].startsWith(anfang))?.slice(1);
+const zeile = (t, name) => t.find((z) => z[0] === name)?.slice(1);
 const jahresSpalten = (t) => t[0].filter((z) => /20\d\d/.test(z));
 const jahreSeite = async (eintraege, rest = {}, k) => (await detail({ ...rest, k, antworten: { kalenderjahre: { eintraege } } })).el;
-const KOSTENZEILEN = ["Energie, €", "Kosten gesamt, €", "Kosten, ct/km", "Kosten, €/Monat"];
+const KOSTENZEILEN = ["Energiekosten", "Kosten gesamt", "Kosten pro km", "Kosten pro Monat"];
 
 describe("Jahre im Überblick", () => {
   it.each([
-    ["Benziner", {}, {}, undefined, [["Verbrauch, L/100 km", "6,6"]]],
-    ["CNG", { kraftstoffart: "cng" }, { real_l_100km: 4.2 }, undefined, [["Verbrauch, kg/100 km", "4,2"]]],
-    ["Elektro", ELEKTRISCH, { real_l_100km: null, real_kwh_100km: 19.5, geladen_wh: 2000000 }, elektroKennzahlen(), [["Verbrauch, kWh/100 km", "19,5"]]],
-    ["Plug-in-Hybrid", HYBRID, { geladen_wh: 1000000, mix: { km: 9000, menge_ml: 230000, wh: 900000, l_100km: 2.5, kwh_100km: 10.4, ladestand_beruecksichtigt: true } }, hybridKennzahlen(), [["Kraftstoff, L/100 km", "2,5"], ["Strom, kWh/100 km", "10,4"]]],
-  ])("test_p08 %s: Verbrauch in der Einheit des Antriebs, darunter die Kosten", async (_n, fz, werte, k, verbrauch) => {
+    ["Benziner", {}, {}, undefined, [["Verbrauch", "6,6 L/100 km"]]],
+    ["CNG", { kraftstoffart: "cng" }, { real_l_100km: 4.2 }, undefined, [["Verbrauch", "4,2 kg/100 km"]]],
+    ["Elektro", ELEKTRISCH, { real_l_100km: null, real_kwh_100km: 19.5, geladen_wh: 2000000 }, elektroKennzahlen(), [["Verbrauch", "19,5 kWh/100 km"]]],
+    ["Plug-in-Hybrid", HYBRID, { geladen_wh: 1000000, mix: { km: 9000, menge_ml: 230000, wh: 900000, l_100km: 2.5, kwh_100km: 10.4, ladestand_beruecksichtigt: true } }, hybridKennzahlen(), [["Kraftstoff", "2,5 L/100 km"], ["Strom", "10,4 kWh/100 km"]]],
+  ])("test_p08 test_p12 %s: Einheit steht an jedem Wert, nicht in der Zeilenbeschriftung", async (_n, fz, werte, k, verbrauch) => {
     const el = await jahreSeite(jahreswerte(2, werte), { fahrzeuge: [benziner(1, fz)] }, k);
     const t = jahresTabelle(el);
-    expect(zeilenNamen(t).map((n) => n.replace(/\s*≈\s*/g, ""))).toEqual(["Gefahrene km", ...verbrauch.map(([n]) => n), ...KOSTENZEILEN]);
+    expect(zeilenNamen(t)).toEqual(["Gefahren", ...verbrauch.map(([n]) => n), ...KOSTENZEILEN]);
     for (const [name, wert] of verbrauch) {
-      const z = t.find((r) => r[0].replace(/\s*≈\s*/g, "") === name);
+      const z = t.find((r) => r[0] === name);
       expect(z.slice(1).every((v) => v.includes(wert))).toBe(true);
     }
-    expect(t.flat().join(" ").includes("≈")).toBe(_n === "Plug-in-Hybrid");
-    expect(zeile(t, "Gefahrene km")[0]).toContain("10.000");
-    expect(zeile(t, "Energie, €")[0]).toContain("1.000");
-    expect(zeile(t, "Kosten gesamt, €")).toEqual([expect.stringContaining("4.800"), expect.stringContaining("4.810")]);
-    expect(zeile(t, "Kosten, ct/km")[0]).toContain("48");
-    expect(zeile(t, "Kosten, €/Monat")[0]).toContain("400");
+    expect(t.flat().join(" ")).not.toContain("≈");
+    expect(zeile(t, "Gefahren")[0]).toContain("10.000 km");
+    expect(zeile(t, "Energiekosten")[0]).toMatch(/1\.000(,00)? €/);
+    expect(zeile(t, "Kosten gesamt")).toEqual([expect.stringMatching(/4\.800(,00)? €/), expect.stringMatching(/4\.810(,00)? €/)]);
+    expect(zeile(t, "Kosten pro km")[0]).toMatch(/48(,\d)? ct/);
+    expect(zeile(t, "Kosten pro Monat")[0]).toMatch(/400(,00)? €/);
   });
 
   it("test_p08 ohne Finanzdetails nur Gefahrene km und Verbrauch", async () => {

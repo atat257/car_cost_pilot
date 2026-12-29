@@ -27,6 +27,7 @@ import {
   waehle,
 } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
+import { abgelehnt, FAELLE, pruefeMeldung } from "./hilfen-kilometer.js";
 
 beforeEach(() => {
   vorbereiten();
@@ -868,5 +869,22 @@ describe("Verbindung beim Speichern verloren (J4)", () => {
     const { el, aufrufe } = await bereit();
     await sende(el, aufrufe);
     expect(alsText(schreibt(aufrufe))).not.toMatch(/status|regel_id|regel_faellig_am/);
+  });
+});
+
+describe("Tankung: Kilometerstand passt nicht zum Datum", () => {
+  it.each(FAELLE)("test_p4_neue Tankung: Meldung „waren es %s“ (%s) am Feld", async (wort, art, rahmenAntwort) => {
+    const { el, aufrufe } = await bereit({ antworten: abgelehnt("tankung_speichern", rahmenAntwort) });
+    await sende(el, aufrufe, { ...GUELTIG, km: "900" });
+    expect(feld(el, "Menge").value).toBe("40");
+    await pruefeMeldung(el, aufrufe, { wort, art, km: "900" });
+  });
+
+  it("test_p4_ohne passende Antwort steht die allgemeine Meldung am Feld", async () => {
+    const { el, aufrufe } = await bereit({ antworten: abgelehnt("tankung_speichern", { unten: null, oben: null }) });
+    await sende(el, aufrufe, { ...GUELTIG, km: "900" });
+    expect(fehlertext(feld(el, "Kilometerstand"))).toContain("Der Kilometerstand passt nicht zum Datum.");
+    expect(tiefsterFokus()).toBe(feld(el, "Kilometerstand"));
+    expect(feld(el, "Kilometerstand").value).toBe("900");
   });
 });

@@ -2,7 +2,7 @@
 // erreicht, Felder über ihre Beschriftung, Schaltflächen über ihren Text.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode, energieEintrag } from "./hilfen.js";
-import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, umschalten, ungueltig } from "./hilfen-erfassung.js";
+import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, tiefsterFokus, umschalten, ungueltig } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { ELEKTRISCH, HYBRID } from "./hilfen-fahrzeuge.js";
 
@@ -565,9 +565,37 @@ describe("Ladevorgang: Akkukapazität und Kilometerstand", () => {
     expect(feld(el, "Kilometerstand").value).toBe("12500");
     expect(feld(el, "Menge").value).toBe("12");
     expect(feld(el, "Kommentar").value).toBe("Wallbox");
+    expect(tiefsterFokus()).toBe(feld(el, "Kilometerstand"));
     setze(el, "Kilometerstand", "13100");
     await ruhe(4);
     expect(text(el)).not.toContain(`waren es ${wort}`);
+  });
+
+  it("test_p4_Bearbeiten nennt den eigenen Ladevorgang bei der Frage nach dem Rahmen", async () => {
+    const eintraege = [{ id: "l0", fahrzeug_id: "f1", start: "2026-11-05T10:00:00+01:00", km: 1000, wh_gemessen: 30000, betrag_cent: 900, soc_vor: null, soc_nach: null, anzeige_verbrauch: null, anzeige_ab_laden: null, anzeige_reset_km: null, erstellt_von: "u1", tags: [] }];
+    const { el, aufrufe } = await rahmen({
+      route: adr("tankungen"),
+      rechte: RECHTE.beides,
+      fahrzeuge: [benziner(1, ELEKTRISCH)],
+      antworten: {
+        ladungen: { eintraege },
+        ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+        km_rahmen: { unten: beleg("ladung"), oben: null },
+      },
+      warteAuf: "Testwagen 1",
+    });
+    await ruhe(8);
+    energieEintrag(el).click();
+    await ruhe(6);
+    knopf(el, "Bearbeiten").click();
+    await ruhe(8);
+    setze(el, "Kilometerstand", "900");
+    await ruhe(4);
+    knopf(el, "Speichern").click();
+    await ruhe(10);
+    expect(aufrufeVon(aufrufe, "km_rahmen")).toMatchObject([{ fahrzeug_id: "f1", tabelle: "ladung", eintrag_id: eintraege[0].id }]);
+    expect(text(el)).toContain("waren es schon 13.000 km");
+    expect(tiefsterFokus()).toBe(feld(el, "Kilometerstand"));
   });
 
   it("test_p4_ohne Antwort von km_rahmen steht die allgemeine Meldung", async () => {

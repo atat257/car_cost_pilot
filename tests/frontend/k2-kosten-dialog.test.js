@@ -1,9 +1,10 @@
 // Dialog „Neuer Kostenposten“: Fahrzeugwahl und „Regelmäßig wiederholen“. Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aufraeumen, aufrufeVon, RECHTE, suche, text } from "./hilfen.js";
-import { benziner, feld, istAn, knopf, ruhe, schalter, setze, uhr, uhrZurueck, umschalten } from "./hilfen-erfassung.js";
+import { benziner, feld, istAn, knopf, ruhe, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { kategorieWaehlen, kostenOeffnen, posten, positionTaste } from "./hilfen-kosten.js";
 import { kostenDialog, vorbereiten } from "./hilfen-ap7b.js";
+import { abgelehnt, FAELLE, pruefeMeldung } from "./hilfen-kilometer.js";
 
 const WIEDERHOLEN = "Regelmäßig wiederholen";
 const REGELFELDER = ["Rhythmus", "Fälligkeitstag", "Ende", "Modus"];
@@ -227,4 +228,131 @@ describe("Kostendialog: Regelmäßig wiederholen", () => {
       expect(aufrufe.filter((a) => /\/kostenposten_(?!vorschlaege)/.test(a.type))).toEqual([]);
     },
   );
+});
+
+async function bearbeiten(zeile, optionen = {}) {
+  const r = await kostenOeffnen({ zeilen: [zeile], rechte: RECHTE.admin, ...optionen });
+  suche(r.el, "td").find((z) => z.textContent.includes("Posten 1")).click();
+  await ruhe(8);
+  knopf(r.el, "Bearbeiten").click();
+  await ruhe(8);
+  return r;
+}
+
+describe("Kostenposten: Kilometerstand passt nicht zum Datum", () => {
+  it.each(FAELLE.slice(0, 2))("test_p4_neuer Posten: Meldung „waren es %s“ (%s) am Feld", async (wort, art, rahmenAntwort) => {
+    const { el, aufrufe } = await kostenDialog({ rechte: RECHTE.admin, antworten: abgelehnt("kostenposten_speichern", rahmenAntwort) });
+    await ausfuellen(el, { kategorie: "wartung" });
+    setze(el, "Kilometerstand", "900");
+    await speichern(el);
+    expect(feld(el, "Bezeichnung").value).toBe("Beitrag Beispiel");
+    await pruefeMeldung(el, aufrufe, { wort, art, km: "900" });
+  });
+
+  it.each(FAELLE.slice(0, 2))("test_p4_Posten bearbeiten: Meldung „waren es %s“ (%s), eigener Eintrag genannt", async (wort, art, rahmenAntwort) => {
+    const { el, aufrufe } = await bearbeiten(posten(1, { kategorie: "wartung", km: 800 }), {
+      antworten: abgelehnt("kostenposten_speichern", rahmenAntwort),
+    });
+    setze(el, "Kilometerstand", "900");
+    await speichern(el);
+    await pruefeMeldung(el, aufrufe, { wort, art, km: "900", gesendet: { tabelle: "kostenposten", eintrag_id: "k1" } });
+  });
+});
+
+const NAECHSTE = "Nächste Fälligkeit";
+const ZU_FRUEH = "Muss nach dem Datum dieses Postens liegen.";
+const SOFORT = "Bis heute fällige Termine werden sofort gebucht.";
+
+async function waehleRhythmus(el, name) {
+  const c = feld(el, "Rhythmus");
+  if (c?.tagName === "SELECT") {
+    const option = [...c.options].find((o) => o.textContent.trim() === name);
+    expect(option, `Rhythmus ${name}`).toBeDefined();
+    c.value = option.value;
+    c.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    c.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+  } else if (c && c.type !== "radio") {
+    await waehle(el, "Rhythmus", name);
+  } else {
+    knopf(el, name).click();
+  }
+  await ruhe(3);
+}
+
+async function eingeben(el, name, wert) {
+  setze(el, name, wert);
+  await ruhe(3);
+}
+
+/** Öffnet den Posten zum Bearbeiten und schaltet die Wiederholung ein. */
+async function regelZumPosten(datum, optionen) {
+  uhr("2026-12-29T10:00:00Z");
+  const r = await bearbeiten(posten(1, { datum, bezeichnung: "Posten 1" }), optionen);
+  await einschalten(r.el);
+  return r;
+}
+
+describe("Regel aus einem vorhandenen Posten", () => {
+  it.each([
+    ["2026-01-15", "jährlich", undefined, "2027-01-15"],
+    ["2026-10-31", "monatlich", undefined, "2026-12-31"],
+    ["2025-11-30", "vierteljährlich", undefined, "2027-02-28"],
+    ["2026-12-29", "monatlich", undefined, "2027-01-29"],
+    ["2027-01-05", "monatlich", undefined, "2027-02-05"],
+    ["2024-02-29", "jährlich", undefined, "2027-02-28"],
+    ["2026-12-15", "monatlich", "1", "2027-01-01"],
+  ])("test_p6_Vorbelegung %s %s (Tag %s) ergibt %s", async (datum, rhythmus, tag, erwartet) => {
+    const { el } = await regelZumPosten(datum);
+    await waehleRhythmus(el, rhythmus);
+    if (tag) await eingeben(el, "Fälligkeitstag", tag);
+    expect(feld(el, "Erste Fälligkeit")).toBeUndefined();
+    expect(feld(el, NAECHSTE).value).toBe(erwartet);
+    expect(text(el)).toContain("Dieser Posten bleibt bestehen");
+    for (const name of ["Datum", "Bezeichnung", "Betrag", "Kilometerstand"]) expect(sichtbaresFeld(el, name), name).toBe(true);
+  });
+
+  it("test_p6_ein von Hand geändertes Datum bleibt stehen", async () => {
+    const { el } = await regelZumPosten("2026-01-15");
+    await eingeben(el, NAECHSTE, "2027-03-03");
+    await waehleRhythmus(el, "vierteljährlich");
+    await eingeben(el, "Fälligkeitstag", "9");
+    await eingeben(el, "Datum", "2026-02-20");
+    expect(feld(el, NAECHSTE).value).toBe("2027-03-03");
+  });
+
+  it("test_p6_Datum nicht nach dem Posten wird am Feld gemeldet, nichts wird gesendet", async () => {
+    const { el, aufrufe } = await regelZumPosten("2026-01-15");
+    await eingeben(el, NAECHSTE, "2026-01-15");
+    await speichern(el);
+    expect(text(el)).toContain(ZU_FRUEH);
+    expect(aufrufeVon(aufrufe, "kostenposten_speichern")).toHaveLength(0);
+  });
+
+  it("test_p6_Hinweis bei fälligem Datum, genau ein Befehl mit Posten und Regel", async () => {
+    const { el, aufrufe } = await regelZumPosten("2026-01-15", { antworten: { kostenposten_speichern: { id: "k1", gebucht: 2 } } });
+    await waehleRhythmus(el, "monatlich");
+    expect(text(el)).not.toContain(SOFORT);
+    await eingeben(el, NAECHSTE, "2026-12-29");
+    expect(text(el)).toContain(SOFORT);
+    await speichern(el);
+    const gesendet = aufrufeVon(aufrufe, "kostenposten_speichern");
+    expect(gesendet).toHaveLength(1);
+    expect(gesendet[0]).toMatchObject({ eintrag_id: "k1", regel: { start: "2026-12-29", intervall_monate: 1 } });
+    expect(gesendet[0].regel).not.toHaveProperty("fahrzeug_id");
+    expect(gesendet[0].regel).not.toHaveProperty("erzeugt_bis");
+    expect(aufrufeVon(aufrufe, "regel_speichern")).toHaveLength(0);
+    expect(text(el)).toContain("Regel angelegt, 2 Posten gebucht");
+  });
+
+  it("test_p6_ein Posten aus einer Regel hat keinen Schalter, sondern den Hinweis", async () => {
+    const { el } = await bearbeiten(posten(1, { regel_id: "r1" }));
+    expect(schalter(el, WIEDERHOLEN)).toBeUndefined();
+    expect(text(el)).toContain("Wird von einer Regel gebucht. Rhythmus und Betrag stehen unter Einstellungen → Regeln.");
+  });
+
+  it("test_p6_ohne Verwaltungsrecht gibt es den Schalter beim Bearbeiten nicht", async () => {
+    const { el } = await bearbeiten(posten(1), { rechte: RECHTE.beides });
+    expect(feld(el, "Bezeichnung")?.value).toBe("Posten 1");
+    expect(schalter(el, WIEDERHOLEN)).toBeUndefined();
+  });
 });

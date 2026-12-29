@@ -20,6 +20,7 @@ import {
   tippeUndVerlasse,
   waehle,
 } from "./hilfen-erfassung.js";
+import { abgelehnt, FAELLE, pruefeMeldung } from "./hilfen-kilometer.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
 beforeEach(() => {
@@ -165,12 +166,12 @@ describe("Liste", () => {
     const mitTeil = zellen.find((z) => z.join(" ").includes("Teilbetankung"));
     const ohne = zellen.find((z) => !z.join(" ").includes("Teilbetankung"));
     expect(spalte("bordcomputer")).toBeGreaterThan(-1);
-    expect(spalte("l/100")).toBeGreaterThan(-1);
+    expect(spalte("verbrauch")).toBeGreaterThan(-1);
     expect(mitTeil[spalte("bordcomputer")]).toContain("7,5");
     expect(mitTeil[spalte("bordcomputer")]).toContain("0,15");
     expect(mitTeil.join(" ")).toMatch(/Teilbetankung,?\s*60\s*%/);
     expect(ohne.join(" ")).not.toContain("Teilbetankung");
-    expect(ohne[spalte("l/100")]).toBe("–");
+    expect(ohne[spalte("verbrauch")]).toBe("–");
     expect(ohne[spalte("bordcomputer")]).toBe("–");
   });
 
@@ -679,7 +680,7 @@ describe("Verbrauch aus dem Füllstand und ausgeschlossene Zwischenstücke", () 
 
   it("test_p04_naeherung_in_der_liste_mit_zeichen_titel_und_text_fuer_screenreader", async () => {
     const { el } = await liste([eintrag()], { zeilen: [zeile({ l_100km: "6.40", aus_fuellstand: true })], fahrzeuge: mitTank });
-    expect(text(el)).toContain("≈ 6,40 L/100 km");
+    expect(text(el)).toContain("6,40 L/100 km");
     const erklaert = suche(el, "span").filter((s) => s.getAttribute("title") === "aus Füllstand berechnet");
     expect(erklaert.length).toBeGreaterThan(0);
     expect(erklaert[0].textContent).toContain("aus Füllstand berechnet");
@@ -708,7 +709,7 @@ describe("Verbrauch aus dem Füllstand und ausgeschlossene Zwischenstücke", () 
     const { el } = await liste([eintrag()], { zeilen: [zeile({ l_100km: "6.40", aus_fuellstand: true })], fahrzeuge: mitTank });
     await oeffneEintrag(el, 0);
     const [dialog] = suche(el, "ccp-dialog");
-    expect(text(dialog)).toContain("≈ 6,40 L/100 km");
+    expect(text(dialog)).toContain("6,40 L/100 km");
     expect(text(dialog)).toContain("aus Füllstand berechnet");
   });
 });
@@ -954,7 +955,7 @@ describe("Energie mit Ladevorgängen", () => {
         l3: { ausgeschlossen: "energie_nicht_positiv" },
       },
     });
-    const i = spalte(el, "kwh/100");
+    const i = spalte(el, "verbrauch");
     expect(i).toBeGreaterThan(-1);
     expect(zeileMit(el, "Marke1")[i]).toContain("19,5");
     expect(zeileMit(el, "Marke2")[i]).toContain("Kilometerstand unplausibel");
@@ -966,7 +967,7 @@ describe("Energie mit Ladevorgängen", () => {
     const { el } = await beide(eine(), [ladung(2)], { zeilen: [ruecklauf({ tankung_id: "t1", nummer: 1, gefahren: 411, l_100km: "7.20" })] });
     const geladen = zeileMit(el, "Urlaub");
     const getankt = zeileMit(el, "SORTE-TANK");
-    expect(geladen[spalte(el, "l/100")]).toBe("–");
+    expect(geladen[spalte(el, "verbrauch")]).toBe("–");
     expect(geladen.join(" ")).toMatch(/\+\s*300\s*km/);
     expect(getankt.join(" ")).toMatch(/\+\s*411\s*km/);
   });
@@ -1039,5 +1040,17 @@ describe("Energie mit Ladevorgängen", () => {
     const { el } = await oeffnen([ladung(1, { soc_vor: 11, soc_nach: 80 })], { narrow: true });
     const eintrag = suche(el, '[role="button"]').find((k) => k.textContent.includes("Urlaub"));
     expect(eintrag.textContent.replace(/\s+/g, " ")).toContain("AC, 11 % – 80 %");
+  });
+});
+
+describe("Tankung bearbeiten: Kilometerstand passt nicht zum Datum", () => {
+  it("test_p4_der eigene Eintrag wird bei der Frage nach dem Rahmen genannt", async () => {
+    const [wort, art, rahmenAntwort] = FAELLE[1];
+    const r = await liste([tankung(1)], { antworten: abgelehnt("tankung_speichern", rahmenAntwort) });
+    await oeffneEintrag(r.el, 0);
+    await klick(tasten(r.el, "Bearbeiten")[0]);
+    setze(r.el, "Kilometerstand", "1500");
+    await klick(speicherKnopf(r.el));
+    await pruefeMeldung(r.el, r.aufrufe, { wort, art, km: "1500", gesendet: { tabelle: "tankung", eintrag_id: "t1" } });
   });
 });
