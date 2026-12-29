@@ -179,6 +179,7 @@ describe("Foto", () => {
     });
     await oeffneZeile(r.el, "Testwagen 1");
     await waehleDatei(r.el, typ);
+    await druecke(r.el, "Übernehmen");
     return { ...r, ...flaeche };
   };
 
@@ -194,12 +195,6 @@ describe("Foto", () => {
     const { el, qualitaeten } = await mitFoto("image/jpeg", () => 900 * 1024);
     expect(Math.min(...qualitaeten)).toBeCloseTo(0.5);
     expect(text(el)).toMatch(/zu groß/i);
-  });
-
-  it("test_p28 ein abgelehnter Typ wird am Feld gemeldet", async () => {
-    const { el, qualitaeten } = await mitFoto("image/gif", () => 1024);
-    expect(qualitaeten).toHaveLength(0);
-    expect(text(el)).toMatch(/JPEG|Format|Dateityp/);
   });
 
   it("test_p28 scheitert nur das Foto, bleibt der Dialog mit Grund offen", async () => {
@@ -729,6 +724,7 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue(BILD);
     const { el, aufrufe } = await bearbeiten({});
     await waehle_(el, new File(["x"], "bild", { type: "image/jpeg" }));
+    await druecke(el, "Übernehmen");
     await druecke(el, "Foto entfernen");
     expect(knopf(el, "Foto entfernen")).toBeFalsy();
     await druecke(el, "Speichern");
@@ -737,7 +733,7 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
 
   it.each([
     ["größer als 20 MB", { type: "image/jpeg", size: 21 * 1024 * 1024 }, "höchstens 20 MB"],
-    ["nicht lesbar", { type: "image/png", size: 10 }, "Format geht nicht"],
+    ["nicht lesbar", { type: "image/png", size: 10 }, "Dieses Bild kann der Browser nicht lesen. Es gehen JPEG, PNG, WebP, AVIF, GIF und BMP."],
   ])("test_p28 Quelle %s wird am Feld gemeldet", async (_n, { type, size }, meldung) => {
     vi.stubGlobal("createImageBitmap", vi.fn(async () => Promise.reject(new Error("kaputt"))));
     const { el, aufrufe } = await bearbeiten({});
@@ -746,6 +742,304 @@ describe("Foto: vorhandenes und entferntes Bild", () => {
     await waehle_(el, datei);
     expect(text(el)).toContain(meldung);
     expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+});
+
+describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
+  const HEIC = "Das Foto ist im Format HEIC (auch bei der Endung „.jpg“ möglich), das dieser Browser nicht lesen kann. Bitte am Handy als JPEG speichern oder ein Bildschirmfoto davon wählen.";
+  const ART = "Dieses Bild kann der Browser nicht lesen. Es gehen JPEG, PNG, WebP, AVIF, GIF und BMP.";
+  const KLEIN = "Das Bild ist zu klein (mindestens 64 × 64 Bildpunkte).";
+  const kopf = (marke) => [0, 0, 0, 24, ...Buffer.from(`ftyp${marke}`), 0, 0, 0, 0];
+
+  /** Ausgabe der Zeichenfläche; die Größe des Ergebnisses ist je Fall wählbar. */
+  function zeichne(bytes = () => 100) {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ fillRect() {}, drawImage() {}, set fillStyle(_w) {} });
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation((typ) => `data:${typ};base64,${Buffer.alloc(bytes()).toString("base64")}`);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((fertig, typ) => fertig(new Blob([new Uint8Array(bytes())], { type: typ })));
+  }
+
+  /** Lesen des Bildes: `masse` null heißt, der Browser kann die Datei nicht lesen. */
+  function leser(masse = { width: 1600, height: 900 }) {
+    const zustand = { masse, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => {
+      if (!zustand.masse) throw new Error("nicht lesbar");
+      return { ...zustand.masse, close: zustand.close };
+    }));
+    return zustand;
+  }
+
+  async function bearbeiten(bilder = {}, antworten = {}) {
+    const r = await verwaltung("fahrzeuge", {
+      antworten: { fahrzeugbilder_klein: { bilder }, fahrzeug_speichern: { id: "f1" }, fahrzeugbild_speichern: {}, fahrzeugbild_loeschen: {}, ...antworten },
+    });
+    await oeffneZeile(r.el, "Testwagen 1");
+    return r;
+  }
+
+  async function datei(el, { bytes = [1, 2, 3], name = "foto.jpg", groesse } = {}) {
+    const eingabe = suche(el, "input[type=file]")[0];
+    const f = new File([new Uint8Array(bytes)], name, { type: "image/jpeg" });
+    if (groesse) Object.defineProperty(f, "size", { value: groesse });
+    Object.defineProperty(eingabe, "files", { configurable: true, value: [f] });
+    sende(eingabe, "change");
+    await ruhe(25);
+  }
+
+  const flaechen = (el) => suche(el, '[aria-label="Ausschnitt wählen"]');
+  const bildbefehle = (aufrufe) => aufrufe.filter((a) => /fahrzeugbild_(speichern|loeschen)$/.test(a.type));
+
+  it("test_p5_waehlen_zuschneiden_uebernehmen_speichert_das_foto_genau_einmal", async () => {
+    zeichne();
+    const bild = leser();
+    const { el, aufrufe } = await bearbeiten();
+    expect(suche(el, "input[type=file]")[0].getAttribute("accept")).toBe("image/*,.heic,.heif");
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    expect(flaechen(el)).toHaveLength(0);
+    expect(bild.close).toHaveBeenCalled();
+    expect(suche(el, "img").some((i) => i.getAttribute("src")?.startsWith("data:image/jpeg"))).toBe(true);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe)).toHaveLength(1);
+    expect(bildbefehle(aufrufe)[0]).toMatchObject({ type: "car_cost_pilot/fahrzeugbild_speichern", fahrzeug_id: "f1" });
+    for (const feldname of ["klein", "gross"]) expect(bildbefehle(aufrufe)[0][feldname]).toMatch(/^[A-Za-z0-9+/]+=*$/);
+  });
+
+  it.each(["Abbrechen", "Schließen-Symbol", "Esc"])("test_p5_%s_laesst_foto_und_formular_unveraendert", async (weg) => {
+    zeichne();
+    const bild = leser();
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el);
+    const zuschnitt = suche(el, "ccp-foto-zuschnitt")[0];
+    if (weg === "Abbrechen") knopf(zuschnitt, "Abbrechen").click();
+    else if (weg === "Esc") suche(zuschnitt, "dialog")[0].dispatchEvent(new Event("cancel", { cancelable: true }));
+    else suche(zuschnitt, "button").find((b) => b.getAttribute("aria-label") === "Schließen").click();
+    await ruhe(8);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(bild.close).toHaveBeenCalled();
+    expect(knopf(el, "Foto entfernen")).toBeFalsy();
+    expect(knopf(el, "Ausschnitt ändern")).toBeFalsy();
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  it.each([
+    ["quelle", { datei: { groesse: 21 * 1024 * 1024 } }, "höchstens 20 MB"],
+    ["heic", { masse: null, datei: { bytes: kopf("heic") } }, HEIC],
+    ["art", { masse: null }, ART],
+    ["klein", { masse: { width: 63, height: 200 } }, KLEIN],
+    ["zu_gross", { bytes: 900 * 1024 }, "zu groß"],
+  ])("test_p5_meldung_%s_steht_am_feld_und_verschwindet_beim_naechsten_versuch", async (_n, fall, meldung) => {
+    let groesse = fall.bytes ?? 100;
+    zeichne(() => groesse);
+    const bild = leser(fall.masse === undefined ? { width: 1600, height: 900 } : fall.masse);
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el, fall.datei);
+    if (fall.bytes) await druecke(el, "Übernehmen");
+    expect(text(el)).toContain(meldung);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+    groesse = 100;
+    bild.masse = { width: 1600, height: 900 };
+    if (flaechen(el).length) await druecke(el, "Abbrechen");
+    await datei(el);
+    expect(text(el)).not.toContain(meldung);
+    expect(flaechen(el)).toHaveLength(1);
+  });
+
+  /**
+   * FIX-013: Die gewählte Datei lässt sich bei den ersten `fehlversuche` Zugriffen nicht lesen
+   * (Android-WebView, NotReadableError), auf welchem Weg auch immer gelesen wird.
+   */
+  async function waehleSchwerLesbare(fehlversuche, zwischendurch) {
+    zeichne();
+    let zugriffe = 0;
+    const eigene = new WeakSet();
+    const fehler = () => new DOMException("The requested file could not be read.", "NotReadableError");
+    const lesen = () => {
+      zugriffe += 1;
+      if (zugriffe <= fehlversuche) throw fehler();
+    };
+    const inhalt = new Uint8Array([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 1]);
+    const huelle = (blob, bytes) => {
+      eigene.add(blob);
+      return Object.defineProperties(blob, {
+        arrayBuffer: { value: async () => (lesen(), bytes.slice().buffer) },
+        text: { value: async () => (lesen(), new TextDecoder().decode(bytes)) },
+        stream: { value: () => (lesen(), new Response(bytes.slice()).body) },
+        slice: { value: (von, bis, art) => huelle(new Blob([bytes.slice(von, bis)], { type: art }), bytes.slice(von, bis)) },
+      });
+    };
+    for (const weg of ["readAsArrayBuffer", "readAsDataURL", "readAsText"]) {
+      const echt = FileReader.prototype[weg];
+      vi.spyOn(FileReader.prototype, weg).mockImplementation(function (blob, ...rest) {
+        try {
+          if (eigene.has(blob)) lesen();
+        } catch (e) {
+          Object.defineProperty(this, "error", { configurable: true, value: e });
+          queueMicrotask(() => {
+            this.dispatchEvent(new ProgressEvent("error"));
+            this.dispatchEvent(new ProgressEvent("loadend"));
+          });
+          return undefined;
+        }
+        return echt.call(this, blob, ...rest);
+      });
+    }
+    vi.stubGlobal("createImageBitmap", vi.fn(async (quelle) => {
+      if (eigene.has(quelle)) lesen();
+      return { width: 1080, height: 2400, close() {} };
+    }));
+
+    const r = await bearbeiten();
+    const vorher = text(r.el);
+    const eingabe = suche(r.el, "input[type=file]")[0];
+    const f = huelle(new File([inhalt], "foto.jpg", { type: "image/jpeg" }), inhalt);
+    Object.defineProperty(eingabe, "files", { configurable: true, value: [f] });
+    // Wartezeiten zwischen zwei Leseversuchen laufen im Zeitraffer ab (bis 30 s).
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
+    try {
+      sende(eingabe, "change");
+      zwischendurch?.(eingabe);
+      for (let i = 0; i < 60; i += 1) await vi.advanceTimersByTimeAsync(500);
+    } finally {
+      vi.useRealTimers();
+    }
+    await ruhe(25);
+    return { ...r, vorher };
+  }
+
+  it("FIX-013 voruebergehend nicht lesbare Datei: der Ausschnitt-Dialog erscheint beim ersten Versuch", async () => {
+    const { el } = await waehleSchwerLesbare(3);
+    expect(flaechen(el), text(el)).toHaveLength(1);
+    for (const meldung of [ART, HEIC]) expect(text(el)).not.toContain(meldung);
+  });
+
+  it("FIX-013 dauerhaft nicht lesbare Datei: Meldung am Fotofeld, die nicht das Format beschuldigt", async () => {
+    const { el, aufrufe, vorher } = await waehleSchwerLesbare(Infinity);
+    const meldung = /(Foto|Bild|Datei)[^.]*(lesen|gelesen|laden|geladen|öffnen|geöffnet)/i;
+    expect(flaechen(el)).toHaveLength(0);
+    expect(vorher).not.toMatch(meldung);
+    expect(text(el)).toMatch(meldung);
+    for (const falsch of [ART, HEIC, KLEIN, "Es gehen JPEG"]) expect(text(el)).not.toContain(falsch);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  it("FIX-013 ueberholte Wahl: scheitert die erste Datei erst nach einer neuen Wahl, bleibt der neue Ausschnitt ohne Meldung", async () => {
+    const neu = new File([new Uint8Array([255, 216, 255, 224])], "zweites.jpg", { type: "image/jpeg" });
+    const { el } = await waehleSchwerLesbare(Infinity, (eingabe) => {
+      Object.defineProperty(eingabe, "files", { configurable: true, value: [neu] });
+      sende(eingabe, "change");
+    });
+    expect(flaechen(el), text(el)).toHaveLength(1);
+    expect(text(el)).not.toContain("nicht lesen");
+  });
+
+  it("FIX-013 unerwarteter Fehler beim Auswerten: die Lese-Meldung steht am Fotofeld", async () => {
+    zeichne();
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => {
+      vi.spyOn(Blob.prototype, "slice").mockImplementation(() => {
+        throw new DOMException("The requested file could not be read.", "NotReadableError");
+      });
+      throw new Error("decode");
+    }));
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(text(el)).toContain("ließ sich nicht lesen");
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  /*
+   * FIX-013: Bei reinen Bildtypen öffnet Chrome ab Android 13 den System-Fotowähler, dessen Dateien
+   * nicht lesbar sein können. Ein zusätzlicher Nicht-Bildtyp führt zur normalen Dateiauswahl.
+   */
+  const BILDTYPEN = "image/*,.heic,.heif".split(",");
+  it.each([
+    ["Android Chrome", "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", ["application/x-ccp-foto"]],
+    ["Android Companion App", "Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Home Assistant/2026.12.1", ["application/x-ccp-foto"]],
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", []],
+    ["Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36", []],
+  ])("FIX-013 Dateiauswahl fuer das Fahrzeugfoto unter %s", async (_name, kennung, zusatz) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(kennung);
+    const { el } = await bearbeiten();
+    const accept = suche(el, "input[type=file]")[0].getAttribute("accept");
+    expect(accept.split(",").map((t) => t.trim()).sort()).toEqual([...BILDTYPEN, ...zusatz].sort());
+  });
+
+  it("test_p5_ausschnitt_aendern_nutzt_die_gewaehlte_datei_ohne_befehl", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD });
+    await datei(el);
+    await druecke(el, "Übernehmen");
+    const vorher = aufrufe.length;
+    await druecke(el, "Ausschnitt ändern");
+    expect(flaechen(el)).toHaveLength(1);
+    expect(aufrufe.slice(vorher)).toEqual([]);
+  });
+
+  it("test_p5_ausschnitt_aendern_holt_das_gespeicherte_grosse_foto", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: { gross: BILD } });
+    const namen = suche(el, "button").map((b) => b.textContent.trim()).filter((n) => /^(Foto wählen|Ausschnitt ändern|Foto entfernen)$/.test(n));
+    expect(namen).toEqual(["Foto wählen", "Ausschnitt ändern", "Foto entfernen"]);
+    await druecke(el, "Ausschnitt ändern");
+    await ruhe(25);
+    expect(aufrufeVon(aufrufe, "fahrzeugbild")).toEqual([expect.objectContaining({ fahrzeug_id: "f1" })]);
+    expect(flaechen(el)).toHaveLength(1);
+    await druecke(el, "Übernehmen");
+    await druecke(el, "Speichern");
+    expect(bildbefehle(aufrufe).map((a) => a.type)).toEqual(["car_cost_pilot/fahrzeugbild_speichern"]);
+  });
+
+  it("test_p5_scheitert_der_abruf_des_fotos_steht_die_meldung_am_feld", async () => {
+    zeichne();
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: wirfFehler("unknown_error") });
+    const vorher = text(el);
+    await druecke(el, "Ausschnitt ändern");
+    expect(aufrufeVon(aufrufe, "fahrzeugbild")).toHaveLength(1);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(text(el)).not.toBe(vorher);
+    expect(feld(el, "Hersteller")).toBeTruthy();
+  });
+
+  it("test_p5_ein_spaeter_gelesenes_frueheres_bild_wird_nur_freigegeben", async () => {
+    zeichne();
+    const frueher = { width: 1600, height: 900, close: vi.fn() };
+    const spaeter = { width: 800, height: 600, close: vi.fn() };
+    let liefern;
+    vi.stubGlobal("createImageBitmap", vi.fn()
+      .mockImplementationOnce(() => new Promise((fertig) => (liefern = fertig)))
+      .mockImplementation(async () => spaeter));
+    const { el } = await bearbeiten();
+    await datei(el);
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(1);
+    liefern(frueher);
+    await ruhe(25);
+    expect(frueher.close).toHaveBeenCalled();
+    expect(spaeter.close).not.toHaveBeenCalled();
+    expect(flaechen(el)).toHaveLength(1);
+  });
+
+  it("test_p5_abruf_ohne_berechtigung_fragt_die_rechte_neu_ab", async () => {
+    leser();
+    const { el, aufrufe } = await bearbeiten({ f1: BILD }, { fahrzeugbild: wirfFehler("unauthorized") });
+    const vorher = aufrufeVon(aufrufe, "rechte").length;
+    await druecke(el, "Ausschnitt ändern");
+    await ruhe(10);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(aufrufeVon(aufrufe, "rechte").length).toBeGreaterThan(vorher);
+  });
+
+  it("test_p5_ohne_foto_und_nach_entfernen_gibt_es_ausschnitt_aendern_nicht", async () => {
+    const { el } = await bearbeiten({ f1: BILD });
+    expect(knopf(el, "Ausschnitt ändern")).toBeTruthy();
+    await druecke(el, "Foto entfernen");
+    expect(knopf(el, "Ausschnitt ändern")).toBeFalsy();
   });
 });
 

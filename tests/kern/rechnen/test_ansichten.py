@@ -508,6 +508,26 @@ def test_p2_nach_der_letzten_messung():
     assert z.km.fahrleistung_jahr is None
 
 
+@pytest.mark.parametrize("tag", ["2031-01-15", "2031-11-15"])
+def test_p3_zu_niedriger_stand_in_zeitraum_und_kalenderjahren(tag):
+    """Ohne Grenzen gleich `kennzahlen`; km und Fahrleistung wie ohne den Stand."""
+    ohne = fall_jahre()
+    beleg = posten(tag, "wartung", 500, km=1_500)
+    mit = daten(
+        ohne.besitze, ohne.tankungen, (*ohne.kostenposten, beleg), ohne.restwerte
+    )
+    z = _zr(mit)
+    k = kz.kennzahlen(mit, HEUTE_J)
+    assert _werte(z) == _werte(k)
+    assert z.km.fahrleistung_jahr == k.km.fahrleistung_jahr
+    assert k.km == kz.kennzahlen(ohne, HEUTE_J).km
+    assert [j.km for j in kz.kalenderjahre(mit, HEUTE_J)] == [3000, 5000, 0]
+
+    danach = _zr(mit, "2031-10-01", "2031-12-31")  # letzte Messung: 01.09.2031
+    assert danach.km.gefahren == 0
+    assert danach.km.fahrleistung_jahr is None
+
+
 def test_p2_beleg_nach_dem_besitzende_zaehlt_am_letzten_tag():
     daten_ = fall_verkauft()
 

@@ -42,7 +42,7 @@ export class FahrzeugDetail extends DialogeBasis {
       .kopfzeile { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
       .kopfzeile h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; }
       .verweise { display: flex; gap: 8px; }
-      .foto { width: 320px; max-width: 320px; height: auto; border-radius: 12px; }
+      .foto { width: 320px; flex: none; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
       :host([schmal]) .kopfblock { flex-direction: column; }
       :host([schmal]) .foto { order: -1; width: 100%; }
       :host([schmal]) .verweise { flex-basis: 100%; }

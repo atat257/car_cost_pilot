@@ -143,16 +143,6 @@ a.karte:hover { border-color: color-mix(in srgb, var(--ccp-text) 35%, transparen
 /* Am Handy bricht die Titelzeile um, statt Inhalte abzuschneiden. */
 :host([schmal]) .titelzeile { flex-wrap: wrap; }
 .kennzeichen { margin-top: 2px; font-weight: 500; font-variant-numeric: tabular-nums; }
-/* Foto: rechts oben auf der Kachel oder blass im Hintergrund der ganzen Kachel */
-img.foto, .leerfoto { width: 128px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; flex: none; }
-.fahrzeug .titelzeile { flex-wrap: nowrap; }
-:host([schmal]) .fahrzeug img.foto { width: 112px; }
-.werkzeuge > img.foto { width: 72px; }
-.fahrzeug.hintergrund { position: relative; overflow: hidden; }
-.fahrzeug.hintergrund > * { position: relative; }
-.fahrzeug.hintergrund > img.foto { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; opacity: 0.16; }
-.feld.fotofeld { flex-direction: row; align-items: center; gap: 16px; }
-.leerfoto { display: grid; place-items: center; background: var(--ccp-ton); color: var(--ccp-leise); }
 .jekm { margin: 16px 0 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .jekm b { font-size: 36px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 .jekm small { font-size: 14px; }

@@ -461,6 +461,48 @@ describe("AB-53 Absenden per Eingabetaste", () => {
   });
 });
 
+describe("Ladung unter dem Stand bei der Übernahme", () => {
+  // benziner(1): Übernahme am 04.05.2020 mit 12.345 km.
+  const UEBERNAHME = "Der Kilometerstand liegt unter dem bei der Übernahme (12.345 km).";
+  const beleg = { id: "l0", fahrzeug_id: "f1", start: "2026-11-05T10:00:00+01:00", km: 1000, wh_gemessen: 30000, betrag_cent: 900, soc_vor: null, soc_nach: null, anzeige_verbrauch: null, anzeige_ab_laden: null, anzeige_reset_km: null, erstellt_von: "u1", tags: [] };
+
+  async function eingeben(km, { datum, eintraege = [] } = {}) {
+    const r = await erfassen(benziner(1, ELEKTRISCH), { ladungen: { eintraege }, ladung_speichern: { id: "l1" } });
+    await fuellen(r.el);
+    if (datum) {
+      setze(r.el, "Datum", datum);
+      setze(r.el, "Uhrzeit", "12:00");
+    }
+    setze(r.el, "Kilometerstand", km);
+    await ruhe(4);
+    return r;
+  }
+
+  it.each([
+    ["darunter", "12344", undefined, true],
+    ["gleich", "12345", undefined, false],
+    ["darunter am Tag der Übernahme", "100", "2020-05-04", true],
+    ["darunter vor der Übernahme", "100", "2020-05-03", false],
+  ])("test_p8_ladung_%s", async (_n, km, datum, erwartet) => {
+    const { el } = await eingeben(km, { datum });
+    expect(text(el).includes(UEBERNAHME)).toBe(erwartet);
+  });
+
+  it("test_p8_ladung_mit_frueherem_beleg_ohne_uebernahmehinweis", async () => {
+    const { el } = await eingeben("500", { eintraege: [beleg] });
+    expect(text(el)).not.toContain(UEBERNAHME);
+    expect(text(el)).toContain("Kilometerstand liegt unter dem des vorherigen Ladevorgangs.");
+  });
+
+  it("test_p8_ladung_der_uebernahmehinweis_sperrt_das_speichern_nicht", async () => {
+    const { el, aufrufe } = await eingeben("100");
+    expect(text(el)).toContain(UEBERNAHME);
+    speichernKnopf(el).click();
+    await ruhe(10);
+    expect(aufrufeVon(aufrufe, "ladung_speichern")[0].werte).toMatchObject({ km: 100 });
+  });
+});
+
 // AP7c-K2 B4: Ladeart ist eine Auswahl zwischen AC und DC.
 describe("Ladeart", () => {
   it.each(["AC", "DC"])("test_p16_gewaehlte_ladeart_%s_wird_gespeichert", async (art) => {

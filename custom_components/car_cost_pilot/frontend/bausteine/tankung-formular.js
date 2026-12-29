@@ -681,10 +681,14 @@ export class TankungFormular extends LitElement {
       const davor = alle.filter((e) => e.zeit < zeit).at(-1);
       const danach = alle.find((e) => e.zeit > zeit);
       const text = (name, e) => t[e.strom ? `${name}_ladung` : name];
+      const besitz = this.fahrzeug?.besitz;
       if (davor && werte.km < davor.km) {
         h.km = `${text("hinweis_km_unter", davor)} ${t.km_letzter.replace("{km}", zahl(davor.km, this.sprache))}`;
       } else if (danach && werte.km > danach.km) h.km = text("hinweis_km_ueber", danach);
       else if (davor) h.km = `${zahl(werte.km - davor.km, this.sprache)} ${t[davor.strom ? "km_seit_ladung" : "km_seit"]}`;
+      else if (werte.km < besitz?.km_beginn && this._w.datum >= besitz.beginn) {
+        h.km = t.hinweis_km_uebernahme.replace("{km}", zahl(besitz.km_beginn, this.sprache));
+      }
       if (this._elektro && werte.anzeige_verbrauch != null && this._resetVergessen(zeit, werte.km, Number(werte.anzeige_verbrauch))) {
         h.reset = t.reset_vergessen;
       }

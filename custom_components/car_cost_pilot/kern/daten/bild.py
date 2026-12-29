@@ -17,7 +17,7 @@ from .fehler import NICHT_VORHANDEN, NichtGefunden, UngueltigeDaten, regelversto
 
 MAX_KLEIN: Final = 61440
 MAX_GROSS: Final = 409600
-_SEITEN: Final = {"klein": (16, 320, MAX_KLEIN), "gross": (16, 960, MAX_GROSS)}
+_SEITEN: Final = {"klein": (16, 640, MAX_KLEIN), "gross": (16, 960, MAX_GROSS)}
 # SOF0, SOF1, SOF2
 _SOF = (0xC0, 0xC1, 0xC2)
 # DQT, DHT, DRI

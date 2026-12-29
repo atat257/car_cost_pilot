@@ -60,7 +60,9 @@ export class Vergleich extends AnsichtBasis {
       :host([schmal]) .haushaltkopf .zeitraum, :host([schmal]) .haushaltkopf .meldung { align-self: stretch; }
       .art { font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
       .art { display: block; }
-      @media (max-width: 1100px) { .rollt th, .rollt td { padding-left: 8px; padding-right: 8px; } }
+      /* Maß ist die Breite der Tabelle, nicht die des Fensters. */
+      .rollt { container-type: inline-size; }
+      @container (max-width: 1000px) { .rollt th, .rollt td { padding-left: 8px; padding-right: 8px; } }
       .fuss { margin: 8px 0 0; font-size: 12px; color: var(--ccp-leise); }
       .sortierknopf { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
       .fahrzeug { display: flex; align-items: center; gap: 8px; }
@@ -69,6 +71,11 @@ export class Vergleich extends AnsichtBasis {
       .fahrzeug .art { display: inline; margin-left: 8px; }
       .karte td .zahl, .karte .links .zahl { white-space: nowrap; }
       .karte td .zahl small, .karte .links .zahl small { display: inline; }
+      @container (max-width: 930px) {
+        .rollt th, .rollt td { padding-left: 6px; padding-right: 6px; }
+        .rollt td.r, .rollt td .zahl { white-space: normal; }
+        .rollt .fahrzeug .art { display: block; margin-left: 0; }
+      }
       .stark { font-weight: 600; }
       .sortierwahl { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .liste { list-style: none; margin: 0; padding: 0; }
@@ -387,7 +394,7 @@ export class Vergleich extends AnsichtBasis {
     const aktiv = spalte === gewaehlt;
     return html`<th class=${klasse} scope="col" aria-sort=${aktiv ? (auf ? "ascending" : "descending") : nothing}>
       <button type="button" class="sortierknopf" @click=${() => this._sortiere(spalte)}>
-        ${titel}${aktiv ? html` <span aria-hidden="true">${auf ? "▲" : "▼"}</span>` : nothing}
+        ${titel}${aktiv ? html`&nbsp;<span aria-hidden="true">${auf ? "▲" : "▼"}</span>` : nothing}
       </button>
     </th>`;
   }

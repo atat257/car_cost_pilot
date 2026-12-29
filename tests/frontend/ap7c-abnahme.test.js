@@ -262,6 +262,8 @@ describe("AB-36 Foto-Fehler", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockImplementation((typ) => `data:${typ};base64,AAAA`);
     const { el } = await maske();
     await waehleFoto(el);
+    knopf(el, "Übernehmen").click();
+    await ruhe(10);
     knopf(el, "Speichern").click();
     await ruhe(12);
     if (!text(el).includes(MELDUNG)) return expect(text(el)).toContain(MELDUNG);
