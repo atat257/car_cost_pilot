@@ -1,4 +1,5 @@
 // Eigene SVG-Diagramme: Linien und gestapelte Säulen mit Kästchen, Tastatur und Tabelle.
+import { mitEinheit } from "./wert.js";
 import { LitElement, css, html, nothing, svg } from "../vendor/lit/lit-all.min.js";
 import { achsentext, dezimal } from "../format.js";
 import { detail, grundstile, knoepfe, tabellen } from "../stile.js";
@@ -248,6 +249,7 @@ export class Diagramm extends LitElement {
         margin: 0;
         font-size: 14px;
       }
+      .kopf h2 small { font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
       .steuerung {
         display: flex;
         align-items: center;
@@ -326,12 +328,12 @@ export class Diagramm extends LitElement {
     return `${k.titel}: ${werte} (${letzte.text}${letzte.marke ? `, ${letzte.quelle}` : ""})`;
   }
 
-  /** Vorhandene Werte eines Punktes als [Reihenname, Anzeige]; Näherungen tragen „≈“. */
+  /** Vorhandene Werte eines Punktes als [Reihenname, Anzeige]. */
   _reihenwerte(p) {
     return this.konfig.reihen
       .map((r, j) => [r.name, p.werte[j]])
       .filter(([, w]) => w !== null)
-      .map(([name, w]) => [name, `${p.marke ? "≈ " : ""}${this._wert(w)}`]);
+      .map(([name, w]) => [name, this._wert(w)]);
   }
 
   _kaestchen() {
@@ -368,7 +370,7 @@ export class Diagramm extends LitElement {
       <thead>
         <tr>
           <th>${k.kopf}</th>
-          ${k.reihen.map((r) => html`<th class="r">${r.name}<span class="einheit">${k.einheit}</span></th>`)}
+          ${k.reihen.map((r) => html`<th class="r">${r.name}</th>`)}
           ${k.quelle ? html`<th>${k.quelle}</th>` : ""}
         </tr>
       </thead>
@@ -376,7 +378,7 @@ export class Diagramm extends LitElement {
         ${k.punkte.map(
           (p) => html`<tr>
             <td>${p.text}</td>
-            ${p.werte.map((w) => html`<td class="r">${w === null ? "–" : `${p.marke ? "≈ " : ""}${this._zahl(w)}`}</td>`)}
+            ${p.werte.map((w) => html`<td class="r">${w === null ? "–" : mitEinheit(this._wert(w))}</td>`)}
             ${k.quelle ? html`<td>${p.quelle}</td>` : ""}
           </tr>`,
         )}
@@ -393,19 +395,19 @@ export class Diagramm extends LitElement {
         <thead>
           <tr>
             <th class="fest">${t("kategorie")}</th>
-            ${k.punkte.map((p) => html`<th class="r">${p.text}<span class="einheit">${k.einheit}</span></th>`)}
+            ${k.punkte.map((p) => html`<th class="r">${p.text}</th>`)}
           </tr>
         </thead>
         <tbody>
           ${k.reihen.map(
             (r, i) => html`<tr>
               <td class="fest">${umbrechbar(r.name)}</td>
-              ${k.punkte.map((p) => html`<td class="r">${this._zahl(p.werte[i])}</td>`)}
+              ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(p.werte[i]))}</td>`)}
             </tr>`,
           )}
           <tr class="summe">
             <td class="fest">${t("gesamt")}</td>
-            ${k.punkte.map((p) => html`<td class="r">${this._zahl(summe(p))}</td>`)}
+            ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(summe(p)))}</td>`)}
           </tr>
         </tbody>
       </table>
@@ -416,7 +418,7 @@ export class Diagramm extends LitElement {
     const k = this.konfig;
     const b = this._breite;
     return html`<div class="kopf">
-        ${k.ohneTitel ? nothing : html`<h2>${k.titel}</h2>`}
+        ${k.ohneTitel ? nothing : html`<h2>${k.titel} <small>${k.einheit}</small></h2>`}
         <div class="steuerung">
           <slot name="bedienung"></slot>
           ${k.ohneTabelle
@@ -440,7 +442,7 @@ export class Diagramm extends LitElement {
         ${this._cursor >= 0 ? this._kaestchen() : ""}
       </div>
       ${k.punkte.length === 1 ? html`<p class="leise">${uebersetzer(this.sprache)("ein_messpunkt")}</p>` : ""}
-      ${k.punkte.some((p) => p.marke) ? html`<p class="leise">◇ ≈ ${uebersetzer(this.sprache)("aus_fuellstand")}</p>` : ""}
+      ${k.punkte.some((p) => p.marke) ? html`<p class="leise">◇ ${uebersetzer(this.sprache)("aus_fuellstand")}</p>` : ""}
       ${k.reihen.length > 1
         ? html`<div class="legende">
             ${k.reihen.map((r) => html`<span><i class="punkt" style="background:var(${r.farbe})"></i>${r.name}</span>`)}

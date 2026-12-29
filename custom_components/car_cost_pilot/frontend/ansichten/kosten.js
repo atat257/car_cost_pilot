@@ -3,6 +3,7 @@ import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { betrag, datum, zahl, zustand } from "../format.js";
 import "../bausteine/auswahlfeld.js";
 import { symbol } from "../symbole.js";
+import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import { KATEGORIEN } from "../bausteine/kosten-formular.js";
@@ -230,7 +231,7 @@ export class Kosten extends DialogeBasis {
     ].filter(([, wert]) => wert !== "");
     const positionen = e.positionen ?? [];
     return html`<dl class="steckbrief">
-        ${zeilen.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}
+        ${zeilen.map(([k, v]) => html`<div><dt>${k}</dt><dd>${mitEinheit(v)}</dd></div>`)}
       </dl>
       ${positionen.length
         ? html`<section class="abschnitt">
@@ -311,9 +312,9 @@ export class Kosten extends DialogeBasis {
               <td>${w.datum}</td>
               <td>${this._bezeichnung(e, w)}</td>
               <td>${w.kategorie}${w.unterart ? html`<small>${w.unterart}</small>` : nothing}</td>
-              <td class="r">${w.km}</td>
+              <td class="r">${mitEinheit(w.km)}</td>
               <td class="breit">${w.von}</td>
-              <td class="r"><b>${w.betrag}</b></td>
+              <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
               <td class="aktionen">
                 ${this.darfAendern(e)
                   ? html`${this._symbolknopf("stift", t.bearbeiten, () => this.oeffne("aendern", e))}${this._symbolknopf(
@@ -342,7 +343,7 @@ export class Kosten extends DialogeBasis {
           @keydown=${(ev) => this._eintragTaste(ev, e)}
         >
           <span class="leise zahl">${w.datum}</span>
-          <b class="r zahl">${w.betrag}</b>
+          <b class="r zahl">${mitEinheit(w.betrag)}</b>
           <span class="ganz">${this._bezeichnung(e, w)}</span>
           <span class="leise ganz">${w.kategorie}${w.unterart ? ` / ${w.unterart}` : ""}</span>
         </div>`;

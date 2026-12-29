@@ -1,6 +1,7 @@
 // Karte „Haushalt“ für „Fahrzeuge“ und „Vergleich“. Die Stile liefert haushaltStile, die Karte selbst stile.js.
 import { betrag, datum, dezimal } from "../format.js";
 import { texte } from "../texte.js";
+import { mitEinheit } from "./wert.js";
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 
 export const haushaltStile = css`
@@ -33,7 +34,7 @@ function inhalt(h, mit, inaktivAnzeigen, auswahl, sprache, t) {
   const ohne = inaktivAnzeigen || auswahl ? 0 : (h.alle?.fahrzeuge ?? 0) - (h.aktive?.fahrzeuge ?? 0);
   const ausgelassen = ohne === 0 ? "" : ohne === 1 ? t.ohne_inaktive_eins : t.ohne_inaktive.replace("{n}", ohne);
   if (!s) return html`<p class="haushaltfuss">${[t.keine_daten_zeitraum, ausgelassen].filter(Boolean).join(", ")}</p>`;
-  const geld = (x) => betrag(x, sprache);
+  const geld = (x) => mitEinheit(betrag(x, sprache));
   const wert = (name, inhalt) => html`<div><dt>${name}</dt><dd>${inhalt}</dd></div>`;
   const jeMonat = mit ? s.je_monat : s.je_monat_ohne_wertverlust;
   const [eins, viele] = auswahl ? [t.haushalt_fuss_wahl_eins, t.haushalt_fuss_wahl] : [t.haushalt_fuss_eins, t.haushalt_fuss];

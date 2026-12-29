@@ -6,6 +6,7 @@ import { besitzdauer, datum, dezimal, tageZurueck, zahl, zustand } from "../form
 import { schalterfeld } from "../formular.js";
 import { auswahl, karten, formular, knoepfe } from "../stile.js";
 import { istInaktiv, umschaltgruppe } from "../bausteine/wahl.js";
+import { mitEinheit } from "../bausteine/wert.js";
 import { AnsichtBasis } from "./basis.js";
 import "./fahrzeug-detail.js";
 import "./verwaltung-fahrzeuge.js";
@@ -236,7 +237,7 @@ export class Fahrzeuge extends AnsichtBasis {
   }
 
   _km(wert) {
-    return zahl(typeof wert === "number" ? Math.round(wert) : wert, this.sprache);
+    return mitEinheit(`${zahl(typeof wert === "number" ? Math.round(wert) : wert, this.sprache)} km`);
   }
 
   _kosten(f, k) {

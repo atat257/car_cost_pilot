@@ -18,6 +18,7 @@ class CcpDialog extends LitElement {
     schmal: { type: Boolean, reflect: true },
     breit: { type: Boolean, reflect: true },
     klein: { type: Boolean, reflect: true },
+    ganz: { type: Boolean, reflect: true },
   };
 
   static styles = [grundstile, knoepfe, dialog];
@@ -50,7 +51,9 @@ class CcpDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("ccp-schliessen", { bubbles: true, composed: true }));
   }
 
+  /** Nur Esc am Dialog selbst; auch ein abgebrochener Dateiwähler meldet „cancel“ und steigt hierher auf. */
   _abbruch(ereignis) {
+    if (ereignis.target !== ereignis.currentTarget) return;
     ereignis.preventDefault();
     this._melden();
   }

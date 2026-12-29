@@ -7,9 +7,11 @@ import { aktuellerWert, formular, karten, tabellen } from "../stile.js";
 import { symbol } from "../symbole.js";
 import "../bausteine/kostenband.js";
 import { kategorieName } from "../bausteine/diagramm.js";
+import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import "./kosten.js";
 import "./tankungen.js";
+import "./verwaltung-fahrzeuge.js";
 
 const QUELLEN = ["schaetzung", "dat_schwacke", "haendlerangebot"];
 const LISTE = "/car_cost_pilot/fahrzeuge";
@@ -26,6 +28,7 @@ export class FahrzeugDetail extends DialogeBasis {
     unterpfad: { type: String },
     _b: { state: true },
     _foto: { state: true },
+    _bearbeiten: { state: true },
     _w: { state: true },
     _fe: { state: true },
     _laeuft: { state: true },
@@ -51,10 +54,14 @@ export class FahrzeugDetail extends DialogeBasis {
       .hinweise { list-style: none; margin: 0; padding: 0; }
       .jahre th, .jahre td { padding-left: 4px; padding-right: 4px; }
       .jahre thead th { position: static; }
-      .jahre tbody th { font-weight: 400; text-align: left; }
+      .jahre { table-layout: fixed; }
+      .jahre tbody th { font-weight: 400; text-align: left; font-size: 14px; color: var(--ccp-text); }
+      .jahre thead th { font-size: 14px; font-weight: 600; color: var(--ccp-text); }
+      .jahre tr.oben th { border-bottom: 0; padding-bottom: 0; font-size: 13px; }
+      .jahre tr.oben:hover, .jahre tr.oben + tr:hover { background: none; }
       .jahre thead tr > td { border-bottom: 1px solid var(--ccp-rand); }
       .jahre tbody tr:last-child th { border-bottom: 0; }
-      .jahre small { display: block; }
+      .jahre thead small { display: block; }
       .karte .leise, .karte .hinweis { margin: 4px 0; }
       .wertkurz { display: grid; grid-template-columns: max-content max-content; align-items: baseline; gap: 4px 32px; margin: 0; }
       .wertkurz dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -171,11 +178,19 @@ export class FahrzeugDetail extends DialogeBasis {
           ? html`<div class="verweise">
               <button type="button" class="knopf" @click=${() => this.oeffne("kosten")}>${t.kosten}</button>
               <button type="button" class="knopf" @click=${() => this.oeffne("tankungen")}>${t.ansicht_tankungen}</button>
+              ${this.rechte.verwalten
+                ? html`<button type="button" class="knopf" @click=${() => (this._bearbeiten = true)}>${t.bearbeiten}</button>`
+                : nothing}
             </div>`
           : nothing}
       </div>
       ${f && this._foto ? html`<img class="foto" src=${this._foto} alt=${f.name} />` : nothing}
-    </div>`;
+    </div>
+    ${this._bearbeiten
+      ? html`<ccp-verwaltung-fahrzeuge .nurFahrzeug=${f.id} .dialogGanz=${true} ?dreispaltig=${!this.schmal} .api=${this.api} .sprache=${this.sprache}
+          .heute=${this.heute} ?schmal=${this.schmal} .rechte=${this.rechte} .zeitzone=${this.zeitzone}
+          @ccp-fertig=${() => { this._bearbeiten = false; this.lade(); }}></ccp-verwaltung-fahrzeuge>`
+      : nothing}`;
   }
 
   inhalt() {
@@ -216,9 +231,9 @@ export class FahrzeugDetail extends DialogeBasis {
     const phev = f.antrieb === "phev";
     const zeilen = [
       this._kz(f.besitz && zustand(f.besitz, this.heute) === "zustand_beendet" ? t.besitzdauer : t.in_besitz, besitzdauer(k.zeit.besitzmonate, this.sprache)),
-      this._kz(t.kilometerstand, html`${km(k.km.km_aktuell, this.sprache)} <small>km</small>`),
-      this._kz(t.km_seit_uebernahme, html`${km(k.km.gefahren, this.sprache)} <small>km</small>`),
-      this._kz(t.fahrleistung, km(k.km.fahrleistung_jahr, this.sprache), t.je_jahr_einheit),
+      this._kz(t.kilometerstand, mitEinheit(`${km(k.km.km_aktuell, this.sprache)} km`)),
+      this._kz(t.km_seit_uebernahme, mitEinheit(`${km(k.km.gefahren, this.sprache)} km`)),
+      this._kz(t.fahrleistung, mitEinheit(k.km.fahrleistung_jahr == null ? "–" : `${km(k.km.fahrleistung_jahr, this.sprache)} ${t.km_jahr}`)),
     ];
     const verbrauch = verbrauchstext(k, f.kraftstoffart, this.sprache);
     if (verbrauch) {
@@ -228,7 +243,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const energie = k.kosten?.je_km.energie;
     if ((elektro || phev) && energie != null) zeilen.push(this._kz(t.energiekosten, dezimal(energie, 2, 2, this.sprache), "€/100 km"));
     if (elektro && k.strom?.anzeige_vorhanden) zeilen.push(this._bordcomputer(k.strom));
-    if (k.kosten) zeilen.push(this._kz(t.kosten, betrag(k.kosten.je_monat.gesamt, this.sprache), t.im_monat));
+    if (k.kosten) zeilen.push(this._kz(t.kosten, mitEinheit(k.kosten.je_monat.gesamt == null ? "–" : `${dezimal(k.kosten.je_monat.gesamt / 100, 2, 2, this.sprache)} ${t.euro_monat}`)));
     if (k.km.prognose_ende != null) zeilen.push(this._kz(t.prognose, km(k.km.prognose_ende, this.sprache), "km"));
     if (f.besitz?.vereinbarte_laufleistung_km != null) {
       const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
@@ -296,27 +311,28 @@ export class FahrzeugDetail extends DialogeBasis {
     return this._bereich(t.jahre_titel, "kalenderjahre", (w) => {
       const jahre = [...w.eintraege].sort((a, b) => a.jahr - b.jahr).slice(this.schmal ? -3 : -5);
       if (!jahre.length) return this._leer(t.jahre_titel, t.keine_daten_bereich);
-      const zahlen = (x, stellen, teiler = 1) => (x === null || x === undefined ? "–" : dezimal(x / teiler, stellen, stellen, s));
+      const zahlen = (x, stellen, einheit, teiler = 1) =>
+        x === null || x === undefined ? "–" : mitEinheit(`${dezimal(x / teiler, stellen, stellen, s)} ${einheit}`);
       const verbrauch = (name, wert) => ({ name, wert });
       const einheit = mengeneinheit(f.kraftstoffart);
       let zeilen;
       if (istElektro(f)) {
-        zeilen = [verbrauch(t.jahre_verbrauch.replace("{einheit}", "kWh"), (j) => zahlen(j.real_kwh_100km, 1))];
+        zeilen = [verbrauch(t.jahre_verbrauch, (j) => zahlen(j.real_kwh_100km, 1, "kWh/100 km"))];
       } else if (f.antrieb === "phev") {
         zeilen = [
-          verbrauch(t.jahre_kraftstoff.replace("{einheit}", einheit), (j) => zahlen(j.mix?.l_100km ?? j.real_l_100km, 1)),
-          verbrauch(t.jahre_strom, (j) => (j.mix?.kwh_100km == null ? "–" : html`<span aria-hidden="true">≈ </span><span class="nur-leser">${t.naeherung} </span>${zahlen(j.mix.kwh_100km, 1)}`)),
+          verbrauch(t.jahre_kraftstoff, (j) => zahlen(j.mix?.l_100km ?? j.real_l_100km, 1, `${einheit}/100 km`)),
+          verbrauch(t.jahre_strom, (j) => (j.mix?.kwh_100km == null ? "–" : html`<span class="nur-leser">${t.naeherung} </span><span title=${t.naeherung}>${zahlen(j.mix.kwh_100km, 1, "kWh/100 km")}</span>`)),
         ];
       } else {
-        zeilen = [verbrauch(t.jahre_verbrauch.replace("{einheit}", einheit), (j) => zahlen(j.real_l_100km, 2))];
+        zeilen = [verbrauch(t.jahre_verbrauch, (j) => zahlen(j.real_l_100km, 2, `${einheit}/100 km`))];
       }
-      zeilen.unshift({ name: t.jahre_km, wert: (j) => zahlen(j.km, 0) });
+      zeilen.unshift({ name: t.jahre_km, wert: (j) => zahlen(j.km, 0, "km") });
       if (this.rechte?.finanzdetails) {
         zeilen.push(
-          { name: t.jahre_energie, wert: (j) => zahlen(j.energie_cent, 2, 100) },
-          { name: t.jahre_gesamt, wert: (j) => zahlen(j.gesamt_cent, 2, 100) },
-          { name: t.jahre_ct, wert: (j) => zahlen(j.je_km, 1) },
-          { name: t.jahre_monat, wert: (j) => zahlen(j.je_monat, 2, 100) },
+          { name: t.jahre_energie, wert: (j) => zahlen(j.energie_cent, 2, "€", 100) },
+          { name: t.jahre_gesamt, wert: (j) => zahlen(j.gesamt_cent, 2, "€", 100) },
+          { name: t.jahre_ct, wert: (j) => zahlen(j.je_km, 1, t.cent_km_kurz) },
+          { name: t.jahre_monat, wert: (j) => zahlen(j.je_monat, 2, "€", 100) },
         );
       }
       // Angebrochene Jahre nennen ihren ersten oder letzten Tag.
@@ -326,9 +342,14 @@ export class FahrzeugDetail extends DialogeBasis {
       };
       return html`<h2 class="abschnitt">${t.jahre_titel}</h2>
         <div class="rollt"><table class="jahre">
-          <thead><tr><td></td>${jahre.map((j) => html`<th class="r" scope="col">${j.jahr}<small>${rand(j)}</small></th>`)}</tr></thead>
+          <thead><tr>${this.schmal ? nothing : html`<td></td>`}${jahre.map((j) => html`<th class="r" scope="col">${j.jahr}<small>${rand(j)}</small></th>`)}</tr></thead>
           <tbody>
-            ${zeilen.map((z) => html`<tr><th scope="row">${z.name}</th>${jahre.map((j) => html`<td class="r">${z.wert(j)}</td>`)}</tr>`)}
+            ${zeilen.map((z) => {
+              const werte = jahre.map((j) => html`<td class="r">${z.wert(j)}</td>`);
+              return this.schmal
+                ? html`<tr class="oben"><th scope="colgroup" colspan=${jahre.length}>${z.name}</th></tr><tr>${werte}</tr>`
+                : html`<tr><th scope="row">${z.name}</th>${werte}</tr>`;
+            })}
           </tbody>
         </table></div>`;
     });
@@ -533,7 +554,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const t = this.t;
     const verkauft = zustand(f.besitz, this.heute) === "zustand_beendet";
     const e = this._b.restwerte;
-    const zeile = (name, cent, gross) => html`<dt>${name}</dt><dd class=${gross ? "gross" : ""}>${betrag(cent, this.sprache)}</dd>`;
+    const zeile = (name, cent, gross) => html`<dt>${name}</dt><dd class=${gross ? "gross" : ""}>${mitEinheit(betrag(cent, this.sprache))}</dd>`;
     const aktuell = verkauft
       ? f.besitz.verkaufspreis_cent != null && zeile(t.verkaufspreis, f.besitz.verkaufspreis_cent, true)
       : k?.kosten && zeile(t.aktueller_wert_geschaetzt, k.kosten.wertverlust.restwert_cent, true);
@@ -617,7 +638,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const fin = this.rechte?.finanzdetails;
     const z = [];
     const add = (name, wert) => {
-      if (wert != null && wert !== "") z.push(html`<div><dt>${name}</dt><dd>${wert}</dd></div>`);
+      if (wert != null && wert !== "") z.push(html`<div><dt>${name}</dt><dd>${typeof wert === "string" ? mitEinheit(wert) : wert}</dd></div>`);
     };
     add(t.fin, f.fin);
     add(t.hersteller, f.hersteller);

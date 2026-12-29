@@ -48,11 +48,16 @@ export function erzeugeApi(holeHass) {
     einstellungenSpeichern: (werte) => befehl("einstellungen_speichern", werte),
     kostenposten: (fahrzeugId, status) =>
       befehl("kostenposten", status === undefined ? { fahrzeug_id: fahrzeugId } : { fahrzeug_id: fahrzeugId, status }),
-    kostenpostenSpeichern: (werte, eintragId) =>
-      befehl("kostenposten_speichern", eintragId === undefined ? { werte } : { werte, eintrag_id: eintragId }),
+    kostenpostenSpeichern: (werte, eintragId, regel) =>
+      befehl("kostenposten_speichern", {
+        werte,
+        ...(eintragId === undefined ? {} : { eintrag_id: eintragId }),
+        ...(regel === undefined ? {} : { regel }),
+      }),
     kostenpostenLoeschen: (eintragId) => befehl("kostenposten_loeschen", { eintrag_id: eintragId }),
     postenBestaetigen: (eintragId, felder = {}) =>
       befehl("posten_bestaetigen", { eintrag_id: eintragId, ...felder }),
+    kmRahmen: (daten) => befehl("km_rahmen", daten),
     vergleich: () => befehl("vergleich"),
     haushalt: (zeitraum) => befehl("haushalt", zeitraum),
     zeitraum: (zeitraum) => befehl("zeitraum", zeitraum),

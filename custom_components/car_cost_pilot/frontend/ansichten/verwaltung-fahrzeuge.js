@@ -40,6 +40,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     ...VerwaltungBasis.properties,
     /** Nur den Dialog für ein neues Fahrzeug zeigen. */
     nurNeu: { attribute: false },
+    /** Nur den Dialog für dieses Fahrzeug zeigen, ganzseitig. */
+    nurFahrzeug: { attribute: false },
+    dialogGanz: { attribute: false },
     _besitz: { state: true },
     _aktiv: { state: true },
     _zuschnitt: { state: true },
@@ -83,6 +86,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       :host([schmal]) td .foto {
         width: 100%;
       }
+      :host([dreispaltig]) .formular { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .fotoknoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
       .aktivschalter {
         margin: 0 0 8px;
       }
@@ -104,6 +109,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   constructor() {
     super();
     this.nurNeu = false;
+    this.nurFahrzeug = null;
     this._besitz = null;
     this._besitzNeu = null;
     this._aktiv = null;
@@ -113,9 +119,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
 
   async lade() {
     await super.lade();
-    if (this.nurNeu && this._daten && !this._dialog && !this._geoeffnet) {
+    if ((this.nurNeu || this.nurFahrzeug) && this._daten && !this._dialog && !this._geoeffnet) {
       this._geoeffnet = true;
-      this._fahrzeugOeffnen(null);
+      this._fahrzeugOeffnen(this._daten.fahrzeuge.find((f) => f.id === this.nurFahrzeug) ?? null);
     }
   }
 
@@ -127,7 +133,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._aktiv = null;
     this._zuschnitt = null;
     this._fotoNr += 1;
-    if (offen && this.nurNeu) this.dispatchEvent(new CustomEvent("ccp-fertig"));
+    if (offen && (this.nurNeu || this.nurFahrzeug)) this.dispatchEvent(new CustomEvent("ccp-fertig"));
   }
 
   _zahlText(n, stellen) {
@@ -295,10 +301,10 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     if (this._foto === "entfernen") bild = null;
     else if (this._foto) bild = `data:image/jpeg;base64,${this._foto.klein}`;
     return html`<div class="feld ganz">
-      <span class="leise">${t.vw.foto} ${t.optional}</span>
+      <span class="beschriftung">${t.vw.foto} <span class="leise">${t.optional}</span></span>
       ${bild ? html`<img class="foto vorschau" src=${bild} alt=${this._w.name} />` : nothing}
       <input type="file" accept=${fotoTypen()} hidden @change=${(e) => this._fotoGewaehlt(e)} />
-      <div>
+      <div class="fotoknoepfe">
         <button type="button" class="knopf" @click=${() => this.renderRoot.querySelector("input[type=file]").click()}>
           ${t.vw.foto_waehlen}
         </button>
@@ -781,7 +787,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   inhalt() {
-    if (this.nurNeu) return this.dialogHtml();
+    if (this.nurNeu || this.nurFahrzeug) return this.dialogHtml();
     const t = this.t;
     const { fahrzeuge, bilder } = this._daten;
     const besitz = (b) => (b ? `${t.vw.besitzart[b.art]}, ${datum(b.beginn, this.sprache)}` : t.vw.kein_besitz);

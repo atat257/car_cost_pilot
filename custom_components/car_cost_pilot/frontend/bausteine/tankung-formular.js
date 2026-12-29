@@ -18,6 +18,7 @@ import {
 import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from "../formular.js";
 import { laenderEintraege, waehrungsEintraege } from "../laender.js";
 import "./auswahlfeld.js";
+import { kmMeldung } from "./kilometer.js";
 
 const ZUKUNFT_MS = 10 * 60 * 1000;
 const KOSTEN_ADRESSE = "/car_cost_pilot/kosten";
@@ -374,6 +375,7 @@ export class TankungFormular extends LitElement {
 
     const { ml, cent } = this._preise(w);
     if (ml === null) fehler.liter = w.liter === "" ? "fehler_pflicht" : this._strom ? "fehler_kwh" : "fehler_liter";
+    else if (this._strom && ml * 4 > this.fahrzeug?.akku_netto_wh * 5) fehler.liter = "fehler_akku";
     else werte[this._strom ? "wh_gemessen" : "menge_ml"] = ml;
 
     const fuehrt = w.fuehrend === "gesamt" ? "preis" : "je";
@@ -525,19 +527,33 @@ export class TankungFormular extends LitElement {
       this._fehler = fehler;
       if (Object.keys(fehler).length) {
         if (Object.keys(fehler).some((k) => IN_DETAILS.includes(k) && !this._pflichtfelder().has(k))) this._offen = true;
-        await this.updateComplete;
-        const falsch = this.renderRoot.querySelector('[aria-invalid="true"]');
-        (falsch?.shadowRoot?.querySelector("input") ?? falsch)?.focus();
+        await this._fokusAufFehler();
         return;
       }
       if (this._adblue) await this._speichereAdblue(werte);
       else if (this.eintrag) await this._aendere(werte);
       else await this._lege(werte);
     } catch (err) {
-      this._fehlerBehandeln(err);
+      if (err?.text?.includes("km_folge")) {
+        const w = this._pruefe(this._w).werte;
+        const tabelle = this._strom ? "ladung" : "tankung";
+        const anfrage = {
+          fahrzeug_id: this.fahrzeug.id,
+          zeit: w.zeitpunkt ?? w.start,
+          ...(this.eintrag && { tabelle, eintrag_id: this.eintrag.id }),
+        };
+        this._fehler = { km: await kmMeldung(this.api, anfrage, w.km, this.sprache) };
+        await this._fokusAufFehler();
+      } else this._fehlerBehandeln(err);
     } finally {
       this._laeuft = false;
     }
+  }
+
+  async _fokusAufFehler() {
+    await this.updateComplete;
+    const falsch = this.renderRoot.querySelector('[aria-invalid="true"]');
+    (falsch?.shadowRoot?.querySelector("input") ?? falsch)?.focus();
   }
 
   async _speichereAdblue(werte) {
@@ -674,6 +690,8 @@ export class TankungFormular extends LitElement {
     const kraftstoff = this.energieart === "kraftstoff";
     const volumen = this.fahrzeug?.tankvolumen_ml;
     if (kraftstoff && werte.menge_ml !== undefined && volumen > 0 && werte.menge_ml > volumen) h.liter = t.hinweis_menge;
+    const akku = this.fahrzeug?.akku_netto_wh;
+    if (this._strom && akku > 0 && werte.wh_gemessen > akku) h.liter = t.hinweis_akku.replace("{kwh}", zahl(akku / 1000, this.sprache));
     const zeitpunkt = werte.zeitpunkt ?? werte.start;
     if (werte.km !== undefined && zeitpunkt !== undefined) {
       const zeit = Date.parse(zeitpunkt);
@@ -808,7 +826,7 @@ export class TankungFormular extends LitElement {
     const f = this._fehler;
     const einheit = this._einheit();
     const einheitswort = t[`einheit_${einheit}`];
-    const fehlertext = (name) => (f[name] ? t[f[name]].replace("{einheit}", name === "adblueMenge" ? "L" : einheit) : "");
+    const fehlertext = (name) => (f[name] ? (t[f[name]] ?? f[name]).replace("{einheit}", name === "adblueMenge" ? "L" : einheit) : "");
     const pflicht = this._pflichtfelder();
     const { werte } = this._pruefe(w);
     const h = this._hinweise(werte);

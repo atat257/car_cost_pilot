@@ -19,7 +19,8 @@ export function verbrauchswert(k, kraftstoffart) {
 export function verbrauchstext(k, kraftstoffart, sprache) {
   const t = texte(sprache);
   const wert = (x, stellen, einheit, naeherung) => html`<span class="zahl"
-    >${naeherung ? html`<span aria-hidden="true">≈ </span><span class="nur-leser">${t.naeherung} </span>` : nothing}<b
+    title=${naeherung ? t.naeherung : nothing}
+    >${naeherung ? html`<span class="nur-leser">${t.naeherung} </span>` : nothing}<b
       >${dezimal(x, stellen, stellen, sprache)}</b
     > <small>${einheit}</small></span
   >`;

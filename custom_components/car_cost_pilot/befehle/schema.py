@@ -176,6 +176,16 @@ _ADBLUE = _schema(
 )
 
 
+# Fahrzeug und Buchungsstand einer Regel aus einem Posten setzt der Server.
+_REGEL_AUS_POSTEN = vol.Schema(
+    {
+        feld: pruefung
+        for feld, pruefung in _werte("regel").schema.items()
+        if str(feld) not in ("fahrzeug_id", "erzeugt_bis")
+    }
+)
+
+
 def speichern(tabelle: str) -> vol.Schema:
     """Grundform: ohne `eintrag_id` anlegen, mit `eintrag_id` ändern."""
     felder = {
@@ -184,6 +194,8 @@ def speichern(tabelle: str) -> vol.Schema:
     }
     if tabelle == "tankung":
         felder[vol.Optional("adblue")] = _ADBLUE
+    elif tabelle == "kostenposten":
+        felder[vol.Optional("regel")] = _REGEL_AUS_POSTEN
     return _schema(felder)
 
 
@@ -231,6 +243,16 @@ TANKUNGEN = _schema(
         vol.Required("fahrzeug_id"): KENNUNG,
         vol.Optional("von"): DATUM,
         vol.Optional("bis"): DATUM,
+    }
+)
+KM_RAHMEN = _schema(
+    {
+        vol.Required("fahrzeug_id"): KENNUNG,
+        vol.Required("zeit"): vol.Any(DATUM, ZEITPUNKT),
+        vol.Inclusive("tabelle", "eintrag"): vol.In(
+            ("tankung", "ladung", "kostenposten")
+        ),
+        vol.Inclusive("eintrag_id", "eintrag"): KENNUNG,
     }
 )
 KOSTENPOSTEN = _schema(

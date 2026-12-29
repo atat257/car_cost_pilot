@@ -10,6 +10,7 @@ import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from
 import "./auswahlfeld.js";
 import { fahrzeugwahl, istInaktiv } from "./wahl.js";
 import { MIT_ZEITRAUM, regelPruefen, regelfelder } from "./regelfelder.js";
+import { kmMeldung } from "./kilometer.js";
 
 export const KATEGORIEN = [
   "behoerde",
@@ -193,6 +194,7 @@ export class KostenFormular extends LitElement {
     const einnahme = typeof e.betrag_cent === "number" && e.betrag_cent < 0;
     const anzeige = (c) => betragText(einnahme ? nz(-c) : c);
     return {
+      ...this._leer(e.fahrzeug_id),
       fid: e.fahrzeug_id,
       datum: e.datum,
       kategorie: e.kategorie ?? "",
@@ -291,6 +293,20 @@ export class KostenFormular extends LitElement {
     this._w = { ...this._w, wiederholen: an, faelligkeitstag: an && tag ? String(Number(tag)) : this._w.faelligkeitstag };
   }
 
+  /** Erster Termin nach heute: Monat des Postens plus ganze Vielfache des Rhythmus, am Fälligkeitstag. */
+  _naechste(w) {
+    const n = kilometer(w.rhythmus === "andere" ? w.monate.trim() : w.rhythmus);
+    if (!(n > 0) || !gueltigesDatum(w.datum)) return "";
+    const [j, m] = w.datum.split("-").map(Number);
+    const t = kilometer(w.faelligkeitstag.trim());
+    if (!(t >= 1 && t <= 31)) return "";
+    for (let k = 1; ; k += 1) {
+      const letzter = new Date(Date.UTC(j, m - 1 + k * n + 1, 0)).getUTCDate();
+      const tag = new Date(Date.UTC(j, m - 1 + k * n, Math.min(t, letzter))).toISOString().slice(0, 10);
+      if (tag > heute(this.zeitzone)) return tag;
+    }
+  }
+
   _fahrzeug(w) {
     return this.fahrzeuge.find((f) => f.id === w.fid);
   }
@@ -386,12 +402,21 @@ export class KostenFormular extends LitElement {
     return { fehler, werte };
   }
 
-  /** Aus den Eingaben wird nur eine Regel: Datum und Betrag sind Start und erster Betrag. */
+  _erste(w) {
+    return w.erste ?? (this.eintrag ? this._naechste(w) : w.datum);
+  }
+
+  /**
+   * Beim Anlegen wird aus den Eingaben nur eine Regel: Datum und Betrag sind Start und erster Betrag.
+   * Beim Bearbeiten bleibt der Posten; `werte` sind dann seine geänderten Angaben.
+   */
   _pruefeRegel(w) {
-    const { fehler, werte } = this._pruefe({ ...w, pos: [], km: "", zeitraum: false, durchgefuehrt_von: "" });
-    for (const k of ["km", "durchgefuehrt_von", "bemerkung"]) delete fehler[k];
-    const start = w.erste ?? w.datum;
+    const eingaben = this.eintrag ? w : { ...w, pos: [], km: "", zeitraum: false, durchgefuehrt_von: "" };
+    const { fehler, werte } = this._pruefe(eingaben);
+    if (!this.eintrag) for (const k of ["km", "durchgefuehrt_von", "bemerkung"]) delete fehler[k];
+    const start = this._erste(w);
     if (!gueltigesDatum(start)) fehler.erste = start === "" ? "fehler_pflicht" : "fehler_datum";
+    else if (this.eintrag && start <= w.datum) fehler.erste = "fehler_nach_datum";
     const takt = regelPruefen(w, start, this.t);
     for (const k of Object.keys(takt.fehler)) fehler[k] = takt.fehler[k];
     const regel = {
@@ -407,8 +432,8 @@ export class KostenFormular extends LitElement {
       modus: w.modus,
       leistungszeitraum: MIT_ZEITRAUM.includes(w.kategorie) && w.leistungszeitraum ? 1 : 0,
     };
-    for (const k of Object.keys(regel)) if (regel[k] === null) delete regel[k];
-    return { fehler, werte: regel };
+    for (const k of Object.keys(regel)) if (regel[k] == null) delete regel[k];
+    return { fehler, werte, regel };
   }
 
   /** Nur geänderte Felder gegenüber dem bearbeiteten Eintrag. */
@@ -440,21 +465,22 @@ export class KostenFormular extends LitElement {
     if (this._laeuft) return;
     this._laeuft = true;
     try {
-      const regel = this._w.wiederholen;
-      const { fehler, werte } = regel ? this._pruefeRegel(this._w) : this._pruefe(this._w);
+      const wiederholen = this._w.wiederholen;
+      const { fehler, werte, regel } = wiederholen ? this._pruefeRegel(this._w) : this._pruefe(this._w);
       this._fehler = fehler;
       this._meldung = null;
       if (Object.keys(fehler).length) {
         const pflicht = this._pflicht(this._w);
         if (Object.keys(fehler).some((k) => !this._sichtbar(k, pflicht))) this._offen = true;
-        await this.updateComplete;
-        const ziel = this.renderRoot.querySelector('[aria-invalid="true"]');
-        (ziel?.shadowRoot?.querySelector("input") ?? ziel)?.focus();
+        await this._fokusAufFehler();
         return;
       }
-      if (regel) {
-        const { gebucht } = await this.api.befehl("regel_speichern", { werte });
-        this.dispatchEvent(ereignis("ccp-gespeichert", { text: this.t.regel_angelegt.replace("{n}", gebucht) }));
+      if (wiederholen) {
+        const { gebucht } = this.eintrag
+          ? await this.api.kostenpostenSpeichern(this._unterschied(werte), this.eintrag.id, regel)
+          : await this.api.befehl("regel_speichern", { werte: regel });
+        const text = this.t.regel_angelegt.replace("{n}", gebucht);
+        this.dispatchEvent(ereignis("ccp-gespeichert", { text, geaendert: !!this.eintrag }));
         return;
       }
       if (this.eintrag) {
@@ -480,10 +506,28 @@ export class KostenFormular extends LitElement {
       this._unklar = false;
       this.dispatchEvent(ereignis("ccp-gespeichert", {}));
     } catch (err) {
-      this._fehlerBehandeln(err);
+      if (err?.text?.includes("km_folge")) await this._kmAblehnung();
+      else this._fehlerBehandeln(err);
     } finally {
       this._laeuft = false;
     }
+  }
+
+  async _fokusAufFehler() {
+    await this.updateComplete;
+    const ziel = this.renderRoot.querySelector('[aria-invalid="true"]');
+    (ziel?.shadowRoot?.querySelector("input") ?? ziel)?.focus();
+  }
+
+  async _kmAblehnung() {
+    const w = this._w;
+    const anfrage = {
+      fahrzeug_id: w.fid,
+      zeit: w.datum,
+      ...(this.eintrag && { tabelle: "kostenposten", eintrag_id: this.eintrag.id }),
+    };
+    this._fehler = { km: await kmMeldung(this.api, anfrage, kilometer(w.km.trim()), this.sprache) };
+    await this._fokusAufFehler();
   }
 
   /** Nach unklarem Ausgang: prüft, ob der Eintrag inzwischen gespeichert ist. */
@@ -510,7 +554,10 @@ export class KostenFormular extends LitElement {
       this._unklar = true;
       this._meldung = { art: "alert", text: this.t.unklar_kosten };
     } else {
-      this._meldung = { art: "alert", text: err?.text ?? this.t.fehler_intern };
+      let text = err?.text ?? this.t.fehler_intern;
+      if (err?.text?.includes("regel_start")) text = this.t.fehler_nach_datum;
+      else if (err?.text?.includes("regel_vorhanden")) text = this.t.regel_gebunden;
+      this._meldung = { art: "alert", text };
     }
     if (code === "unauthorized") this.dispatchEvent(ereignis("ccp-unauthorized"));
     if (this.eintrag && (code === "unauthorized" || code === "not_found")) {
@@ -557,11 +604,15 @@ export class KostenFormular extends LitElement {
     const t = this.t;
     const w = this._w;
     const f = this._fehler;
-    const fehlertext = (name) => (f[name] ? t[f[name]] : "");
+    // Die Kilometermeldung ist ein fertiger Satz, alle übrigen Fehler sind Textschlüssel.
+    const fehlertext = (name) => (f[name] ? (t[f[name]] ?? f[name]) : "");
+    const erste = this._erste(w);
+    const sofort = this.eintrag && erste && erste <= heute(this.zeitzone);
     const pflicht = this._pflicht(w);
     const unterarten = [...this._unterarten(w)];
     if (w.unterart && !unterarten.includes(w.unterart)) unterarten.push(w.unterart);
-    const mitPositionen = w.pos.length > 0 && !w.wiederholen;
+    const nurRegel = w.wiederholen && !this.eintrag;
+    const mitPositionen = w.pos.length > 0 && !nurRegel;
     let summe = 0;
     for (const p of w.pos) summe += vorzeichenCent(p.betrag) ?? 0;
 
@@ -735,11 +786,12 @@ export class KostenFormular extends LitElement {
         ],
         bei: (v) => this._setze("art", v),
       })}
-      ${!this.eintrag && this.rechte?.verwalten
+      ${this.rechte?.verwalten && !this.eintrag?.regel_id
         ? html`<div class="schalterzelle ganz">
             ${schalterfeld({ label: t.wiederholen, an: w.wiederholen, bei: (v) => this._wiederholen(v) })}
           </div>`
         : nothing}
+      ${this.rechte?.verwalten && this.eintrag?.regel_id ? html`<p class="hinweis ganz">${t.regel_gebunden}</p>` : nothing}
       ${w.wiederholen
         ? regelfelder({
             w,
@@ -752,16 +804,22 @@ export class KostenFormular extends LitElement {
             mitZeitraum: MIT_ZEITRAUM.includes(w.kategorie),
             start: eingabefeld({
               id: "erste",
-              label: t.erste_faelligkeit,
+              label: this.eintrag ? t.naechste_faelligkeit : t.erste_faelligkeit,
               art: "date",
-              wert: w.erste ?? w.datum,
+              wert: erste,
+              hinweis: !this.eintrag
+                ? undefined
+                : sofort
+                  ? html`${t.naechste_hinweis}<br /><span role="status">${t.faellig_sofort}</span>`
+                  : t.naechste_hinweis,
               pflicht: true,
               fehler: fehlertext("erste"),
               bei: (v) => this._setze("erste", v),
             }),
           })
-        : html`${kmFeld()} ${TEXTFELDER.filter(draussen).map(textFeld)}`}
-      <details ?hidden=${w.wiederholen} class="ganz" ?open=${this._offen} @toggle=${(e) => (this._offen = e.target.open)}>
+        : nothing}
+      ${nurRegel ? nothing : html`${kmFeld()} ${TEXTFELDER.filter(draussen).map(textFeld)}`}
+      <details ?hidden=${nurRegel} class="ganz" ?open=${this._offen} @toggle=${(e) => (this._offen = e.target.open)}>
         <summary>${symbol("winkel")}${t.bereich_kosten}</summary>
         <div class="inhalt">
           ${w.pos.map(position)}
