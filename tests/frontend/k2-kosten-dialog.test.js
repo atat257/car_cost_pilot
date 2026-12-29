@@ -1,6 +1,6 @@
 // Dialog „Neuer Kostenposten“: Fahrzeugwahl und „Regelmäßig wiederholen“. Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { aufraeumen, aufrufeVon, RECHTE, suche, text } from "./hilfen.js";
+import { aufraeumen, aufrufeVon, RECHTE, suche, text, wirfFehler } from "./hilfen.js";
 import { benziner, feld, istAn, knopf, ruhe, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { kategorieWaehlen, kostenOeffnen, posten, positionTaste } from "./hilfen-kosten.js";
 import { kostenDialog, vorbereiten } from "./hilfen-ap7b.js";
@@ -309,6 +309,28 @@ describe("Regel aus einem vorhandenen Posten", () => {
     expect(feld(el, NAECHSTE).value).toBe(erwartet);
     expect(text(el)).toContain("Dieser Posten bleibt bestehen");
     for (const name of ["Datum", "Bezeichnung", "Betrag", "Kilometerstand"]) expect(sichtbaresFeld(el, name), name).toBe(true);
+  });
+
+  it.each([
+    ["ohne Anzahl Monate", "andere Anzahl Monate", null],
+    ["ohne Datum", "monatlich", "Datum"],
+    ["ohne Fälligkeitstag", "monatlich", "Fälligkeitstag"],
+  ])("test_p6_%s bleibt die nächste Fälligkeit leer", async (_fall, rhythmus, leeren) => {
+    const { el } = await regelZumPosten("2026-01-15");
+    await waehleRhythmus(el, rhythmus);
+    if (leeren) await eingeben(el, leeren, "");
+    expect(feld(el, NAECHSTE).value).toBe("");
+  });
+
+  it.each([
+    ["regel_start", ZU_FRUEH],
+    ["regel_vorhanden", "Wird von einer Regel gebucht. Rhythmus und Betrag stehen unter Einstellungen → Regeln."],
+  ])("test_p5_Ablehnung %s wird in Worten gemeldet", async (grund, meldung) => {
+    const { el } = await regelZumPosten("2026-01-15", { antworten: { kostenposten_speichern: wirfFehler("ungueltige_daten", grund) } });
+    await waehleRhythmus(el, "monatlich");
+    await speichern(el);
+    expect(text(el)).toContain(meldung);
+    expect(text(el)).not.toContain(grund);
   });
 
   it("test_p6_ein von Hand geändertes Datum bleibt stehen", async () => {

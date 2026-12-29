@@ -91,6 +91,14 @@ describe("Kennzahlen", () => {
     expect(t).not.toMatch(/\bnull\b|undefined|NaN/);
   });
 
+  it("test_p11_Kosten pro Monat ohne Wert steht als Strich ohne Einheit", async () => {
+    const k = kennzahlen("f1");
+    k.kosten = { ...k.kosten, je_monat: { ...k.kosten.je_monat, gesamt: null } };
+    const { el } = await detail({ k });
+    const begriff = suche(el, "dt").find((e) => e.textContent.trim() === "Kosten");
+    expect(begriff?.nextElementSibling.textContent.trim()).toBe("–");
+  });
+
   it("ohne Finanzdetails entfallen die Kosten und alle Kostenbereiche, Verbrauch bleibt", async () => {
     const { el, aufrufe } = await detail({ rechte: RECHTE.erfassen, k: ohneKosten("f1") });
     const t = text(el);

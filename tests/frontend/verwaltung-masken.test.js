@@ -1085,6 +1085,22 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(flaechen(el)).toHaveLength(1);
   });
 
+  it("test_p9_ein_ueberholter_abruf_hebt_die_sperre_der_neuen_wahl_nicht_auf", async () => {
+    zeichne();
+    const alt = { width: 1600, height: 900, close: vi.fn() };
+    vi.stubGlobal("createImageBitmap", vi.fn()
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockImplementation(async () => alt));
+    const gespeichert = aufschiebbar();
+    const { el } = await bearbeiten({ f1: BILD }, { fahrzeugbild: () => gespeichert.versprechen });
+    await druecke(el, "Ausschnitt ändern");
+    await datei(el);
+    gespeichert.aufloesen({ gross: BILD });
+    await ruhe(25);
+    expect(alt.close).toHaveBeenCalled();
+    erwarteGesperrt(el, ["Foto wählen"]);
+  });
+
   it.each([
     ["zu viele Bildpunkte", { breite: 12001, hoehe: 10000 }, "Das Bild hat zu viele Bildpunkte (höchstens 120 Megapixel)."],
     ["nicht lesbar", { laedt: false }, ART],
