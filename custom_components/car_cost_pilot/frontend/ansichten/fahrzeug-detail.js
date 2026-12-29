@@ -362,7 +362,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const offen = strom.anzeige_kwh_100km == null;
     const unter = offen
       ? t.bordcomputer_noch_offen
-      : t.bordcomputer_vergleich.replace("{km}", km(strom.anzeige_km, s)).replace("{abweichung}", abweichungstext(strom.abweichung_kwh_100km, s));
+      : t.bordcomputer_vergleich.replace("{km}", km(strom.anzeige_km, s)).replace("{abweichung}", `${abweichungstext(strom.abweichung_kwh_100km, s)} kWh/100 km`);
     return html`<div class="breit">
       <dt>${t.anzeigeverbrauch}</dt>
       <dd>
