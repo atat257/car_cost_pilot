@@ -46,6 +46,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     _besitz: { state: true },
     _aktiv: { state: true },
     _zuschnitt: { state: true },
+    _liest: { state: true },
   };
 
   static styles = [
@@ -132,6 +133,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     this._besitzNeu = null;
     this._aktiv = null;
     this._zuschnitt = null;
+    this._liest = false;
     this._fotoNr += 1;
     if (offen && (this.nurNeu || this.nurFahrzeug)) this.dispatchEvent(new CustomEvent("ccp-fertig"));
   }
@@ -223,6 +225,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   speichere() {
+    if (this._liest) return;
     const { werte, fehler } = this._fahrzeugWerte();
     if (Object.keys(fehler).length) return this.zeigeFehlerfelder(fehler);
     return this.senden(async () => {
@@ -244,6 +247,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     const datei = feld.files?.[0];
     if (!datei) return;
     this._fotoFehler = null;
+    this._liest = true;
     const nr = ++this._fotoNr;
     try {
       const inhalt = await inSpeicher(datei);
@@ -252,7 +256,10 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       if (nr === this._fotoNr) this._fotoFehler = this.t.vw.foto_fehler[err.message] ?? this.t.vw.foto_fehler.lesen;
     }
     // Erst nach dem Lesen leeren: Die WebView soll die Auswahl bis dahin behalten.
-    if (nr === this._fotoNr) feld.value = "";
+    if (nr === this._fotoNr) {
+      feld.value = "";
+      this._liest = false;
+    }
     this.requestUpdate();
   }
 
@@ -265,6 +272,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   /** „Ausschnitt ändern“: die in diesem Dialog gewählte Datei, sonst das gespeicherte große Foto. */
   async _ausschnittAendern(f) {
     this._fotoFehler = null;
+    this._liest = true;
     const nr = ++this._fotoNr;
     try {
       if (this._datei) {
@@ -278,6 +286,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       this._fotoFehler = this.t.vw.foto_fehler[err.message] ?? this.grundText(err) ?? err.text;
       if (err.code === "unauthorized") this._meldeFehler(err);
     }
+    if (nr === this._fotoNr) this._liest = false;
     this.requestUpdate();
   }
 
@@ -305,14 +314,15 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       ${bild ? html`<img class="foto vorschau" src=${bild} alt=${this._w.name} />` : nothing}
       <input type="file" accept=${fotoTypen()} hidden @change=${(e) => this._fotoGewaehlt(e)} />
       <div class="fotoknoepfe">
-        <button type="button" class="knopf" @click=${() => this.renderRoot.querySelector("input[type=file]").click()}>
+        <button type="button" class="knopf" ?disabled=${this._liest} @click=${() => this.renderRoot.querySelector("input[type=file]").click()}>
           ${t.vw.foto_waehlen}
         </button>
         ${bild
-          ? html`<button type="button" class="knopf" @click=${() => this._ausschnittAendern(f)}>${t.vw.ausschnitt_aendern}</button>
+          ? html`<button type="button" class="knopf" ?disabled=${this._liest} @click=${() => this._ausschnittAendern(f)}>${t.vw.ausschnitt_aendern}</button>
               <button
                 type="button"
                 class="knopf"
+                ?disabled=${this._liest}
                 @click=${() => {
                   this._foto = vorhanden ? "entfernen" : null;
                   this._datei = null;
@@ -324,6 +334,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
               </button>`
           : nothing}
       </div>
+      ${this._liest ? html`<span class="leise" role="status">${t.vw.foto_liest}</span>` : nothing}
       ${this._fotoFehler ? html`<span class="fehlertext" role="alert">${this._fotoFehler}</span>` : nothing}
     </div>`;
   }
@@ -616,6 +627,11 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
         tun: () =>
           this.senden(async () => {
             await this.api.befehl("fahrzeug_loeschen", { eintrag_id: eintrag.id });
+            // Aus der Detailansicht zur Liste, solange dieser Dialog noch eingehängt ist.
+            if (this.nurFahrzeug) {
+              const detail = { adresse: "/car_cost_pilot/fahrzeuge", gespeichert: true };
+              this.dispatchEvent(new CustomEvent("ccp-navigieren", { detail, bubbles: true, composed: true }));
+            }
             await this.fertig();
           }),
       },

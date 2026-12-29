@@ -84,6 +84,7 @@ export class FahrzeugDetail extends DialogeBasis {
   updated(geaendert) {
     if (geaendert.has("unterpfad") && geaendert.get("unterpfad") !== undefined) {
       this._popupGeaendert = false;
+      this._bearbeiten = false;
       this.schliesse();
       this._daten = null;
       this._b = {};
@@ -134,8 +135,7 @@ export class FahrzeugDetail extends DialogeBasis {
   async _ladeFoto(id, nr) {
     try {
       const { bilder } = await this.api.fahrzeugbilderKlein([id]);
-      if (!bilder?.[id]) return;
-      const { gross } = await this.api.fahrzeugbild(id);
+      const gross = bilder?.[id] ? (await this.api.fahrzeugbild(id)).gross : null;
       if (nr === this._nr) this._foto = gross;
     } catch {
       // Ohne Foto ist die Ansicht vollständig.

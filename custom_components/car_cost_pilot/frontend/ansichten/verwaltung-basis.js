@@ -182,7 +182,7 @@ export class VerwaltungBasis extends DialogeBasis {
           </button>`
         : ""}
       <button type="button" class="knopf" @click=${() => this._schliessenAnfrage()}>${t.abbrechen}</button>
-      <button type="button" class="knopf haupt" ?disabled=${this._formLaeuft} @click=${() => this.speichere()}>
+      <button type="button" class="knopf haupt" ?disabled=${this._formLaeuft || this._liest} @click=${() => this.speichere()}>
         ${t.speichern}
       </button>
     </div>`;

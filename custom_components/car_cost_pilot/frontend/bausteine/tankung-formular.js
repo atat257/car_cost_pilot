@@ -983,6 +983,7 @@ export class TankungFormular extends LitElement {
               id: "kurs",
               label: t.kurs,
               wert: kurs,
+              einheit: `€/${w.waehrung}`,
               modus: "decimal",
               pflicht: true,
               hinweis: kursHinweis,

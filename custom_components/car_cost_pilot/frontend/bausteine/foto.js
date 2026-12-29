@@ -1,6 +1,7 @@
 // Fahrzeugfoto im Browser lesen, zuschneiden und als zwei JPEG-Fassungen innerhalb der Grenzen des Servers ausgeben.
 const MAX_QUELLE = 20 * 1024 * 1024;
 const MIN_SEITE = 64;
+const MAX_PUNKTE = 120_000_000;
 const HEIC_MARKEN = ["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1"];
 const FASSUNGEN = { gross: { breite: 960, bytes: 400 * 1024 }, klein: { breite: 640, bytes: 60 * 1024 } };
 const QUALITAETEN = [0.85, 0.75, 0.65, 0.55, 0.5];
@@ -67,9 +68,25 @@ export async function inSpeicher(datei) {
   throw new Error("lesen");
 }
 
-/** Liest die Datei unabhängig von Endung und Typ; wirft den Grund (`quelle`, `lesen`, `heic`, `art`, `klein`). */
-export async function fotoLesen(datei) {
-  const inhalt = await inSpeicher(datei);
+/** Bildpunkte laut `Image`, noch ohne Dekodieren des ganzen Bilds; 0, wenn es sich so nicht laden lässt. */
+function bildpunkte(inhalt) {
+  return new Promise((fertig) => {
+    const bild = new Image();
+    const adresse = URL.createObjectURL(inhalt);
+    const ende = (punkte) => {
+      URL.revokeObjectURL(adresse);
+      fertig(punkte);
+    };
+    bild.onload = () => ende(bild.naturalWidth * bild.naturalHeight);
+    bild.onerror = () => ende(0);
+    bild.src = adresse;
+  });
+}
+
+/** Liest den Inhalt aus `inSpeicher` unabhängig von Endung und Typ; wirft den Grund (`quelle`, `punkte`, `heic`, `art`, `klein`). */
+export async function fotoLesen(inhalt) {
+  if (inhalt.size > MAX_QUELLE) throw new Error("quelle");
+  if ((await bildpunkte(inhalt)) > MAX_PUNKTE) throw new Error("punkte");
   let bild;
   try {
     bild = await createImageBitmap(inhalt, { imageOrientation: "from-image" });
