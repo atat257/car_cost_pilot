@@ -2,7 +2,7 @@
 // erreicht, Felder über ihre Beschriftung, Schaltflächen über ihren Text.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode, energieEintrag } from "./hilfen.js";
-import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, umschalten, ungueltig } from "./hilfen-erfassung.js";
+import { benziner, feld, knopf, schalter, setze, uhr, uhrZurueck, tiefsterFokus, umschalten, ungueltig } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { ELEKTRISCH, HYBRID } from "./hilfen-fahrzeuge.js";
 
@@ -95,6 +95,7 @@ describe("Bordcomputer im Ladeformular", () => {
     const { el, aufrufe } = await phev({ ladung_speichern: { id: "l1" } });
     for (const n of ["Ab Reset", "Ab Laden", "Zähler zurückgesetzt bei"]) expect(feld(el, n), n).toBeUndefined();
     await fuellen(el);
+    setze(el, "Menge", "8"); // innerhalb der Akkukapazität von 12 kWh
     setze(el, "Bordcomputer", "16,5");
     if (an) await vollgeladen(el);
     expect(feld(el, "Bordcomputer").value).toBe("16,5");
@@ -312,6 +313,7 @@ describe("AB-53 Speichern", () => {
     const { el, aufrufe } = await erfassen(benziner(1, HYBRID), { ladung_speichern: { id: "l1" } });
     await ladevorgangWaehlen(el);
     await fuellen(el);
+    setze(el, "Menge", "8");
     speichernKnopf(el).click();
     await ruhe(8);
     expect(aufrufeVon(aufrufe, "ladung_speichern")).toHaveLength(1);
@@ -513,5 +515,96 @@ describe("Ladeart", () => {
     speichernKnopf(el).click();
     await ruhe(8);
     expect(aufrufeVon(aufrufe, "ladung_speichern")[0].werte.ladeart).toBe(art.toLowerCase());
+  });
+});
+
+describe("Ladevorgang: Akkukapazität und Kilometerstand", () => {
+  const WARNUNG = "Mehr als die Akkukapazität (12,8 kWh). Bitte prüfen.";
+  const ABLEHNUNG = "Mehr als 125 % der Akkukapazität des Fahrzeugs.";
+
+  async function plugin(antworten = {}) {
+    const r = await erfassen(benziner(1, { ...HYBRID, akku_netto_wh: 12800 }), antworten);
+    await ladevorgangWaehlen(r.el);
+    await fuellen(r.el);
+    setze(r.el, "Menge", "12");
+    await ruhe(4);
+    return r;
+  }
+  async function absenden(el) {
+    speichernKnopf(el).click();
+    await ruhe(10);
+  }
+
+  it.each([
+    ["12,8", false, false],
+    ["12,801", true, false],
+    ["16", true, false],
+    ["16,001", false, true],
+  ])("test_p4_Menge %s kWh bei 12,8 kWh Kapazität: Warnung %s, Ablehnung %s", async (menge, warnung, abgelehnt) => {
+    const { el, aufrufe } = await plugin({ ladung_speichern: { id: "l1" } });
+    setze(el, "Menge", menge);
+    await ruhe(4);
+    expect(text(el).includes(WARNUNG)).toBe(warnung);
+    await absenden(el);
+    expect(text(el).includes(ABLEHNUNG)).toBe(abgelehnt);
+    expect(aufrufeVon(aufrufe, "ladung_speichern")).toHaveLength(abgelehnt ? 0 : 1);
+  });
+
+  const beleg = (art) => ({ km: 13000, datum: "2026-12-01", art });
+  it.each([
+    ["schon", "uebernahme", { unten: beleg("uebernahme"), oben: null }],
+    ["erst", "ladung", { unten: null, oben: { ...beleg("ladung"), km: 12000 } }],
+  ])("test_p4_abgelehnter Kilometerstand: Meldung „waren es %s“ (%s), Eingaben bleiben", async (wort, _art, rahmenAntwort) => {
+    const { el, aufrufe } = await plugin({
+      ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+      km_rahmen: rahmenAntwort,
+    });
+    await absenden(el);
+    expect(aufrufeVon(aufrufe, "km_rahmen")).toMatchObject([{ fahrzeug_id: "f1" }]);
+    expect(text(el)).toMatch(new RegExp(`Am 01\\.12\\.2026 waren es ${wort} 1[23]\\.000 km \\(.+\\)\\. Bitte Kilometerstand oder Datum ändern\\.`));
+    expect(feld(el, "Kilometerstand").value).toBe("12500");
+    expect(feld(el, "Menge").value).toBe("12");
+    expect(feld(el, "Kommentar").value).toBe("Wallbox");
+    expect(tiefsterFokus()).toBe(feld(el, "Kilometerstand"));
+    setze(el, "Kilometerstand", "13100");
+    await ruhe(4);
+    expect(text(el)).not.toContain(`waren es ${wort}`);
+  });
+
+  it("test_p4_Bearbeiten nennt den eigenen Ladevorgang bei der Frage nach dem Rahmen", async () => {
+    const eintraege = [{ id: "l0", fahrzeug_id: "f1", start: "2026-11-05T10:00:00+01:00", km: 1000, wh_gemessen: 30000, betrag_cent: 900, soc_vor: null, soc_nach: null, anzeige_verbrauch: null, anzeige_ab_laden: null, anzeige_reset_km: null, erstellt_von: "u1", tags: [] }];
+    const { el, aufrufe } = await rahmen({
+      route: adr("tankungen"),
+      rechte: RECHTE.beides,
+      fahrzeuge: [benziner(1, ELEKTRISCH)],
+      antworten: {
+        ladungen: { eintraege },
+        ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+        km_rahmen: { unten: beleg("ladung"), oben: null },
+      },
+      warteAuf: "Testwagen 1",
+    });
+    await ruhe(8);
+    energieEintrag(el).click();
+    await ruhe(6);
+    knopf(el, "Bearbeiten").click();
+    await ruhe(8);
+    setze(el, "Kilometerstand", "900");
+    await ruhe(4);
+    knopf(el, "Speichern").click();
+    await ruhe(10);
+    expect(aufrufeVon(aufrufe, "km_rahmen")).toMatchObject([{ fahrzeug_id: "f1", tabelle: "ladung", eintrag_id: eintraege[0].id }]);
+    expect(text(el)).toContain("waren es schon 13.000 km");
+    expect(tiefsterFokus()).toBe(feld(el, "Kilometerstand"));
+  });
+
+  it("test_p4_ohne Antwort von km_rahmen steht die allgemeine Meldung", async () => {
+    const { el } = await plugin({
+      ladung_speichern: wirfFehler("ungueltige_daten", "km_folge"),
+      km_rahmen: wirfFehler("unbekannt", "x"),
+    });
+    await absenden(el);
+    expect(text(el)).toContain("Der Kilometerstand passt nicht zum Datum.");
+    expect(feld(el, "Kilometerstand").value).toBe("12500");
   });
 });

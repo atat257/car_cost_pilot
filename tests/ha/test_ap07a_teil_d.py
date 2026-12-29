@@ -45,7 +45,7 @@ async def test_summe_muss_zu_den_positionen_passen(umgebung):
         umgebung.ids["a"],
         "2026-03-15",
         bezeichnung="Falsche Summe",
-        km=1000,
+        km=12_000,
         betrag_cent=1,
         positionen=[{"bezeichnung": "Eins", "betrag_cent": 100}],
     )
@@ -58,20 +58,22 @@ async def test_ohne_positionen_ist_null_zulaessig_und_leere_liste_nicht(umgebung
         "kostenposten_speichern",
         "beide",
         werte=posten(
-            a, "2026-03-15", bezeichnung="Ohne Positionen", positionen=None, km=5
+            a, "2026-03-15", bezeichnung="Ohne Positionen", positionen=None, km=12_000
         ),
     )
     assert (await _gespeichert(umgebung, "Ohne Positionen"))["positionen"] is None
     await umgebung.fehler(
         "kostenposten_speichern",
         "beide",
-        werte=posten(a, "2026-03-15", bezeichnung="Leere Liste", positionen=[], km=5),
+        werte=posten(
+            a, "2026-03-15", bezeichnung="Leere Liste", positionen=[], km=12_000
+        ),
     )
 
 
 @pytest.mark.parametrize("feldname", ["status", "regel_id", "regel_faellig_am"])
 async def test_kein_status_und_keine_regelfelder_ueber_den_befehl(umgebung, feldname):
-    werte = posten(umgebung.ids["a"], "2026-03-15", km=5) | {feldname: "offen"}
+    werte = posten(umgebung.ids["a"], "2026-03-15", km=12_000) | {feldname: "offen"}
     await umgebung.fehler("kostenposten_speichern", "beide", werte=werte)
 
 

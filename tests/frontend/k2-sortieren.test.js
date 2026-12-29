@@ -23,7 +23,7 @@ const liste = () => ({
   kategorien: KATEGORIEN_REIHE.map((schluessel, i) => ({ schluessel, name: `Kat ${i + 1}`, aktiv: true })),
 });
 
-async function oeffnen({ bereich = "", antworten = {}, narrow = false } = {}) {
+async function oeffnen({ bereich = "kategorien", antworten = {}, narrow = false } = {}) {
   return rahmen({
     route: adr(bereich ? `verwaltung/${bereich}` : "verwaltung"),
     narrow,

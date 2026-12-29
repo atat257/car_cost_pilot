@@ -4,6 +4,7 @@ import {
   TANKEN, alleElemente, ansichtOeffnen, benziner, feld, fehlertext, istAn, knopf, ruhe, schalter, setze, suche,
   tankung, text, uhr, uhrZurueck, umschalten, ungueltig, waehle,
 } from "./hilfen-erfassung.js";
+import { abgelehnt, FAELLE, pruefeMeldung } from "./hilfen-kilometer.js";
 import { vorbereiten } from "./hilfen-ap7b.js";
 import { aufraeumen, aufrufeVon, wirfOhneCode } from "./hilfen.js";
 
@@ -34,7 +35,7 @@ const artKnoepfe = (el) =>
     .map((b) => b.textContent.trim())
     .filter((t) => ARTEN.includes(t));
 
-async function oeffneForm(art, { fahrzeug = "benzin", tankungen = [], ladungen = [] } = {}) {
+async function oeffneForm(art, { fahrzeug = "benzin", tankungen = [], ladungen = [], antworten = {} } = {}) {
   const r = await ansichtOeffnen(TANKEN, {
     antworten: {
       fahrzeuge: { eintraege: [benziner(1, FAHRZEUGE[fahrzeug])] },
@@ -43,6 +44,7 @@ async function oeffneForm(art, { fahrzeug = "benzin", tankungen = [], ladungen =
       tankung_speichern: { id: "n1" },
       ladung_speichern: { id: "n2" },
       adblue_speichern: { id: "n3" },
+      ...antworten,
     },
     warteAuf: "Kilometerstand",
   });
@@ -330,5 +332,15 @@ describe("Ladevorgang: Preis je kWh, Ladeart und Kurs", () => {
     await ruhe(6);
     expect(feld(el, "Kurs").value.replace(",", ".")).toBe("1.05");
     expect(text(el)).toContain("02.11.2026");
+  });
+});
+
+describe("AdBlue: Kilometerstand passt nicht zum Datum", () => {
+  it.each(FAELLE.slice(0, 2))("test_p4_AdBlue: Meldung „waren es %s“ (%s) am Feld", async (wort, art, rahmenAntwort) => {
+    const { el, aufrufe } = await oeffneForm("AdBlue", { fahrzeug: "diesel", antworten: abgelehnt("adblue_speichern", rahmenAntwort) });
+    await ausfuellen(el, { Kilometerstand: "900", Menge: "10", Gesamtpreis: "12" });
+    await sichern(el);
+    expect(feld(el, "Menge").value).toBe("10");
+    await pruefeMeldung(el, aufrufe, { wort, art, km: "900" });
   });
 });

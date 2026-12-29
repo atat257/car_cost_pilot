@@ -1,6 +1,7 @@
 // Foto lesen und zuschneiden (AP8b B1, B2). Alle Bilder sind erfunden.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ausschnitt, fotoLesen, fotoZuschneiden, hoechsterZoom } from "../../custom_components/car_cost_pilot/frontend/bausteine/foto.js";
+import { bildErsatz } from "./hilfen.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -108,9 +109,13 @@ describe("Lesen und Gründe", () => {
   const lesbar = (width = 640, height = 360) => {
     const spion = vi.fn(async () => ({ width, height, close: vi.fn() }));
     vi.stubGlobal("createImageBitmap", spion);
+    bildErsatz({ breite: width, hoehe: height });
     return spion;
   };
-  const unlesbar = () => vi.stubGlobal("createImageBitmap", vi.fn(async () => Promise.reject(new Error("nein"))));
+  const unlesbar = () => {
+    bildErsatz({ laedt: false });
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => Promise.reject(new Error("nein"))));
+  };
 
   it("test_p4_grund_quelle_vor_dem_lesen", async () => {
     const spion = lesbar();
@@ -148,6 +153,40 @@ describe("Lesen und Gründe", () => {
     const spion = lesbar(64, 64);
     await expect(fotoLesen(datei(kopf("heic"), { name: "bild.heic", type }))).resolves.toMatchObject({ width: 64, height: 64 });
     expect(spion.mock.calls[0][1]).toMatchObject({ imageOrientation: "from-image" });
+  });
+
+  it.each([
+    ["12000 mal 10000", 12000, 10000],
+    ["120000000 mal 1", 120_000_000, 1],
+  ])("test_p9_genau_120_megapixel_werden_angenommen_%s", async (_n, width, height) => {
+    const spion = lesbar(640, 360);
+    const bilder = bildErsatz({ breite: width, hoehe: height });
+    await expect(fotoLesen(datei([1]))).resolves.toMatchObject({ width: 640 });
+    expect(spion).toHaveBeenCalledTimes(1);
+    expect(bilder.erzeugt).toHaveLength(1);
+    expect(bilder.freigegeben).toEqual(bilder.erzeugt);
+  });
+
+  it.each([
+    ["ein Bildpunkt zu viel", 120_000_001, 1],
+    ["12001 mal 10000", 12001, 10000],
+  ])("test_p9_grund_punkte_ohne_dekodieren_%s", async (_n, width, height) => {
+    const spion = lesbar(640, 360);
+    const bilder = bildErsatz({ breite: width, hoehe: height });
+    await expect(fotoLesen(datei([1]))).rejects.toThrow(/^punkte$/);
+    expect(spion).not.toHaveBeenCalled();
+    expect(bilder.freigegeben).toEqual(bilder.erzeugt);
+  });
+
+  it.each([
+    ["heic", kopf("heic")],
+    ["art", kopf("avif")],
+  ])("test_p9_laedt_das_bild_nicht_entscheidet_der_dateikopf_%s_und_die_adresse_ist_frei", async (grund, bytes) => {
+    unlesbar();
+    const bilder = bildErsatz({ laedt: false });
+    await expect(fotoLesen(datei(bytes))).rejects.toThrow(new RegExp(`^${grund}$`));
+    expect(bilder.erzeugt).toHaveLength(1);
+    expect(bilder.freigegeben).toEqual(bilder.erzeugt);
   });
 
   it("test_p4_grund_zu_gross", () => {

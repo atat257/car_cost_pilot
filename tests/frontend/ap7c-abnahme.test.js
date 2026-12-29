@@ -1,6 +1,6 @@
 // AP7c Abnahme-Runde: Regressionstests AB-31 bis AB-52. Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { alleElemente, aufraeumen, aufrufeVon, RECHTE, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
+import { bildErsatz, alleElemente, aufraeumen, aufrufeVon, RECHTE, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
 import { benziner, feld, fehlertext, fuelle, knopf, istGewaehlt, schalter, setze, uhr, uhrZurueck } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, vorbereiten } from "./hilfen-ap7b.js";
 import { AUSWAHL_KOSTEN, kostenAntwort, offen } from "./hilfen-kosten.js";
@@ -11,6 +11,9 @@ import { eingabe, feld as auswahlfeld, LAENDER, liste, optionen, tippe } from ".
 beforeEach(() => {
   vorbereiten();
   uhr();
+});
+beforeEach(() => {
+  bildErsatz();
 });
 afterEach(() => {
   uhrZurueck();
@@ -120,7 +123,7 @@ describe("AB-32 / AB-45 Umschalter und Diagramm", () => {
     expect(abschnitt, "Abschnitt mit dem Diagramm").toBeTruthy();
     expect(alleElemente(abschnitt).some((e) => e.style?.width), "Balken").toBe(true);
     // Die Karte „Jahre im Überblick“ ist eine Tabelle und gehört nicht zum Diagramm.
-    expect(suche(abschnitt, "table").filter((x) => !text(x).includes("Gefahrene km"))).toHaveLength(0);
+    expect(suche(abschnitt, "table").filter((x) => !text(x).includes("Gefahren"))).toHaveLength(0);
     const t = text(abschnitt);
     expect(t).toContain("Versicherung");
     expect(t).toMatch(/€|ct/);

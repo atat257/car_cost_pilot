@@ -121,7 +121,9 @@ async def test_p6_liste_elektro(umgebung):
 
 async def test_p6_liste_phev_ohne_streckenwerte(umgebung):
     fz = await _fahrzeug(umgebung, PHEV)
-    eins = await _laden(umgebung, fz, "2025-02-01", 10200, soc_nach=80)
+    eins = await _laden(
+        umgebung, fz, "2025-02-01", 10200, wh_gemessen=8_000, soc_nach=80
+    )
     zwei = await _laden(
         umgebung, fz, "2025-02-10", 10400, wh_gemessen=8_000, soc_nach=80
     )
@@ -170,7 +172,7 @@ async def test_p6_strom_und_mix_ohne_kostenfelder(umgebung, profil):
     for tag, km in (("2025-02-01", 10500), ("2025-03-01", 11500)):
         werte = tankung(hybrid, tag, km, voll=True)
         await umgebung.ok("tankung_speichern", werte=werte)
-        await _laden(umgebung, hybrid, tag, km + 1, soc_nach=80)
+        await _laden(umgebung, hybrid, tag, km + 1, wh_gemessen=8_000, soc_nach=80)
     finanz = profil != "erfassen"
     for fz, feld in ((elektro, "strom"), (hybrid, "mix")):
         antwort = await umgebung.ok("kennzahlen", profil, fahrzeug_id=fz)

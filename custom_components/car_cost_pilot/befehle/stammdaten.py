@@ -13,7 +13,7 @@ from ..kern.daten import (
     zugriff,
 )
 from ..kern.daten.fehler import NICHT_VORHANDEN, NichtGefunden
-from . import schema
+from . import km_folge, schema
 from .grundlagen import Anfrage, Befehl
 
 STANDARD_LAND = "DE"
@@ -57,7 +57,14 @@ def _speichern(tabelle: str) -> Befehl:
     def ausfuehren(a: Anfrage, daten: dict) -> dict | None:
         werte = dict(daten["werte"])
         eintrag_id = daten.get("eintrag_id")
+        regel = daten.get("regel")
         vorher = None
+        if regel is not None:
+            # Aus dem Posten wird eine Regel: das Recht an Regeln zuerst.
+            if not berechtigung.darf(a.rechte, "stammdaten_schreiben"):
+                raise berechtigung.KeinZugriff
+            if eintrag_id is None:
+                raise pruefungen.ungueltig("regel")
         if eintrag_id is None:
             pruefen_aenderung(a, tabelle, "anlegen", None, werte)
             eintrag_id = zugriff.anlegen(a.v, tabelle, werte, a.kontext)
@@ -67,7 +74,8 @@ def _speichern(tabelle: str) -> Befehl:
             if tabelle == "kostenposten" and vorher["status"] == "offen":
                 werte["status"] = "gebucht"
             pruefen_aenderung(a, tabelle, "aendern", vorher, werte)
-            zugriff.aendern(a.v, tabelle, eintrag_id, werte, a.kontext)
+            if werte or regel is None:
+                zugriff.aendern(a.v, tabelle, eintrag_id, werte, a.kontext)
         datensatz = zugriff.lesen(a.v, tabelle, eintrag_id)
         # Geprüft wird der Stand nach der Änderung; ein Fehler verwirft alles.
         if tabelle == "fahrzeug":
@@ -76,6 +84,11 @@ def _speichern(tabelle: str) -> Befehl:
             _unterart_pruefen(a, datensatz, vorher)
         if tabelle == "regel":
             return _regel_gespeichert(a, datensatz, werte)
+        if tabelle in ("tankung", "kostenposten"):
+            km_folge.pruefen(a, tabelle, datensatz, vorher)
+        if regel is not None:
+            gebucht = _regel_aus_posten(a, datensatz, regel)
+            return gefiltert(a, tabelle, datensatz) | {"gebucht": gebucht}
         return gefiltert(a, tabelle, datensatz)
 
     vorgang = {
@@ -124,6 +137,20 @@ def _regel_gespeichert(a: Anfrage, regel: dict, werte: dict) -> dict:
     gebucht = regelbuchung.regel_buchen(a.v, regel["id"], a.heute, kontext)
     ergebnis = gefiltert(a, "regel", zugriff.lesen(a.v, "regel", regel["id"]))
     return ergebnis | {"gebucht": gebucht}
+
+
+def _regel_aus_posten(a: Anfrage, posten: dict, regel: dict) -> int:
+    """Der Posten bleibt bestehen; die Regel beginnt danach. Liefert die Buchungen."""
+    if posten["regel_id"] is not None:
+        raise pruefungen.UngueltigeDaten(
+            "Ungültiger Wert in Spalte regel_id.", "regel_id", "regel_vorhanden"
+        )
+    if isinstance(regel.get("start"), str) and regel["start"] <= posten["datum"]:
+        raise pruefungen.UngueltigeDaten(
+            "Ungültiger Wert in Spalte start.", "start", "regel_start"
+        )
+    werte = regel | {"fahrzeug_id": posten["fahrzeug_id"]}
+    return _speichern("regel").ausfuehren(a, {"werte": werte})["gebucht"]
 
 
 def _loeschen(tabelle: str, vorgang: str) -> Befehl:
@@ -429,7 +456,23 @@ def _adblue_speichern(a: Anfrage, daten: dict) -> dict | None:
     posten["bemerkung"] = daten.get("kommentar")
     pruefen_aenderung(a, "kostenposten", "anlegen", None, posten)
     eintrag_id = zugriff.anlegen(a.v, "kostenposten", posten, a.kontext)
-    return gefiltert(a, "kostenposten", zugriff.lesen(a.v, "kostenposten", eintrag_id))
+    datensatz = zugriff.lesen(a.v, "kostenposten", eintrag_id)
+    km_folge.pruefen(a, "kostenposten", datensatz, None)
+    return gefiltert(a, "kostenposten", datensatz)
+
+
+def _km_rahmen(a: Anfrage, daten: dict) -> dict:
+    fahrzeug_id = vorhanden(a, "fahrzeug", daten["fahrzeug_id"])["id"]
+    ausser = None
+    if "eintrag_id" in daten:
+        ausser = (daten["tabelle"], daten["eintrag_id"])
+    unten, oben = km_folge.grenzen(a, fahrzeug_id, daten["zeit"], ausser)
+    return {
+        name: None
+        if s is None
+        else {"km": s.km, "datum": s.tag.isoformat(), "art": s.art}
+        for name, s in (("unten", unten), ("oben", oben))
+    }
 
 
 def _ladungen(a: Anfrage, daten: dict) -> dict:
@@ -462,6 +505,19 @@ def _reset_pruefen(ladung: dict) -> None:
             "Ungültiger Wert in Spalte anzeige_reset_km.",
             "anzeige_reset_km",
             "reset_km",
+        )
+
+
+def _akku_pruefen(a: Anfrage, ladung: dict, vorher: dict | None) -> None:
+    """Mehr als 125 % der nutzbaren Akkukapazität gibt es nicht."""
+    if vorher is not None and all(
+        ladung[feld] == vorher[feld] for feld in ("fahrzeug_id", "wh_gemessen")
+    ):
+        return
+    akku = zugriff.lesen(a.v, "fahrzeug", ladung["fahrzeug_id"])["akku_netto_wh"]
+    if akku is not None and ladung["wh_gemessen"] * 4 > akku * 5:
+        raise pruefungen.UngueltigeDaten(
+            "Ungültiger Wert in Spalte wh_gemessen.", "wh_gemessen", "akku_menge"
         )
 
 
@@ -499,7 +555,10 @@ def _ladung_speichern() -> Befehl:
             eintrag_id = zugriff.anlegen(a.v, "ladung", werte, a.kontext)
         else:
             zugriff.aendern(a.v, "ladung", eintrag_id, werte, a.kontext)
-        return gefiltert(a, "ladung", zugriff.lesen(a.v, "ladung", eintrag_id))
+        datensatz = zugriff.lesen(a.v, "ladung", eintrag_id)
+        _akku_pruefen(a, datensatz, vorher)
+        km_folge.pruefen(a, "ladung", datensatz, vorher)
+        return gefiltert(a, "ladung", datensatz)
 
     return Befehl("belege_schreiben", schema.LADUNG_SPEICHERN, ausfuehren)
 
@@ -628,6 +687,7 @@ BEFEHLE = {
         "stammdaten_schreiben", schema.AUSWAHLLISTE, _auswahlliste_speichern
     ),
     "tankungen": Befehl("belege_lesen", schema.TANKUNGEN, _tankungen),
+    "km_rahmen": Befehl("belege_lesen", schema.KM_RAHMEN, _km_rahmen),
     "auswahlwert_umbenennen": Befehl(
         "stammdaten_schreiben", schema.UMBENENNEN, _umbenennen
     ),

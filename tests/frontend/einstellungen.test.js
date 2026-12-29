@@ -22,7 +22,7 @@ const liste = (extra = {}) => ({
   ...extra.rest,
 });
 
-async function oeffnen({ auswahl = liste(), antworten = {}, rechte = RECHTE.admin, bereich = "" } = {}) {
+async function oeffnen({ auswahl = liste(), antworten = {}, rechte = RECHTE.admin, bereich = "kategorien" } = {}) {
   const r = await rahmen({
     route: adr(bereich ? `verwaltung/${bereich}` : "verwaltung"),
     rechte,
@@ -518,5 +518,56 @@ describe("Darstellung: Fehler beim Speichern der Standardwerte", () => {
     expect(aufrufeVon(aufrufe, "einstellungen_speichern")).toHaveLength(1);
     expect(suche(el, "[role=alert]").map((m) => m.textContent.trim()).join(" ")).not.toBe("");
     expect(text(el)).not.toContain("Gespeichert");
+  });
+});
+
+// ------------------------------------------------------------ Reihenfolge und Einstieg der Bereiche
+const REIHENFOLGE = [
+  ["Fahrzeuge", "fahrzeuge"],
+  ["Kategorien", "kategorien"],
+  ["Kraftstoffsorten", "sorten"],
+  ["Regeln", "regeln"],
+  ["Tags", "tags"],
+  ["Papierkorb", "papierkorb"],
+  ["Darstellung", "darstellung"],
+  ["Berechtigungen", "berechtigungen"],
+  ["Über", "ueber"],
+  ["Protokoll", "protokoll"],
+];
+const bereichsNamen = (el) => suche(el, "nav button").map((b) => b.textContent.trim());
+
+describe("Reihenfolge der Bereiche", () => {
+  it("test_p14_Bereiche stehen in der festgelegten Reihenfolge", async () => {
+    const { el } = await oeffnen({ bereich: "" });
+    await ruhe(10);
+    expect(bereichsNamen(el)).toEqual(REIHENFOLGE.map(([name]) => name));
+  });
+
+  it("test_p14_„Einstellungen“ ohne Angabe öffnet den Bereich Fahrzeuge", async () => {
+    const { el, aufrufe } = await oeffnen({ bereich: "" });
+    await ruhe(10);
+    expect(aufrufeVon(aufrufe, "fahrzeuge").length).toBeGreaterThan(0);
+    expect(text(el)).toContain("Neues Fahrzeug");
+    expect(text(el)).toContain("Testwagen 1");
+  });
+
+  it.each(REIHENFOLGE)("test_p14_Direktadresse %s zeigt denselben Bereich wie die Auswahl", async (name, adresse) => {
+    const direkt = await oeffnen({ bereich: adresse });
+    await ruhe(10);
+    const inhalt = text(direkt.el);
+    aufraeumen();
+    const gewaehlt = await oeffnen({ bereich: "" });
+    await ruhe(10);
+    suche(gewaehlt.el, "nav button").find((b) => b.textContent.trim() === name).click();
+    await ruhe(10);
+    expect(text(gewaehlt.el)).toBe(inhalt);
+  });
+
+  it.each(["", "kategorien"])("test_p14_ohne Verwalten nur „Darstellung“ (Adresse „%s“)", async (bereich) => {
+    const { el } = await oeffnen({ bereich, rechte: RECHTE.erfassen });
+    await ruhe(10);
+    expect(bereichsNamen(el).filter((n) => n !== "Darstellung")).toEqual([]);
+    expect(text(el)).toContain("Automatisch (wie Home Assistant)");
+    expect(text(el)).not.toContain("Neues Fahrzeug");
   });
 });

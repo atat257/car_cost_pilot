@@ -17,13 +17,13 @@ const ARTEN = ["benzin", "diesel", "lpg", "cng"];
 const MAX_NAME = 60;
 const DARSTELLUNGEN = ["auto", "hell", "dunkel"];
 const ABSCHNITTE = [
-  ["darstellung", "darstellung"],
+  ["fahrzeuge", "bereich_fahrzeuge"],
   ["kategorien", "abschnitt_kategorien"],
   ["sorten", "abschnitt_sorten"],
-  ["tags", "tags"],
-  ["fahrzeuge", "bereich_fahrzeuge"],
   ["regeln", "bereich_regeln"],
+  ["tags", "tags"],
   ["papierkorb", "bereich_papierkorb"],
+  ["darstellung", "darstellung"],
   ["berechtigungen", "bereich_berechtigungen"],
   ["ueber", "abschnitt_ueber"],
   ["protokoll", "bereich_protokoll"],
@@ -268,7 +268,7 @@ export class Verwaltung extends AnsichtBasis {
   willUpdate(geaendert) {
     super.willUpdate(geaendert);
     if (geaendert.has("unterpfad")) {
-      this._abschnitt = ABSCHNITTE.find(([s]) => s === this.unterpfad)?.[0] ?? "darstellung";
+      this._abschnitt = ABSCHNITTE.find(([s]) => s === this.unterpfad)?.[0] ?? "fahrzeuge";
     }
     if (geaendert.has("_daten") && this._daten) {
       const { eigene, einst, auswahl } = this._daten;

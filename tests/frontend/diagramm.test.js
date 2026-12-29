@@ -57,7 +57,7 @@ describe("Diagramme der Detailansicht", () => {
   it("test_p10 die Tabelle enthält dieselben Werte wie das Diagramm und steht nur im Dialog", async () => {
     const { el } = await detail({ antworten: { kalenderjahre: { eintraege: jahreswerte(3) } } });
     // Außerhalb der Dialoge steht nur die Tabelle der Karte „Jahre im Überblick“.
-    expect(suche(el, "table").filter((t) => !t.textContent.includes("Gefahrene km"))).toEqual([]);
+    expect(suche(el, "table").filter((t) => !t.textContent.includes("Gefahren"))).toEqual([]);
     const dialoge = await tabellenDialoge(el);
     expect(dialoge.length).toBeGreaterThan(0);
     for (const d of dialoge) expect(d.inhalt).toContain("– Tabelle");
@@ -165,20 +165,21 @@ describe("Näherungen aus dem Füllstand im Diagramm", () => {
   it("test_p04_naeherung_traegt_zeichen_legende_und_quelle", async () => {
     const d = await diagramm([punkt("2026-01-10", 6.5), punkt("2026-03-10", 7.25, true)]);
     expect(suche(d, "path.punkt-naeherung").length).toBeGreaterThan(0);
-    expect(text(d)).toContain("◇ ≈ aus Füllstand");
-    expect(grafik(d).getAttribute("aria-label")).toContain("≈ 7,25 L/100 km");
+    expect(text(d)).toContain("◇ aus Füllstand berechnet");
+    expect(grafik(d).getAttribute("aria-label")).toContain("7,25 L/100 km");
     expect(grafik(d).getAttribute("aria-label")).toContain("aus Füllstand berechnet");
     grafik(d).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     grafik(d).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await ruhe(3);
     const tipp = suche(d, "[role=tooltip]")[0];
-    expect(tipp.textContent).toContain("≈ 7,25");
+    expect(tipp.textContent).toContain("7,25 L/100 km");
     expect(tipp.textContent).toContain("aus Füllstand berechnet");
     suche(d, "button").find((b) => b.textContent.trim() === "Als Tabelle").click();
     await ruhe(3);
-    const zellen = suche(d, "td").map((z) => z.textContent.trim());
-    expect(zellen).toContain("≈ 7,25");
-    expect(zellen).toContain("6,50");
+    // Zahl und Einheit sind fest verbunden (geschütztes Leerzeichen).
+    const zellen = suche(d, "td").map((z) => z.textContent.replace(/\s+/g, " ").trim());
+    expect(zellen).toContain("7,25 L/100 km");
+    expect(zellen).toContain("6,50 L/100 km");
   });
 
   it("test_p04_ohne_naeherung_keine_kennzeichnung_und_fehlende_werte_als_strich", async () => {

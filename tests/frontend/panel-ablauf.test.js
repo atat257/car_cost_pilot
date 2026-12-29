@@ -40,7 +40,7 @@ describe("Rechte-Matrix: Befehle beim Start und Kaufpreis", () => {
   });
 
   it("nur Verwalten ruft nie fahrzeuge ab", async () => {
-    const { aufrufe } = await rahmen({ rechte: RECHTE.verwalten, route: adr("verwaltung") });
+    const { aufrufe } = await rahmen({ rechte: RECHTE.verwalten, route: adr("verwaltung/darstellung") });
     expect(aufruftypen(aufrufe)).not.toContain("fahrzeuge");
     expect(aufruftypen(aufrufe)).toContain("rechte");
   });

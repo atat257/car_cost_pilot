@@ -21,8 +21,10 @@ from .hilfen_ws import (
     ELEKTRO,
     FAHRZEUG,
     TEXTE,
+    Abweichungen,
+    anlegen,
+    ergebnis,
     ladung,
-    tankung,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 from .test_altbestand import altbestand  # noqa: F401  (Fixture, migrierter Bestand)
@@ -30,7 +32,7 @@ from .test_altbestand import altbestand  # noqa: F401  (Fixture, migrierter Best
 PHEV = FAHRZEUG | {
     "antrieb": "phev",
     "kraftstoffart": "benzin",
-    "akku_netto_wh": 12_000,
+    "akku_netto_wh": 30_000,
 }
 HEV = FAHRZEUG | {"antrieb": "hev", "kraftstoffart": "benzin"}
 FREMDTEXT = "FREMDTEXT-AB53"
@@ -201,16 +203,6 @@ async def test_ab53_kilometerstand_ungueltig(umgebung, km):
     assert await umgebung.dump() == vorher
 
 
-async def test_ab53_kilometerstand_wie_bei_tankungen_nur_hinweis(umgebung):
-    """Ein Kilometerstand unter dem vorherigen Eintrag wird wie bei Tankungen
-    gespeichert; die Warnung zeigt die Oberfläche."""
-    fz = await _fahrzeug(umgebung, PHEV)
-    await umgebung.ok("tankung_speichern", werte=tankung(fz, "2025-06-01", 20000))
-    await umgebung.ok("ladung_speichern", werte=ladung(fz, "2025-07-01", 20100))
-    neu = await umgebung.ok("ladung_speichern", werte=ladung(fz, "2025-07-02", 19000))
-    assert neu["km"] == 19000
-
-
 @pytest.mark.parametrize(
     ("spalte", "wert"),
     [
@@ -350,6 +342,62 @@ async def test_ab53_papierkorb_und_wiederherstellen(umgebung):
         "papierkorb_wiederherstellen", tabelle="ladung", eintrag_id=neu["id"]
     )
     assert (await umgebung.lesen("ladung", neu["id"]))["geloescht_am"] is None
+
+
+# ------------------------------------------------- Menge gegen Akku (AP8c A2)
+async def test_p3_menge_bis_125_prozent_des_akkus(umgebung):
+    a = Abweichungen()
+    klein = await _fahrzeug(umgebung, ELEKTRO | {"akku_netto_wh": 12_800})
+    gross = await _fahrzeug(umgebung, ELEKTRO)
+
+    async def pruefe(name: str, erwartet_ok: bool, **daten) -> None:
+        vorher = await umgebung.dump()
+        antwort = await umgebung.ws("admin", "ladung_speichern", **daten)
+        erwartet = "ok" if erwartet_ok else "ungueltige_daten"
+        a.pruefe(name, "admin", erwartet, ergebnis(antwort))
+        if not erwartet_ok and not antwort["success"]:
+            a.pruefe(name, "admin", True, "akku_menge" in antwort["error"]["message"])
+            a.pruefe(name, "admin", True, await umgebung.dump() == vorher)
+
+    for tag, fz, wh, erlaubt in (
+        (1, klein, 12_800, True),
+        (2, klein, 12_801, True),
+        (3, klein, 16_000, True),
+        (4, klein, 16_001, False),
+    ):
+        werte = ladung(fz, f"2025-07-0{tag}", 100 + tag, wh_gemessen=wh)
+        await pruefe(f"{wh} Wh", erlaubt, werte=werte)
+
+    # Alte, zu große Ladung: Text ändern bleibt möglich, die Menge wird geprüft
+    admin = umgebung.benutzer["admin"].id
+    alt = await umgebung.db(
+        anlegen,
+        "ladung",
+        ladung(klein, "2025-07-10", 200, wh_gemessen=20_000, herkunft="manuell"),
+        admin,
+    )
+    await pruefe("nur Kommentar", True, eintrag_id=alt, werte={"kommentar": "a"})
+    await pruefe(
+        "Menge unverändert gesendet",
+        True,
+        eintrag_id=alt,
+        werte={"kommentar": "b", "wh_gemessen": 20_000},
+    )
+    await pruefe(
+        "Menge weiter zu groß",
+        False,
+        eintrag_id=alt,
+        werte={"wh_gemessen": 19_000},
+    )
+    anderes = ladung(gross, "2025-07-11", 100)
+    neu = await umgebung.ok("ladung_speichern", werte=anderes)
+    await pruefe(
+        "Fahrzeug gewechselt",
+        False,
+        eintrag_id=neu["id"],
+        werte={"fahrzeug_id": klein, "km": 300},
+    )
+    a.melden()
 
 
 # ------------------------------------------------------ migrierter Bestand (v5)

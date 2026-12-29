@@ -34,6 +34,11 @@ def km_monotonie(messpunkte: Iterable[Messpunkt]) -> list[Hinweis]:
     return [Hinweis("km_nicht_monoton", p.id) for p in _teile(messpunkte)[1]]
 
 
+def zaehlende(messpunkte: Iterable[Messpunkt]) -> list[Messpunkt]:
+    """Messpunkte ohne die, die unter einem früheren Stand liegen."""
+    return _teile(messpunkte)[0]
+
+
 class Kilometerverlauf:
     """Messpunkte eines Besitzes ab seinem Beginn."""
 

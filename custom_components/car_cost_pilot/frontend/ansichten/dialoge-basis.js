@@ -280,6 +280,7 @@ export class DialogeBasis extends AnsichtBasis {
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
       ?breit=${art === "kosten" || art === "tankungen"}
+      ?ganz=${this.dialogGanz}
       @ccp-schliessen=${(ev) => {
         ev.stopPropagation();
         this.schliesse();

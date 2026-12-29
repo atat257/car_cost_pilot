@@ -4,6 +4,7 @@ import { haushaltskarte, haushaltStile } from "../bausteine/haushalt.js";
 import { kostenzeilen } from "../bausteine/kostenband.js";
 import { verbrauchstext, verbrauchswert } from "../bausteine/verbrauch.js";
 import { istInaktiv, umschaltgruppe } from "../bausteine/wahl.js";
+import { mitEinheit } from "../bausteine/wert.js";
 import { betrag, besitzdauer, dezimal, jeStrecke } from "../format.js";
 import { schalterfeld } from "../formular.js";
 import { auswahl, formular, karten, knoepfe, tabellen } from "../stile.js";
@@ -72,8 +73,9 @@ export class Vergleich extends AnsichtBasis {
       .karte td .zahl, .karte .links .zahl { white-space: nowrap; }
       .karte td .zahl small, .karte .links .zahl small { display: inline; }
       @container (max-width: 930px) {
-        .rollt th, .rollt td { padding-left: 6px; padding-right: 6px; }
-        .rollt td.r, .rollt td .zahl { white-space: normal; }
+        .rollt th, .rollt td { padding-left: 4px; padding-right: 4px; }
+        .rollt .je { display: none; }
+        .rollt td.r { white-space: normal; }
         .rollt .fahrzeug .art { display: block; margin-left: 0; }
       }
       .stark { font-weight: 600; }
@@ -88,19 +90,28 @@ export class Vergleich extends AnsichtBasis {
       .nebeneinander th, .nebeneinander td { overflow-wrap: break-word; }
       .nebeneinander thead th { position: static; text-align: right; color: inherit; font-size: 14px; }
       .nebeneinander th.zeile { font-weight: 400; color: inherit; font-size: 14px; text-align: left; }
-      .nebeneinander th.gruppenname { position: static; text-align: left; font-size: 12px; padding-top: 16px; }
+      .nebeneinander th.gruppenname { position: static; text-align: left; padding: 24px 12px 8px; font-size: 16px; font-weight: 600; color: var(--ccp-text); border-bottom: 2px solid var(--ccp-rand); }
+      .nebeneinander tr.fazit > * { font-weight: 600; }
       .nebeneinander td { text-align: right; font-variant-numeric: tabular-nums; }
-      .nebeneinander th.zeile.oben { border-bottom: 0; padding-bottom: 0; font-size: 12px; color: var(--ccp-leise); }
+      .nebeneinander th.zeile.oben { border-bottom: 0; padding-bottom: 0; font-size: 13px; }
       .nebeneinander tr > td { border-bottom: 1px solid var(--ccp-rand); }
       .nebeneinander tbody:last-child tr:last-child > * { border-bottom: 0; }
       .nebeneinander td .zahl b { font-weight: inherit; }
-      /* Zahl und Einheit dürfen sich trennen, sonst ragt der Verbrauch in die Nachbarspalte. */
-      .nebeneinander td .zahl { white-space: normal; }
-      .nebeneinander td .zahl small { white-space: nowrap; }
-      :host([schmal]) .nebeneinander thead td { width: 43%; }
       :host([schmal]) .nebeneinander th, :host([schmal]) .nebeneinander td { padding-left: 4px; padding-right: 4px; }
       :host([schmal]) .nebeneinander thead th { font-size: 12px; }
+      /* Sehr schmale Geräte: mehr Platz je Spalte, damit Fahrzeugnamen nicht mitten im Wort brechen. */
+      @media (max-width: 374px) {
+        .karte.nebeneinanderkarte { padding-left: 8px; padding-right: 8px; }
+        :host([schmal]) .nebeneinander thead th { padding-left: 2px; padding-right: 2px; font-size: 11px; hyphens: auto; }
+      }
       .stern { color: var(--ccp-akzent); }
+      /* Am Handy ist der niedrigste Wert farbig hinterlegt; für einen Stern fehlt neben der Einheit der Platz. */
+      :host([schmal]) .stern { display: none; }
+      :host([schmal]) .bester .wert, :host([schmal]) .bester .zahl, .fuss .probe { background: var(--ccp-akzent-ton); border-radius: 6px; box-shadow: 0 0 0 3px var(--ccp-akzent-ton); }
+      .fuss .probe { display: inline-block; width: 12px; height: 8px; margin: 0 6px 0 4px; }
+      :host([schmal]) .zeitraum { margin-bottom: 12px; }
+      :host([schmal]) .haushaltkopf .zeitraum { margin-bottom: 0; }
+      :host([schmal]) .nebeneinanderkarte { padding: 12px; }
     `,
   ];
 
@@ -354,13 +365,20 @@ export class Vergleich extends AnsichtBasis {
 
   /** „12,5 Einheit“; fehlende Werte ohne Einheit. */
   _mitEinheit(x, stellen, einheit) {
-    return x === null ? "–" : `${dezimal(x, stellen, stellen, this.sprache)} ${einheit}`;
+    return x === null ? "–" : mitEinheit(`${dezimal(x, stellen, stellen, this.sprache)} ${einheit}`);
+  }
+
+  /** „336,63 €/Monat“; in schmaler Tabelle entfällt „/Monat“, das steht schon in der Überschrift. */
+  _jeZeit(x, stellen, einheit) {
+    if (x === null) return "–";
+    const [euro, zeit] = einheit.split("/");
+    return html`<span class="wert">${dezimal(x, stellen, stellen, this.sprache)}\u00a0<small>${euro}<span class="je">/${zeit}</span></small></span>`;
   }
 
   _jeStrecke(ctJeKm) {
     const einheit = this._je100 ? this.t.euro_100km : this.t.euro_km;
     // Umbruch nur zwischen Zahl und Einheit, nicht innerhalb von „€/100 km“.
-    return jeStrecke(ctJeKm, this._je100, einheit.replace(" ", "\u00a0"), this.sprache);
+    return mitEinheit(jeStrecke(ctJeKm, this._je100, einheit.replace(" ", "\u00a0"), this.sprache));
   }
 
   /** Name der Kosten je Strecke, passend zum Schalter; gilt für jede Darstellung. */
@@ -376,8 +394,8 @@ export class Vergleich extends AnsichtBasis {
     if (!this.rechte?.finanzdetails) return [leistung, verbrauch];
     return [
       { schluessel: "je_km", titel: this._nameJeStrecke(), wahl: this._nameJeStrecke(), stark: true, wert: (z) => this._jeStrecke(z.werte.je_km) },
-      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.spalte_kosten_monat, wert: (z) => this._mitEinheit(euro(z.werte.monat), 2, t.euro_monat) },
-      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.spalte_kosten_jahr, wert: (z) => this._mitEinheit(euro(z.werte.jahr), 0, t.euro_jahr) },
+      { schluessel: "monat", titel: t.spalte_kosten_monat, wahl: t.spalte_kosten_monat, wert: (z) => this._jeZeit(euro(z.werte.monat), 2, t.euro_monat) },
+      { schluessel: "jahr", titel: t.spalte_kosten_jahr, wahl: t.spalte_kosten_jahr, wert: (z) => this._jeZeit(euro(z.werte.jahr), 0, t.euro_jahr) },
       leistung,
       verbrauch,
       { schluessel: "energie", titel: t.spalte_energiekosten, wahl: t.spalte_energiekosten, wert: (z) => this._jeStrecke(z.werte.energie) },
@@ -515,8 +533,7 @@ export class Vergleich extends AnsichtBasis {
     // Ohne Daten im Zeitraum bleibt die Spalte stehen.
     const ks = fahrzeuge.map((f) => this._werte(f.id));
     const gesamt = this._mit ? "gesamt" : "gesamt_ohne_wertverlust";
-    const dez = (x, stellen) => (x === null ? "–" : dezimal(x, stellen, stellen, s));
-    const geld = (x) => (x === null ? "–" : betrag(x, s));
+    const geld = (x) => (x === null ? "–" : mitEinheit(betrag(x, s)));
 
     // Der Stern steht nur, wenn jedes Fahrzeug einen Wert hat.
     const gewertet = (name, werte, text) => {
@@ -528,8 +545,8 @@ export class Vergleich extends AnsichtBasis {
       name: t.gruppe_nutzung,
       zeilen: [
         schlicht(this._zr ? t.im_zeitraum_besitz : t.in_besitz, ks.map((k) => (k ? besitzdauer(k.zeit.besitzmonate, s) : "–"))),
-        schlicht(this._zr ? t.km_im_zeitraum : t.km_seit_uebernahme, ks.map((k) => dez(zahlOderNull(k?.km.gefahren), 0))),
-        schlicht(t.zeile_fahrleistung, ks.map((k) => dez(zahlOderNull(k?.km.fahrleistung_jahr), 0))),
+        schlicht(this._zr ? t.km_im_zeitraum : t.km_seit_uebernahme, ks.map((k) => this._mitEinheit(zahlOderNull(k?.km.gefahren), 0, "km"))),
+        schlicht(t.fahrleistung, ks.map((k) => this._mitEinheit(zahlOderNull(k?.km.fahrleistung_jahr), 0, t.km_jahr))),
       ],
     };
     // Ein Stern beim Verbrauch nur, wenn alle Werte vorliegen und dieselbe Einheit haben.
@@ -572,15 +589,15 @@ export class Vergleich extends AnsichtBasis {
       {
         name: t.gruppe_kosten,
         zeilen: [
-          gewertet(this._nameJeStrecke(), kosten("je_km", gesamt), (w) => this._jeStrecke(w)),
           gewertet(t.spalte_kosten_monat, kosten("je_monat", gesamt), geld),
           gewertet(t.spalte_kosten_jahr, kosten("je_jahr", gesamt), geld),
           gewertet(t.spalte_energiekosten, kosten("je_km", "energie"), (w) => this._jeStrecke(w)),
           verbrauch,
+          { ...gewertet(this._nameJeStrecke(), kosten("je_km", gesamt), (w) => this._jeStrecke(w)), fazit: true },
         ],
       },
       {
-        name: t.gruppe_kategorien.replace("{name}", this._nameJeStrecke()),
+        name: t.gruppe_kategorien,
         zeilen: kategoriezeilen.filter((z) => !z.leer).sort((a, b) => a.einnahme - b.einnahme || b.summe - a.summe),
       },
       nutzung,
@@ -590,19 +607,19 @@ export class Vergleich extends AnsichtBasis {
   _nebeneinander(fahrzeuge) {
     const t = this.t;
     const spalten = fahrzeuge.length;
-    const zellen = (z) => z.zellen.map((c) => html`<td class=${c.bester ? "stark" : ""}>${c.inhalt}${c.bester
+    const zellen = (z) => z.zellen.map((c) => html`<td class=${c.bester ? "stark bester" : ""}>${c.inhalt}${c.bester
       ? html` <span class="stern" aria-hidden="true">★</span><span class="nur-leser">${t.niedrigster_wert}</span>`
       : nothing}</td>`);
-    // Drei Fahrzeuge passen am Handy nur, wenn der Zeilenname über den Werten steht.
-    const oben = this.schmal && spalten === 3;
+    // Am Handy steht der Zeilenname über den Werten, damit Zahl und Einheit in eine Zeile passen.
+    const oben = this.schmal;
     const zeile = (z) => oben
-      ? html`<tr><th class="zeile oben" scope="colgroup" colspan=${spalten}>${z.name}</th></tr><tr>${zellen(z)}</tr>`
-      : html`<tr><th class="zeile" scope="row">${z.name}</th>${zellen(z)}</tr>`;
+      ? html`<tr class=${z.fazit ? "fazit" : ""}><th class="zeile oben" scope="colgroup" colspan=${spalten}>${z.name}</th></tr><tr class=${z.fazit ? "fazit" : ""}>${zellen(z)}</tr>`
+      : html`<tr class=${z.fazit ? "fazit" : ""}><th class="zeile" scope="row">${z.name}</th>${zellen(z)}</tr>`;
     const gruppen = this._gruppen(fahrzeuge);
     const sterne = gruppen.some((g) => g.zeilen.some((z) => z.zellen.some((c) => c.bester)));
     return html`${this._leasingHinweis(fahrzeuge)}
       ${this._zeitraumOben()}
-      <section class="karte">
+      <section class="karte nebeneinanderkarte">
         <table class="nebeneinander">
           <thead><tr>
             ${oben ? nothing : html`<td></td>`}
@@ -615,7 +632,7 @@ export class Vergleich extends AnsichtBasis {
             ${g.zeilen.map(zeile)}
           </tbody>`)}
         </table>
-        ${this.rechte?.finanzdetails || sterne ? html`<p class="fuss"><span aria-hidden="true">★</span> ${t.stern_fuss}</p>` : nothing}
+        ${this.rechte?.finanzdetails || sterne ? html`<p class="fuss">${this.schmal ? html`<span class="probe"></span>` : html`<span aria-hidden="true">★</span>`} ${t.stern_fuss}</p>` : nothing}
       </section>`;
   }
 }

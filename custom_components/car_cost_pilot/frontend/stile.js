@@ -62,6 +62,8 @@ h3 { font-size: 14px; font-weight: 600; }
 .leise { color: var(--ccp-leise); }
 .klein { font-size: 12px; }
 .zahl { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wert { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wert > small, td .wert > small, td .zahl > small { display: inline; font-size: max(11px, 0.8em); font-weight: 400; color: var(--ccp-leise); }
 :focus-visible { outline: 2px solid var(--ccp-akzent); outline-offset: 2px; }
 `;
 
@@ -104,10 +106,11 @@ export const rahmen = css`
 :host([schmal]) .kopfzeile { padding: 0 8px; }
 :host([schmal]) .reiter { display: none; }
 :host([schmal]) .inhalt { padding: 16px 16px 88px; }
-:host([schmal]) .leiste { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; inset: auto 0 0 0;
+:host([schmal]) .leiste { display: flex; position: fixed; inset: auto 0 0 0;
   z-index: 2; background: var(--ccp-flaeche); border-top: 1px solid var(--ccp-rand);
   padding-bottom: env(safe-area-inset-bottom, 0px); }
-.leiste a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+/* Jeder Eintrag so breit wie sein Text plus gleicher Anteil am Rest: gleiche Abstände, auch an den Rändern. */
+.leiste a { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   height: 60px; color: var(--ccp-leise); text-decoration: none; font-size: 12px; }
 .leiste a[aria-current="page"] { color: var(--ccp-text); font-weight: 600; }
 .leiste a[aria-current="page"] svg { color: var(--ccp-akzent); }
@@ -230,6 +233,7 @@ dialog { border: 0; padding: 0; width: min(640px, calc(100% - 48px)); max-height
 dialog[open] { display: flex; flex-direction: column; }
 /* Dialoge mit Tabellen: feste Breite, weil eingebettete Ansichten ihre Spaltenbreite nicht nach außen melden. */
 :host([breit]) dialog { width: min(1200px, calc(100% - 48px)); }
+:host([ganz]) dialog { width: min(1200px, calc(100% - 48px)); height: calc(100% - 48px); }
 :host([klein]) dialog { width: min(420px, calc(100% - 32px)); }
 dialog::backdrop { background: var(--ccp-abdunkeln); }
 .dialogkopf, .dialogfuss { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 24px; flex: none; }

@@ -118,7 +118,7 @@ describe("Neuladen bei neuem Stand", () => {
 
   it("test_p2_Über zeigt Version und Stand",async () => {
     const { hass } = erzeugeHass({});
-    const el = await oeffne(hass, { route: adr("verwaltung") });
+    const el = await oeffne(hass, { route: adr("verwaltung/ueber") });
     el.panel = { config: { version: "0.7.22", stand: EIGENER } };
     await ruhe(8);
     expect(text(el)).toContain("0.7.22");

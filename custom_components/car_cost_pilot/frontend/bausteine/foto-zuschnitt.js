@@ -36,6 +36,7 @@ export class FotoZuschnitt extends LitElement {
         display: flex;
         align-items: center;
         gap: 16px;
+        font-size: 13px;
         font-weight: 600;
       }
       input {

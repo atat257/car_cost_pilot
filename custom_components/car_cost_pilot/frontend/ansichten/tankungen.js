@@ -2,6 +2,7 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { abweichungstext, betrag, dezimal, mengeneinheit, zahl, zeitpunktAnzeige, zustand } from "../format.js";
 import { symbol } from "../symbole.js";
+import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, umschaltgruppe, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import "../bausteine/tankung-formular.js";
@@ -188,7 +189,7 @@ export class Tankungen extends DialogeBasis {
     let naeherung = false;
     if (z && z.l_100km !== null) {
       naeherung = !!z.aus_fuellstand;
-      verbrauch = `${naeherung ? "≈ " : ""}${dezimal(z.l_100km, 2, 2, s)} ${this._einheit}/100 km`;
+      verbrauch = `${dezimal(z.l_100km, 2, 2, s)} ${this._einheit}/100 km`;
     } else if (z?.ausgeschlossen) {
       verbrauch = z.ausgeschlossen === "km_nicht_positiv" ? t.grund_km : t.grund_fuellstand;
     } else if (z && this._fuellstandOhneTankvolumen(e)) {
@@ -203,8 +204,8 @@ export class Tankungen extends DialogeBasis {
       betrag: e.betrag_cent === null ? "" : betrag(e.betrag_cent, s),
       verbrauch,
       naeherung,
-      anzeige: e.anzeige_verbrauch === null || e.anzeige_verbrauch === undefined ? "" : dezimal(e.anzeige_verbrauch, 1, 2, s),
-      abweichung: z && z.abweichung !== null && z.abweichung !== undefined ? dezimal(z.abweichung, 2, 2, s) : "",
+      anzeige: e.anzeige_verbrauch === null || e.anzeige_verbrauch === undefined ? "" : `${dezimal(e.anzeige_verbrauch, 1, 2, s)} ${this._einheit}/100 km`,
+      abweichung: z && z.abweichung !== null && z.abweichung !== undefined ? `${dezimal(z.abweichung, 2, 2, s)} ${this._einheit}/100 km` : "",
       teil: Number(e.voll) === 0 ? t.teilbetankung : "",
       sorte: e.kraftstoffsorte ?? "",
       fuellstand:
@@ -225,7 +226,7 @@ export class Tankungen extends DialogeBasis {
     const z = this._ladezeilen.get(e.id);
     const elektro = this._fahrzeug?.kraftstoffart === "strom";
     const stand = [e.soc_vor, e.soc_nach].map((x) => (hat(x) ? `${x} %` : "–"));
-    const anzeige = (x) => dezimal(x, 1, 2, s);
+    const anzeige = (x) => `${dezimal(x, 1, 2, s)} kWh/100 km`;
     // Verbrauch des Teilstücks, das diese Ladung beendet (nur Elektro), oder der Grund in Worten.
     let verbrauch = "";
     if (elektro && z?.ausgeschlossen) verbrauch = z.ausgeschlossen === "km_nicht_positiv" ? t.grund_km : t.grund_ladestand;
@@ -243,7 +244,7 @@ export class Tankungen extends DialogeBasis {
       verbrauch,
       naeherung: false,
       anzeige: hat(bordcomputer) ? anzeige(bordcomputer) : "",
-      abweichung: abLaden && hat(z?.abweichung) ? abweichungstext(z.abweichung, s) : "",
+      abweichung: abLaden && hat(z?.abweichung) ? `${abweichungstext(z.abweichung, s)} kWh/100 km` : "",
       zusatz: elektro && !abLaden && hat(e.anzeige_verbrauch) ? t.zusatz_ab_reset : "",
       teil: "",
       sorte: e.ladeart ? String(e.ladeart).toUpperCase() : "",
@@ -275,9 +276,9 @@ export class Tankungen extends DialogeBasis {
 
   /** Verbrauch in Liste und Tabelle; eine Näherung trägt ihre Erklärung als Titel und für Screenreader. */
   _verbrauch(w) {
-    if (!w.naeherung) return w.verbrauch;
+    if (!w.naeherung) return mitEinheit(w.verbrauch);
     const text = this.t.aus_fuellstand;
-    return html`<span title=${text}>${w.verbrauch}<span class="nur-leser">${text}</span></span>`;
+    return html`<span title=${text}>${mitEinheit(w.verbrauch)}<span class="nur-leser">${text}</span></span>`;
   }
 
   /** Marken: Teilbetankung, Tags, Fremdwährung. */
@@ -343,7 +344,7 @@ export class Tankungen extends DialogeBasis {
       [t.kommentar, w.kommentar],
     ].filter(([, wert]) => wert !== "");
     return html`<dl class="steckbrief">
-      ${zeilen.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}
+      ${zeilen.map(([k, v]) => html`<div><dt>${k}</dt><dd>${mitEinheit(v)}</dd></div>`)}
     </dl>`;
   }
 
@@ -413,7 +414,7 @@ export class Tankungen extends DialogeBasis {
             <th class="r">${t.menge}</th>
             <th class="r">${preisJe}</th>
             <th class="r">${t.spalte_betrag}</th>
-            <th class="r">${t.spalte_verbrauch}<span class="einheit">${tanken ? this._einheit : "kWh"}/100 km</span></th>
+            <th class="r">${t.spalte_verbrauch}</th>
             ${laden ? html`<th class="r">${t.en_ladestand}</th>` : nothing}
             <th class="r breit">${t.anzeigeverbrauch}</th>
             <th>${!laden ? t.spalte_kraftstoff : tanken ? t.en_art : t.ladeart}</th>
@@ -429,13 +430,13 @@ export class Tankungen extends DialogeBasis {
               @keydown=${(ev) => this._eintragTaste(ev, e)}
             >
               <td>${this._artSymbol(e)} ${w.datum}</td>
-              <td class="r">${w.km}${w.gefahren ? html`<small>+${w.gefahren}</small>` : nothing}</td>
-              <td class="r">${w.menge}</td>
-              <td class="r">${w.je_liter}</td>
-              <td class="r"><b>${w.betrag}</b></td>
+              <td class="r">${mitEinheit(w.km)}${w.gefahren ? html`<small>+${w.gefahren}</small>` : nothing}</td>
+              <td class="r">${mitEinheit(w.menge)}</td>
+              <td class="r">${mitEinheit(w.je_liter)}</td>
+              <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
               <td class="r">${this._verbrauch(w) || "–"}</td>
               ${laden ? html`<td class="r">${w.ladestand || "–"}</td>` : nothing}
-              <td class="r breit">${w.anzeige || "–"}${w.abweichung || w.zusatz ? html`<small>${w.abweichung || w.zusatz}</small>` : nothing}</td>
+              <td class="r breit">${mitEinheit(w.anzeige || "–")}${w.abweichung || w.zusatz ? html`<small>${w.abweichung || w.zusatz}</small>` : nothing}</td>
               <td>${w.sorte} ${this._marken(e, w)}</td>
               <td class="aktionen">
                 ${this.darfAendern(e)
@@ -465,7 +466,7 @@ export class Tankungen extends DialogeBasis {
           @keydown=${(ev) => this._eintragTaste(ev, e)}
         >
           <b>${this._artSymbol(e)} ${w.datum}</b>
-          <b class="r zahl">${w.betrag}</b>
+          <b class="r zahl">${mitEinheit(w.betrag)}</b>
           <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
           <span class="r zahl leise">${e.art === "ladung" ? w.verbrauch : this._verbrauch(w)}</span>
           <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>

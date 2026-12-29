@@ -5,6 +5,7 @@ import { auswahl, detail, grundstile, knoepfe } from "../stile.js";
 import { texte } from "../texte.js";
 import { kategorieName } from "./diagramm.js";
 import { umschaltgruppe } from "./wahl.js";
+import { mitEinheit } from "./wert.js";
 
 // Von diesen Zeilen erscheint höchstens die zur Besitzart passende.
 const NUR_BEI_BESITZ = { wertverlust: "kauf", leasing_miete: "leasing_miete", dienstwagen: "dienstwagen" };
@@ -79,8 +80,8 @@ export class Kostenband extends LitElement {
       <span class="spur" aria-hidden="true">${groesste > 0 && z.cent > 0
         ? html`<i class="balken" style="width:${(100 * z.cent) / groesste}%;background:var(--ccp-d-${s})"></i>`
         : nothing}</span>
-      <span class="zahl">${this._wert(z.cent)} ${this._jeKm ? texte(this.sprache).cent_km_kurz : "€"}</span>
-      <span class="zahl">${anteil}</span>
+      <span class="zahl">${mitEinheit(this._jeKm ? `${this._wert(z.cent)} ${texte(this.sprache).cent_km_kurz}` : this._wert(z.cent))}</span>
+      <span class="zahl">${mitEinheit(anteil)}</span>
     </li>`;
   }
 
@@ -91,7 +92,6 @@ export class Kostenband extends LitElement {
     const k = this.kosten;
     const je = mit ? k.je_km.gesamt : k.je_km.gesamt_ohne_wertverlust;
     const summe = mit || !kauf ? k.gesamt_cent : k.gesamt_ohne_wertverlust_cent;
-    const einheit = this._jeKm ? t.cent_km_kurz : "€";
     const { ausgaben, einnahmen } = kostenzeilen(k, this.besitzart, mit, t);
     const balken = ausgaben.filter((z) => z.cent > 0);
     const basis = balken.reduce((s, z) => s + z.cent, 0);
@@ -127,7 +127,7 @@ export class Kostenband extends LitElement {
             </ul>`
         : nothing}
       <ul>
-        <li class="summe"><span>${t.gesamt}</span><span class="spur"></span><span class="zahl">${gesamt} ${einheit}</span><span></span></li>
+        <li class="summe"><span>${t.gesamt}</span><span class="spur"></span><span class="zahl">${mitEinheit(this._jeKm ? `${gesamt} ${t.cent_km_kurz}` : gesamt)}</span><span></span></li>
       </ul>
       ${this.hinweise.map((h) => html`<p class="hinweis">${h}</p>`)}</div>`;
   }

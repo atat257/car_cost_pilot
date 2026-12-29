@@ -308,10 +308,12 @@ async def test_p16_a8_gespeicherte_merker_bleiben_erhalten(umgebung):
 
 async def test_erfasser_aendert_eigene_eingaben(umgebung):
     kennung = umgebung.ids["tankung_erfassen"]
+    # Passt zur Kilometerfolge: Der nächste Stand des Fahrzeugs liegt 1 km höher.
+    km = (await umgebung.lesen("tankung", kennung))["km"] + 1
     ergebnis = await umgebung.ok(
-        "tankung_speichern", "erfassen", eintrag_id=kennung, werte={"km": 23000}
+        "tankung_speichern", "erfassen", eintrag_id=kennung, werte={"km": km}
     )
-    assert ergebnis["km"] == 23000
+    assert ergebnis["km"] == km
     neu = await umgebung.ok(
         "kostenposten_speichern",
         "erfassen",

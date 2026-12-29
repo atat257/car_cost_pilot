@@ -2,13 +2,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { bildErsatz, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
 import { benziner, feld, fehlertext, knopf, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, setzeSteuer, vorbereiten } from "./hilfen-ap7b.js";
 
 beforeEach(() => {
   vorbereiten();
   uhr();
+});
+beforeEach(() => {
+  bildErsatz();
 });
 afterEach(() => {
   aufraeumen();

@@ -261,7 +261,7 @@ describe("Formular Kostenposten", () => {
     ["dienstwagen", true],
     ["pflege", false],
     ["wartung", false],
-    ["sonstiges", false],
+    ["sonstiges", true],
   ])("test_p18 AB-16 Zeitraum-Schalter bei %s: %s", async (kategorie, da) => {
     const { el } = await kostenDialog();
     kategorieWaehlen(el, kategorie);
