@@ -851,7 +851,7 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
    * FIX-013: Die gewählte Datei lässt sich bei den ersten `fehlversuche` Zugriffen nicht lesen
    * (Android-WebView, NotReadableError), auf welchem Weg auch immer gelesen wird.
    */
-  async function waehleSchwerLesbare(fehlversuche) {
+  async function waehleSchwerLesbare(fehlversuche, zwischendurch) {
     zeichne();
     let zugriffe = 0;
     const eigene = new WeakSet();
@@ -900,6 +900,7 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "setInterval"] });
     try {
       sende(eingabe, "change");
+      zwischendurch?.(eingabe);
       for (let i = 0; i < 60; i += 1) await vi.advanceTimersByTimeAsync(500);
     } finally {
       vi.useRealTimers();
@@ -921,6 +922,31 @@ describe("Foto: Ausschnitt im Fahrzeugdialog", () => {
     expect(vorher).not.toMatch(meldung);
     expect(text(el)).toMatch(meldung);
     for (const falsch of [ART, HEIC, KLEIN, "Es gehen JPEG"]) expect(text(el)).not.toContain(falsch);
+    expect(bildbefehle(aufrufe)).toHaveLength(0);
+  });
+
+  it("FIX-013 ueberholte Wahl: scheitert die erste Datei erst nach einer neuen Wahl, bleibt der neue Ausschnitt ohne Meldung", async () => {
+    const neu = new File([new Uint8Array([255, 216, 255, 224])], "zweites.jpg", { type: "image/jpeg" });
+    const { el } = await waehleSchwerLesbare(Infinity, (eingabe) => {
+      Object.defineProperty(eingabe, "files", { configurable: true, value: [neu] });
+      sende(eingabe, "change");
+    });
+    expect(flaechen(el), text(el)).toHaveLength(1);
+    expect(text(el)).not.toContain("nicht lesen");
+  });
+
+  it("FIX-013 unerwarteter Fehler beim Auswerten: die Lese-Meldung steht am Fotofeld", async () => {
+    zeichne();
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => {
+      vi.spyOn(Blob.prototype, "slice").mockImplementation(() => {
+        throw new DOMException("The requested file could not be read.", "NotReadableError");
+      });
+      throw new Error("decode");
+    }));
+    const { el, aufrufe } = await bearbeiten();
+    await datei(el);
+    expect(flaechen(el)).toHaveLength(0);
+    expect(text(el)).toContain("ließ sich nicht lesen");
     expect(bildbefehle(aufrufe)).toHaveLength(0);
   });
 
