@@ -8,11 +8,16 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
+
 from custom_components.car_cost_pilot.kern.rechnen.kilometerfolge import Stand, rahmen
 
 BERLIN = ZoneInfo("Europe/Berlin")
 # Aufwärts suchen: In der Arbeitskopie der Mutationstests liegen die Demodaten eine Ebene höher.
-DEMO = next(p / "demodaten" / "demodaten.json" for p in Path(__file__).resolve().parents if (p / "demodaten").is_dir())
+DEMO = next(
+    p / "demodaten" / "demodaten.json"
+    for p in Path(__file__).resolve().parents
+    if (p / "demodaten").is_dir()
+)
 
 
 def _berlin(jahr, monat, tag, stunde, minute=0):
