@@ -554,6 +554,8 @@ async def test_p5_ablehnung_aendert_auch_den_posten_nicht(umgebung):
         ("Start davor", "admin", admin, {"start": "2025-01-01"}, "regel_start"),
         ("aus Regel", "admin", aus_regel, {}, "regel_vorhanden"),
         ("Regel ungültig", "admin", admin, {"intervall_monate": 0}, None),
+        # N1: leerer Start ist ein Eingabefehler, kein `unknown_error`
+        ("N1 Start leer", "admin", admin, {"start": None}, ""),
         ("ohne Verwalten", "erfassen", eigene["erfassen"], {}, "unauthorized"),
         ("ohne Verwalten", "beide", eigene["beide"], {}, "unauthorized"),
     )

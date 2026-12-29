@@ -322,6 +322,19 @@ describe("Regel aus einem vorhandenen Posten", () => {
     expect(feld(el, NAECHSTE).value).toBe("");
   });
 
+  it("test_p6_N2 eine sehr große Anzahl Monate lässt das Formular bedienbar", async () => {
+    const { el } = await regelZumPosten("2026-01-15");
+    await waehleRhythmus(el, "andere Anzahl Monate");
+    await eingeben(el, "Anzahl Monate", "2");
+    expect(feld(el, NAECHSTE).value).toBe("2027-01-15");
+    await eingeben(el, "Anzahl Monate", "9999999");
+    // Die Anzeige folgt der Eingabe: der Vorschlag zu zwei Monaten bleibt nicht stehen.
+    expect(feld(el, NAECHSTE).value).not.toBe("2027-01-15");
+    // Nach der Korrektur der Eingabe rechnet das Formular wieder.
+    await eingeben(el, "Anzahl Monate", "3");
+    expect(feld(el, NAECHSTE).value).toBe("2027-01-15");
+  });
+
   it.each([
     ["regel_start", ZU_FRUEH],
     ["regel_vorhanden", "Wird von einer Regel gebucht. Rhythmus und Betrag stehen unter Einstellungen → Regeln."],
