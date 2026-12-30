@@ -253,6 +253,11 @@ describe("Import: erkannte Einträge, Abweichungen und Hinweise", () => {
       ["fahrzeug", "kraftstoffart", "benzin", "diesel"],
       ["restwert", "quelle_art", "schaetzung", "haendlerangebot"],
       ["ladung", "ladeart", "ac", "dc"],
+      ["kostenposten", "kategorie", "behoerde", "einnahme_energie"],
+      ["kostenposten", "kategorie", "leasing_miete", "pflege"],
+      ["kostenposten", "kategorie", "versicherung", "wartung"],
+      ["kostenposten", "kategorie", "sonstiges", "dienstwagen"],
+      ["kostenposten", "kategorie", "einnahme", "behoerde"],
     ];
     const maengel = [];
     for (const language of ["de", "en"]) {
@@ -263,6 +268,17 @@ describe("Import: erkannte Einträge, Abweichungen und Hinweise", () => {
       }
     }
     expect(maengel).toEqual([]);
+  });
+
+  it("test_p3_Art eines Bordcomputerwerts: Beschriftung statt Code, nicht „Besitzart“", async () => {
+    const falsch = [];
+    // „Ablesung“ ist im Deutschen die Beschriftung, im Englischen bleibt es der Code.
+    for (const [language, roh] of [["de", /eco_coach|ablesung(?![\p{L}])/u], ["en", /eco_coach|ablesung/i]]) {
+      const t = await konfliktzeile("bordcomputer", "art", "ablesung", "eco_coach", language);
+      expect(t).not.toBe("");
+      if (/Besitzart|Ownership/i.test(t) || roh.test(t) || /Eco_coach/.test(t)) falsch.push(`${language}: ${t}`);
+    }
+    expect(falsch).toEqual([]);
   });
 
   it("test_p3_unbekannte Werte aus der Datei stehen im Konflikt, wie sie sind", async () => {

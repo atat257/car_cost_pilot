@@ -8,7 +8,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.car_cost_pilot.kern.daten import export_import, zugriff
+from custom_components.car_cost_pilot.kern.daten import (
+    export_import,
+    papierkorb,
+    zugriff,
+)
 
 from .hilfen import eintrag, fahrzeug, grundwerte, kontext, rufe
 
@@ -432,6 +436,26 @@ def test_p3_zweiter_import_derselben_datei_legt_nichts_an(db):
     ausfuehren(db, inhalt)
     assert {t: bestand(db, t) for t in stand} == stand
     assert len(bestand(db, "kostenposten", fz)) == 1
+
+
+def test_p3_datei_nach_loeschen_des_fahrzeugs_erneut_pruefen(db):
+    """N2: Die Belege der Datei gehören zu einem Fahrzeug im Papierkorb. Es kommt
+    ein Prüfbericht, und was er als gültig nennt, lässt sich auch einspielen."""
+    fz = fahrzeug(db, **WAGEN)
+    inhalt = datei(tankung=[zeile("tankung", 3)])
+    ausfuehren(db, inhalt)
+    assert len(bestand(db, "tankung", fz)) == 1
+    rufe(db, papierkorb.loeschen, "fahrzeug", fz, kontext())
+
+    bericht = vorschau(db, inhalt)
+    assert [w["id"] for w in bericht["fahrzeuge"]] == [DATEIWAGEN]
+    assert bericht["fahrzeuge"][0]["ziel"] != fz
+    if bericht["gueltig"]:
+        ausfuehren(db, inhalt)
+    else:
+        assert bericht["meldungen"]
+        with pytest.raises(export_import.UngueltigeDaten):
+            ausfuehren(db, inhalt)
 
 
 def test_p3_pruefbericht_nennt_hoechstens_hundert_erkannte(db):

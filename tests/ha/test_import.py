@@ -1119,6 +1119,35 @@ async def test_p4_ziel_zwischen_pruefung_und_import_geloescht(leer):
     assert await umgebung.dump() == vorher
 
 
+@pytest.mark.parametrize("fall", ["vorschlag_geloescht", "passendes_neu_angelegt"])
+async def test_p4_vorschlag_gilt_wie_gezeigt(leer, fall):
+    """N1: Auch ein nicht selbst gewähltes Ziel wird beim Einspielen nicht neu
+    bestimmt; es gilt genau der zuletzt gezeigte Prüfbericht."""
+    umgebung, client = leer
+    geloescht = fall == "vorschlag_geloescht"
+    if geloescht:
+        a = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    wagen = kennung(1)
+    probe = await vorschau(
+        client,
+        _wagendatei(tankung=[{"id": kennung(3)} | tankung(wagen, "2025-02-10", 10500)]),
+    )
+    bericht = probe["pruefbericht"]
+    assert bericht["gueltig"] is True, bericht["meldungen"]
+    assert bericht["fahrzeuge"][0]["ziel"] == (a if geloescht else "neu")
+    if geloescht:
+        await umgebung.ok("fahrzeug_loeschen", eintrag_id=a)
+    else:
+        await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+
+    vorher = await umgebung.dump()
+    antwort = await umgebung.ws(
+        "admin", "import_ausfuehren", import_id=probe["import_id"]
+    )
+    assert not antwort["success"], antwort
+    assert await umgebung.dump() == vorher
+
+
 @pytest.mark.parametrize("fall", ["fremder_admin", "abgelaufen"])
 async def test_p4_zielwahl_an_benutzer_und_zeit_gebunden(
     leer, hass_ws_client, freezer, fall

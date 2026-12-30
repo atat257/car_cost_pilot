@@ -525,6 +525,20 @@ describe("Aktueller Wert", () => {
     expect(suche(el, "dialog[open]")).toHaveLength(0);
   });
 
+  it.each([
+    ["de", "Verkauf"],
+    ["en", "Sale"],
+  ])("ein Wert aus einem Verkauf nennt seine Quelle (%s)", async (language, quelle) => {
+    const { el } = await detail({
+      hass: { language, config: { time_zone: "Europe/Berlin" } },
+      antworten: eintraege(restwert(1, "2026-10-01", 1900000, "verkauf")),
+    });
+    knopf(el, "Details").click();
+    await ruhe(6);
+    const zeile = suche(el, "tr").find((tr) => /19[.,]000[.,]00/.test(tr.textContent));
+    expect([...zeile.cells].map((td) => td.textContent.trim())).toContain(quelle);
+  });
+
   it("ohne Eintrag: Hinweis, dass mit dem Kaufpreis gerechnet wird", async () => {
     const { el } = await detail();
     expect(text(el)).toContain("Noch kein Wert eingetragen, gerechnet wird mit dem Kaufpreis");
