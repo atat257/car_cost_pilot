@@ -166,7 +166,6 @@ def test_p4_anzahl_der_ladungen(anzahl):
 @pytest.mark.parametrize(
     ("km", "soc", "grund"),
     [
-        (10200, 80, "km_nicht_positiv"),
         (10150, 80, "km_nicht_positiv"),
         (10450, 100, "energie_nicht_positiv"),
     ],
@@ -351,8 +350,9 @@ def test_p4_verbrauch_je_jahr_teilstueck_zaehlt_im_endjahr():
     jahre = rechne(zeilen, jahre=True, heute=date(2033, 3, 1))
     assert _jahreswerte(jahre) == {
         2030: (70000, sechs("20"), None),
-        2031: (130000, sechs("16.666667"), None),
-        2032: (6000, None, None),
+        2031: (130000, sechs("18"), None),
+        # die Ladungen auf 10950 sind ein Ladestopp, das Teilstück endet hier
+        2032: (6000, sechs("18.2"), None),
         2033: (0, None, None),
     }
 
@@ -701,3 +701,232 @@ def test_p13_richtige_anzeigen_ergeben_keine_abweichung(saat):
     assert abs(s.anzeige_kwh_100km - wahr) < toleranz
     assert abs(s.vergleich_real_kwh_100km - wahr) < toleranz
     assert abs(s.abweichung_kwh_100km) < toleranz
+
+
+# --- Ladestopp: aufeinanderfolgende Ladungen auf demselben km-Stand ---
+
+
+def um(tag, stunde, km, wh, soc, **abw):
+    """Ladung mit eigener Uhrzeit und Kennung."""
+    angaben = {"id": f"ld-{tag}-{stunde}-{km}", "start": f"{tag}T{stunde}:00+00:00"}
+    return l(tag, km, wh, soc, **angaben | abw)
+
+
+def stopp(*, soc_erste=50, soc_letzte=80, erste=None, zweite=None, danach=True):
+    zeilen = [
+        um("2030-01-02", "12:00", 10000, 30000, 80),
+        um("2030-01-06", "12:00", 10200, 20000, soc_erste, **erste or {}),
+        um("2030-01-06", "13:00", 10200, 22000, soc_letzte, **zweite or {}),
+    ]
+    if danach:
+        zeilen.append(um("2030-01-10", "12:00", 10400, 42000, 80))
+    return zeilen
+
+
+def messung(s):
+    return (
+        [(x.km, x.wh, x.kwh_100km, x.ausgeschlossen) for x in s.segmente],
+        s.real_kwh_100km,
+        s.min_segment and s.min_segment.kwh_100km,
+        s.max_segment and s.max_segment.kwh_100km,
+        s.naeherung,
+    )
+
+
+def zwei_mal_21():
+    return [(200, 42000, sechs("21"), None)] * 2
+
+
+def test_p6_ladestopp_zaehlt_wie_eine_ladung():
+    k = rechne(stopp(), akku=66000)
+    eine = stopp()
+    eine[1:3] = [um("2030-01-06", "12:00", 10200, 42000, 80)]
+    ohne_stopp = rechne(eine, akku=66000)
+    assert messung(k.strom) == messung(ohne_stopp.strom)
+    assert messung(k.strom)[:2] == (zwei_mal_21(), sechs("21"))
+    assert k.strom.preis_je_kwh_cent == sechs(Decimal(4000) / Decimal(134))
+    assert "ladung_km_ungueltig" not in codes(k)
+    jahr = rechne(stopp(), akku=66000, jahre=True)[2030]
+    assert (jahr.geladen_wh, jahr.real_kwh_100km) == (134000, sechs("21"))
+
+
+def test_p6_liste_zeigt_den_wert_an_der_letzten_ladung_des_halts():
+    zeilen = rechne(stopp(), akku=66000, liste=True)
+    assert [z.kwh_100km for z in zeilen] == [None, None, sechs("21"), sechs("21")]
+    assert zeilen[1].ausgeschlossen == "ladestopp"
+    assert zeilen[2].ausgeschlossen is None
+
+
+@pytest.mark.parametrize(
+    "zeilen",
+    [
+        [
+            um("2030-01-02", "12:00", 10000, 30000, 80),
+            um("2030-01-06", "12:00", 10200, 14000, 40),
+            um("2030-01-06", "13:00", 10200, 14000, 60),
+            um("2030-01-06", "14:00", 10200, 14000, 80),
+        ],
+        [
+            um("2030-01-02", "12:00", 10000, 10000, 40),
+            um("2030-01-02", "13:00", 10000, 20000, 80),
+            um("2030-01-06", "12:00", 10200, 42000, 80),
+        ],
+        stopp(danach=False),
+    ],
+    ids=["drei_im_halt", "halt_am_anfang", "halt_am_ende"],
+)
+def test_p6_lage_des_halts(zeilen):
+    s = rechne(zeilen, akku=66000).strom
+    assert messung(s)[:2] == ([(200, 42000, sechs("21"), None)], sechs("21"))
+
+
+@pytest.mark.parametrize("soc_erste", [50, None], ids=["beide", "erste_fehlt"])
+@pytest.mark.parametrize("kennungen", [("a", "b"), ("b", "a")])
+def test_p6_gleicher_zeitpunkt_ordnet_nach_ladestand(soc_erste, kennungen):
+    zeilen = stopp(
+        soc_erste=soc_erste,
+        erste={"id": kennungen[0]},
+        zweite={"id": kennungen[1], "start": "2030-01-06T12:00:00+00:00"},
+    )
+    s = rechne(zeilen, akku=66000).strom
+    assert messung(s)[:2] == (zwei_mal_21(), sechs("21"))
+
+
+def test_p6_ladestand_fehlt_bei_der_ersten_ladung_des_halts():
+    s = rechne(stopp(soc_erste=None), akku=66000).strom
+    assert messung(s)[:2] == (zwei_mal_21(), sechs("21"))
+
+
+@pytest.mark.parametrize("soc_erste", [50, None], ids=["letzte", "alle"])
+def test_p6_ohne_ladestand_am_ende_kein_messpunkt(soc_erste):
+    s = rechne(stopp(soc_erste=soc_erste, soc_letzte=None), akku=66000).strom
+    assert [(x.km, x.wh) for x in s.segmente] == [(400, 84000)]
+    assert s.real_kwh_100km == sechs("21")
+
+
+def test_p6_halt_ueber_den_jahreswechsel():
+    zeilen = stopp(danach=False)
+    zeilen[1]["start"] = "2030-12-31T12:00:00+00:00"
+    zeilen[2]["start"] = "2031-01-01T12:00:00+00:00"
+    jahre = rechne(zeilen, akku=66000, jahre=True, heute=date(2031, 3, 1))
+    assert (jahre[2030].geladen_wh, jahre[2030].real_kwh_100km) == (50000, None)
+    assert (jahre[2031].geladen_wh, jahre[2031].real_kwh_100km) == (22000, sechs("21"))
+
+
+def test_p6_stichtag_im_halt():
+    zeilen = stopp()
+    zeilen[2]["start"] = "2030-01-09T12:00:00+00:00"
+    stichtag = date(2030, 1, 8)
+    bis = rechne(zeilen, akku=66000, stichtag=stichtag).strom
+    nur = rechne(zeilen[:2], akku=66000, stichtag=stichtag).strom
+    assert messung(bis) == messung(nur)
+
+
+@pytest.mark.parametrize(
+    ("erste", "zweite", "anzeige"),
+    [
+        ({"anzeige_ab_laden": "20.0"}, {"anzeige_ab_laden": "25.0"}, "20"),
+        ({"anzeige_verbrauch": "20.0"}, {"anzeige_verbrauch": "19.0"}, "19"),
+        ({"anzeige_verbrauch": "20.0"}, {}, "20"),
+    ],
+    ids=["ab_laden_der_ersten", "ab_reset_der_letzten", "ab_reset_nur_erste"],
+)
+def test_p6_bordcomputerwerte_im_halt(erste, zweite, anzeige):
+    s = rechne(stopp(erste=erste, zweite=zweite, danach=False), akku=66000).strom
+    assert s.anzeige_km == 200
+    assert s.anzeige_kwh_100km == sechs(anzeige)
+    assert s.vergleich_real_kwh_100km == sechs("21")
+
+
+def test_p6_zaehler_reset_an_beliebiger_ladung_des_halts():
+    zeilen = stopp(erste={"anzeige_reset_km": 10200})
+    zeilen[3]["anzeige_verbrauch"] = "20.0"
+    s = rechne(zeilen, akku=66000).strom
+    assert s.anzeige_km == 200
+    assert s.vergleich_real_kwh_100km == sechs("21")
+
+
+@pytest.mark.parametrize("saat", range(30))
+def test_p6_teilen_einer_ladung_aendert_keine_kennzahl(saat):
+    zufall = random.Random(saat)
+    km, zeilen = 10000, []
+    for i in range(zufall.randint(2, 6)):
+        soc = zufall.choice([None, 60, 80, 90])
+        wh = zufall.randint(20, 60) * 1000
+        zeilen.append(um(f"2030-02-{i + 1:02d}", "12:00", km, wh, soc))
+        km += zufall.randint(1, 4) * 100
+    stelle = zufall.randrange(len(zeilen))
+    ganz = zeilen[stelle]
+    anteil = zufall.randint(1, ganz["wh_gemessen"] - 1)
+    erste = ganz | {
+        "id": "teil",
+        "wh_gemessen": anteil,
+        "betrag_cent": 400,
+        "soc_nach": zufall.choice([None, 30]),
+    }
+    zweite = ganz | {
+        "start": ganz["start"].replace("T12", "T13"),
+        "wh_gemessen": ganz["wh_gemessen"] - anteil,
+        "betrag_cent": ganz["betrag_cent"] - 400,
+    }
+    geteilt = zeilen[:stelle] + [erste, zweite] + zeilen[stelle + 1 :]
+    a, b = rechne(zeilen), rechne(geteilt)
+    assert messung(b.strom) == messung(a.strom)
+    assert b.strom.preis_je_kwh_cent == a.strom.preis_je_kwh_cent
+    assert b.kosten == a.kosten
+    assert b.verbrauch == a.verbrauch
+    assert codes(b) == codes(a)
+
+
+# --- Abweichung je Ladung zum Wert „ab Reset“ ---
+
+
+@pytest.mark.parametrize(
+    ("aenderungen", "nummer", "erwartet"),
+    [
+        ({3: {"anzeige_verbrauch": "16.5"}}, 3, "-1.722222"),
+        ({5: {"anzeige_verbrauch": "16.9"}}, 5, "-1.528571"),
+        ({5: {"anzeige_verbrauch": "17.0", "anzeige_reset_km": 10450}}, 5, "-1.8"),
+        (
+            {3: {"anzeige_reset_km": 10200}, 5: {"anzeige_verbrauch": "15.8"}},
+            5,
+            "-3.2",
+        ),
+        ({5: {"anzeige_verbrauch": "15.8", "anzeige_reset_km": 10600}}, 5, None),
+        ({1: {"anzeige_verbrauch": "16.0"}}, 1, None),
+        ({4: {"anzeige_verbrauch": "16.0"}}, 4, None),
+        ({}, 5, None),
+    ],
+    ids=[
+        "seit_uebernahme",
+        "ladestand_dazwischen_fehlt",
+        "reset_an_derselben_ladung",
+        "reset_an_frueherer_ladung",
+        "kein_teilstueck_seit_reset",
+        "erste_ladung",
+        "ladestand_am_ende_fehlt",
+        "ohne_wert",
+    ],
+)
+def test_p8_abweichung_ab_reset_je_ladung(aenderungen, nummer, erwartet):
+    zeilen = referenz()
+    for i, werte in aenderungen.items():
+        zeilen[i - 1].update(werte)
+    zeile = rechne(zeilen, liste=True)[nummer - 1]
+    assert zeile.abweichung_ab_reset == (None if erwartet is None else sechs(erwartet))
+
+
+@pytest.mark.parametrize(("strecke", "erwartet"), [(100, "0.1"), (99, None)])
+def test_p8_abweichung_ab_reset_ab_mindeststrecke(strecke, erwartet):
+    zeilen = [
+        l("2030-03-01", 10000),
+        l("2030-03-10", 10000 + strecke, 9900, anzeige_verbrauch="10.0"),
+    ]
+    zeile = rechne(zeilen, liste=True)[1]
+    assert zeile.abweichung_ab_reset == (None if erwartet is None else sechs(erwartet))
+
+
+def test_p8_abweichung_ab_reset_im_ladestopp():
+    zeilen = stopp(zweite={"anzeige_verbrauch": "20.0"}, danach=False)
+    liste = rechne(zeilen, akku=66000, liste=True)
+    assert [z.abweichung_ab_reset for z in liste] == [None, None, sechs("-1")]

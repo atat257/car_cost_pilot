@@ -7,9 +7,11 @@ Ansicht gegen Einzelaufrufe geprüft.
 
 from __future__ import annotations
 
+import random
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
+from functools import partial
 
 import pytest
 
@@ -293,8 +295,8 @@ def _satz(wert: Fraction) -> Decimal:
         return exakt.quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP)
 
 
-def _summen_gleich_kennzahlen(daten_, heute):
-    jahre = kz.kalenderjahre(daten_, heute)
+def _summen_gleich_kennzahlen(daten_, heute, je=None):
+    jahre = (je or kz.kalenderjahre)(daten_, heute)
     k = kz.kennzahlen(daten_, heute)
     for kategorie in ALLE_KATEGORIEN:
         for feld in ("gezahlt_cent", "angerechnet_cent"):
@@ -704,3 +706,131 @@ def test_p3_haushalt_je_monat_erst_ab_28_tagen(bis, vorhanden):
 def test_p3_haushalt_ohne_fahrzeug_im_zeitraum(liste, von, bis):
     h = _haushalt(liste, von, bis)
     assert (h.aktive, h.alle) == (None, None)
+
+
+# ------------------------------------------------------------------ Besitzjahre
+
+
+def _grenzen(jahre) -> list:
+    return [(j.jahr, j.von.isoformat(), j.bis.isoformat(), j.tage) for j in jahre]
+
+
+def test_p11_besitzjahre_ab_jahresmitte():
+    jahre = kz.besitzjahre(fall_jahre(), HEUTE_J)
+    assert _grenzen(jahre) == [
+        (1, "2030-07-01", "2031-06-30", 365),
+        (2, "2031-07-01", "2032-03-01", 245),
+    ]
+    beh = [j.kategorien["behoerde"] for j in jahre]
+    assert [(w.gezahlt_cent, w.angerechnet_cent) for w in beh] == [
+        (20_000, 9_151),  # 167 / 365
+        (0, 10_849),
+    ]
+    for j in jahre:
+        z = kz.zeitraum(fall_jahre(), HEUTE_J, j.von, j.bis)
+        assert j.gesamt_cent == z.kosten.gesamt_cent
+        assert j.gesamt_ohne_wertverlust_cent == z.kosten.gesamt_ohne_wertverlust_cent
+
+
+def _fall_leasing():
+    d_ = fall_jahre()
+    b = besitz(beginn="2030-07-01", km_beginn=10_000)
+    return daten([b], d_.tankungen, d_.kostenposten)
+
+
+def _fall_zwei_schaetzungen():
+    d_ = fall_jahre()
+    rw = [*d_.restwerte, restwert("2032-02-01", 1_300_000)]
+    return daten(d_.besitze, d_.tankungen, d_.kostenposten, rw)
+
+
+def _fall_zufall(saat):
+    zufall = random.Random(saat)
+    beginn = d("2030-01-01") + zufall.randint(0, 364) * TAG
+    b = kauf(beginn=beginn.isoformat(), kaufpreis_cent=2_000_000, km_beginn=10_000)
+    km, tk, kp = 10_000, [], []
+    for i in range(1, zufall.randint(4, 12)):
+        tag = beginn + i * zufall.randint(40, 90) * TAG
+        km += zufall.randint(100, 900)
+        tk.append(tankung(tag.isoformat(), km, 40_000, zufall.randint(4000, 9000)))
+        von = tag - zufall.randint(0, 100) * TAG
+        bis = von + zufall.randint(30, 400) * TAG
+        kp.append(
+            posten(
+                von.isoformat(),
+                "versicherung",
+                zufall.randint(1000, 90_000),
+                von=von.isoformat(),
+                bis=bis.isoformat(),
+            )
+        )
+    rw = [restwert((beginn + n * TAG).isoformat(), w) for n, w in ((200, 1_700_000),)]
+    return daten([b], tk, kp, rw)
+
+
+@pytest.mark.parametrize(
+    "fall",
+    [fall_jahre, fall_verkauft, _fall_leasing, _fall_zwei_schaetzungen]
+    + [partial(_fall_zufall, saat) for saat in range(8)],
+)
+def test_p11_summen_der_besitzjahre_und_kalenderjahre(fall):
+    heute = d("2033-05-15")
+    _summen_gleich_kennzahlen(fall(), heute)
+    _summen_gleich_kennzahlen(fall(), heute, je=kz.besitzjahre)
+
+
+def test_p11_beginn_am_ersten_januar_wie_kalenderjahre():
+    b = kauf(beginn="2030-01-01", kaufpreis_cent=2_000_000, km_beginn=10_000)
+    daten_ = daten([b], fall_jahre().tankungen, fall_jahre().kostenposten)
+
+    def werte(jahre):
+        return [(j.von, j.bis, j.tage, j.km, j.gesamt_cent) for j in jahre]
+
+    heute = d("2032-03-01")
+    assert werte(kz.besitzjahre(daten_, heute)) == werte(
+        kz.kalenderjahre(daten_, heute)
+    )
+
+
+def test_p11_beginn_am_29_februar():
+    b = besitz(beginn="2028-02-29", km_beginn=0)
+    jahre = kz.besitzjahre(daten([b]), d("2032-03-05"))
+    assert [(j.von.isoformat(), j.bis.isoformat()) for j in jahre] == [
+        ("2028-02-29", "2029-02-27"),
+        ("2029-02-28", "2030-02-27"),
+        ("2030-02-28", "2031-02-27"),
+        ("2031-02-28", "2032-02-28"),
+        ("2032-02-29", "2032-03-05"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("heute", "erwartet"),
+    [
+        ("2030-03-10", [("2030-03-10", "2030-03-10", 1)]),
+        ("2031-03-09", [("2030-03-10", "2031-03-09", 365)]),
+        (
+            "2031-03-10",
+            [("2030-03-10", "2031-03-09", 365), ("2031-03-10", "2031-03-10", 1)],
+        ),
+        (
+            "2031-03-11",
+            [("2030-03-10", "2031-03-09", 365), ("2031-03-10", "2031-03-11", 2)],
+        ),
+    ],
+    ids=["heute_uebernommen", "tag_davor", "jahrestag", "tag_danach"],
+)
+def test_p11_um_den_jahrestag(heute, erwartet):
+    b = besitz(beginn="2030-03-10", km_beginn=0)
+    jahre = kz.besitzjahre(daten([b]), d(heute))
+    assert [zeile[1:] for zeile in _grenzen(jahre)] == erwartet
+
+
+def test_p11_beleg_am_ersten_und_letzten_tag():
+    b = besitz(beginn="2030-03-10", km_beginn=0)
+    kp = [
+        posten("2031-03-09", "wartung", 100),
+        posten("2031-03-10", "wartung", 200),
+    ]
+    jahre = kz.besitzjahre(daten([b], (), kp), d("2031-06-01"))
+    assert [j.kategorien["wartung"].gezahlt_cent for j in jahre] == [100, 200]
