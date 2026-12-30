@@ -234,7 +234,12 @@ def import_ausfuehren(a: Anfrage, daten: dict) -> dict:
         raise VorschauUngueltig
     kontext = zugriff.Kontext(a.benutzer.id, a.kontext.zeitpunkt, "import")
     ergebnis = export_import.ausfuehren(
-        a.v, vorschau.inhalt, kontext, a.zeitzone, vorschau.ziele
+        a.v,
+        vorschau.inhalt,
+        kontext,
+        a.zeitzone,
+        vorschau.ziele,
+        vorschau.gezeigt,
     )
     a.laufzeit.vorschau = None
     return ergebnis
@@ -253,6 +258,7 @@ def _import_ziele(a: Anfrage, daten: dict) -> dict:
         import_id=secrets.token_urlsafe(16),
         gueltig=bericht["gueltig"],
         ziele=ziele,
+        gezeigt=export_import.zielfahrzeuge(bericht),
     )
     a.laufzeit.vorschau = neu
     return vorschau_antwort(neu, bericht)

@@ -59,6 +59,7 @@ _UNBEKANNTE_SPALTE = "Unbekannte Spalte."
 _UNGUELTIG = "Ungültige Angabe."
 _KONFLIKT = "Der Datensatz ist mit anderen Werten oder im Papierkorb vorhanden."
 _AEHNLICH = "Der Eintrag weicht vom vorhandenen ab."
+_ZIELE_GEAENDERT = "Die Zielfahrzeuge haben sich geändert. Bitte erneut prüfen."
 _FEHLT = object()
 
 
@@ -416,6 +417,11 @@ def _einspielen(
     return bericht.als_dict()
 
 
+def zielfahrzeuge(bericht: Mapping[str, Any]) -> dict[str, str]:
+    """Zielfahrzeug je Fahrzeug der Datei, wie der Prüfbericht es nennt."""
+    return {w["id"]: w["ziel"] for w in bericht["fahrzeuge"]}
+
+
 def vorschau(
     v: sqlite3.Connection,
     inhalt: Mapping[str, Any],
@@ -438,13 +444,18 @@ def ausfuehren(
     kontext: zugriff.Kontext,
     zone: tzinfo,
     ziele: Mapping[str, str] | None = None,
+    gezeigt: Mapping[str, str] | None = None,
 ) -> dict:
     """Einspielen und Zählwerte liefern.
+
+    `gezeigt` sind die Zielfahrzeuge des zuletzt gezeigten Prüfberichts.
 
     Bei jedem Fehler oder Konflikt `UngueltigeDaten`: Der Aufrufer verwirft dann die
     Transaktion.
     """
     bericht = _einspielen(v, inhalt, kontext, zone, ziele or {})
+    if gezeigt is not None and gezeigt != zielfahrzeuge(bericht):
+        raise UngueltigeDaten(_ZIELE_GEAENDERT)
     if not bericht["gueltig"]:
         raise UngueltigeDaten("Die Daten lassen sich nicht einspielen.")
     return bericht["tabellen"]

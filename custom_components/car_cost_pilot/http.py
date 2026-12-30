@@ -70,6 +70,7 @@ async def _vorschau(
         benutzer_id=benutzer.id,
         inhalt=inhalt,
         gueltig=bericht["gueltig"],
+        gezeigt=export_import.zielfahrzeuge(bericht),
         gueltig_bis=jetzt + timedelta(minutes=VORSCHAU_GUELTIG_MINUTEN),
     )
     laufzeit.vorschau = vorschau

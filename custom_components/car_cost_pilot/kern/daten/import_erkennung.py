@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
@@ -175,17 +176,27 @@ def _erkannt(
     return [], ""
 
 
+def _gruppen(tabellen: Mapping[str, list]) -> dict[tuple[str, str], list]:
+    """Belege mit ID je Tabelle und Fahrzeug, mit ihrer Zeilennummer."""
+    gruppen: dict[tuple[str, str], list] = {}
+    for tabelle in (*_BELEGE, "bordcomputer"):
+        for nummer, zeile in enumerate(tabellen.get(tabelle, ()), start=1):
+            if kennung(zeile) and isinstance(zeile.get("fahrzeug_id"), str):
+                schluessel = (tabelle, zeile["fahrzeug_id"])
+                gruppen.setdefault(schluessel, []).append((nummer, zeile))
+    return gruppen
+
+
 def _zuordnung_ueber_kennung(
-    v: sqlite3.Connection, tabellen: Mapping[str, list], datei_id: str
+    v: sqlite3.Connection, gruppen: Mapping[tuple[str, str], list], datei_id: str
 ) -> set[str]:
     """Vorhandene Fahrzeuge, denen Belege der Datei schon über ihre ID gehören."""
     ziele = set()
     for tabelle in (*_BELEGE, "bordcomputer"):
-        for zeile in tabellen.get(tabelle, ()):
-            if kennung(zeile) and zeile.get("fahrzeug_id") == datei_id:
-                vorhanden = _lesen(v, tabelle, zeile["id"])
-                if vorhanden is not None:
-                    ziele.add(vorhanden["fahrzeug_id"])
+        for _, zeile in gruppen.get((tabelle, datei_id), ()):
+            vorhanden = _lesen(v, tabelle, zeile["id"])
+            if vorhanden is not None:
+                ziele.add(vorhanden["fahrzeug_id"])
     return ziele
 
 
@@ -207,6 +218,7 @@ def _fahrzeuge(
     """
     bestand = {w["id"]: w for w in zugriff.auflisten(v, "fahrzeug")}
     nummern: list[tuple[int, dict, dict]] = []
+    gruppen = _gruppen(plan.zeilen)
     for nummer, zeile in enumerate(plan.zeilen.get("fahrzeug", ()), start=1):
         datei_id = kennung(zeile)
         if datei_id is None:
@@ -215,7 +227,8 @@ def _fahrzeuge(
         if _lesen(v, "fahrzeug", datei_id) is not None:
             ziel, grund, fest = datei_id, "id", True
         else:
-            ueber = _zuordnung_ueber_kennung(v, plan.zeilen, datei_id)
+            # Fahrzeuge im Papierkorb sind kein Ziel.
+            ueber = _zuordnung_ueber_kennung(v, gruppen, datei_id) & bestand.keys()
             if ueber:
                 ziel = ueber.pop() if len(ueber) == 1 else ""
                 grund, fest = "belege" if ziel else "", bool(ziel)
@@ -248,8 +261,8 @@ def _fahrzeuge(
 
     if not wahl.keys() <= {e["id"] for e in plan.fahrzeuge}:
         raise UngueltigeDaten(_UNZULAESSIG)
-    ziele = [e["ziel"] for e in plan.fahrzeuge if e["ziel"] not in ("", NEU)]
-    doppelt = {z for z in ziele if ziele.count(z) > 1}
+    ziele = Counter(e["ziel"] for e in plan.fahrzeuge if e["ziel"] not in ("", NEU))
+    doppelt = {ziel for ziel, anzahl in ziele.items() if anzahl > 1}
     if doppelt & set(wahl.values()):
         raise UngueltigeDaten(_UNZULAESSIG)
     for eintrag in plan.fahrzeuge:
@@ -342,6 +355,7 @@ def _vergeben(
     v: sqlite3.Connection,
     plan: Plan,
     tabelle: str,
+    zeilen: list[tuple[int, dict]],
     fahrzeug_id: str,
     zone: tzinfo,
     regeln: dict[str, str],
@@ -349,9 +363,7 @@ def _vergeben(
     """Zeilen eines Fahrzeugs eins zu eins den vorhandenen Belegen zuordnen."""
     offen, belegt = [], set()
     spalten = {"id", *zugriff.TABELLEN[tabelle].spalten}
-    for nummer, zeile in enumerate(plan.zeilen.get(tabelle, ()), start=1):
-        if kennung(zeile) is None or zeile.get("fahrzeug_id") != fahrzeug_id:
-            continue
+    for nummer, zeile in zeilen:
         if _lesen(v, tabelle, zeile["id"]) is not None:
             belegt.add(zeile["id"])
         elif zeile.keys() <= spalten:
@@ -447,9 +459,11 @@ def planen(
     # Auch ein Fahrzeug mit gleicher ID kann neue Belege mitbringen.
     vorhandene = [e["ziel"] for e in plan.fahrzeuge if e["ziel"] in bestand]
     regeln: dict[str, str] = {}
+    gruppen = _gruppen(plan.zeilen)
     for fahrzeug_id in vorhandene:
         for tabelle in _BELEGE:
-            _vergeben(v, plan, tabelle, fahrzeug_id, zone, regeln)
+            zeilen = gruppen.get((tabelle, fahrzeug_id), [])
+            _vergeben(v, plan, tabelle, zeilen, fahrzeug_id, zone, regeln)
     plan.zeilen["kostenposten"] = [
         zeile | {"regel_id": regeln[zeile["regel_id"]]}
         if isinstance(zeile, dict) and str(zeile.get("regel_id")) in regeln

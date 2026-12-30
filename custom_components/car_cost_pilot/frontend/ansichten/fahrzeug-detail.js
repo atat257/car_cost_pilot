@@ -798,7 +798,7 @@ export class FahrzeugDetail extends DialogeBasis {
             ${eintraege.map(
               (x) => html`<tr>
                 <td>${datum(x.datum, this.sprache)}</td>
-                <td>${t.quelle_art[x.quelle_art] ?? ""}</td>
+                <td>${x.quelle_art === "verkauf" ? t.daten.quelle_verkauf : (t.quelle_art[x.quelle_art] ?? "")}</td>
                 <td class="r">${betrag(x.wert_cent, this.sprache)}</td>
                 <td class="stift">
                   ${this.rechte?.verwalten

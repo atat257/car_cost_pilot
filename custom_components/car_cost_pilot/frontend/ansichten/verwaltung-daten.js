@@ -19,7 +19,7 @@ const JA_NEIN = new Set(["voll", "ende_geplant", "versicherung_inklusive", "leis
 
 const ZUSAMMENGESETZT = new Set(["positionen", "betraege", "pflichtfelder", "quelle_kraftstoff", "quelle_strom"]);
 /** Felder mit festen Codes, die als Beschriftung erscheinen. */
-const CODES = new Set(["art", "bezugsweg", "finanzierung", "antrieb", "kraftstoffart", "quelle_art", "ladeart"]);
+const CODES = new Set(["art", "bezugsweg", "finanzierung", "antrieb", "kraftstoffart", "quelle_art", "ladeart", "kategorie", "bordcomputer_art"]);
 
 export class VerwaltungDaten extends VerwaltungBasis {
   static properties = {
@@ -293,12 +293,15 @@ export class VerwaltungDaten extends VerwaltungBasis {
     let kopf = this.t.vw.tabellen[m.tabelle];
     if (m.datum) kopf = t.vom.replace("{eintrag}", kopf).replace("{datum}", datum(m.datum.slice(0, 10), this.sprache));
     if (m.km != null) kopf += `, ${zahl(m.km, this.sprache)} km`;
-    const werte = m.abweichungen.map((a) =>
-      t.vergleich
-        .replace("{feld}", t.feld[a.feld])
-        .replace("{vorhanden}", this._wert(a.feld, a.vorhanden))
-        .replace("{datei}", this._wert(a.feld, a.datei)),
-    );
+    const werte = m.abweichungen.map((a) => {
+      // „art“ meint beim Bordcomputer etwas anderes als beim Besitz.
+      const bordcomputer = m.tabelle === "bordcomputer" && a.feld === "art";
+      const feld = bordcomputer ? "bordcomputer_art" : a.feld;
+      return t.vergleich
+        .replace("{feld}", bordcomputer ? t.feld_bordcomputer_art : t.feld[a.feld])
+        .replace("{vorhanden}", this._wert(feld, a.vorhanden))
+        .replace("{datei}", this._wert(feld, a.datei));
+    });
     return `${kopf}: ${werte.join("; ")}`;
   }
 
@@ -319,7 +322,7 @@ export class VerwaltungDaten extends VerwaltungBasis {
 
   /** Beschriftung zu einem gespeicherten Code; Unbekanntes bleibt, wie es ist. */
   _code(feld, wert) {
-    const { vw, kraftstoff, quelle_art, daten } = this.t;
+    const { vw, kraftstoff, quelle_art, kat, daten } = this.t;
     if (feld === "ladeart") return String(wert).toUpperCase();
     const namen = {
       art: vw.besitzart,
@@ -328,6 +331,8 @@ export class VerwaltungDaten extends VerwaltungBasis {
       antrieb: vw.antrieb,
       kraftstoffart: kraftstoff,
       quelle_art: { ...quelle_art, verkauf: daten.quelle_verkauf },
+      kategorie: kat,
+      bordcomputer_art: daten.bordcomputer_art,
     }[feld];
     const text = namen[wert] ?? String(wert);
     return text.charAt(0).toUpperCase() + text.slice(1);

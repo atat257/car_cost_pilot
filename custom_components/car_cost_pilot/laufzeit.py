@@ -58,6 +58,8 @@ class Vorschau:
     gueltig_bis: datetime
     # Gewählte Zielfahrzeuge: Fahrzeug der Datei auf vorhandenes oder "neu"
     ziele: dict[str, str] = field(default_factory=dict)
+    # Alle Zielfahrzeuge des zuletzt gezeigten Prüfberichts, auch vorgeschlagene
+    gezeigt: dict[str, str] = field(default_factory=dict)
 
 
 def vorschau_antwort(vorschau: Vorschau, bericht: dict) -> dict:
