@@ -45,6 +45,17 @@ export function einmalNeuLaden(stand) {
   return true;
 }
 
+/** Lädt eine signierte Adresse von Home Assistant als Datei herunter. */
+export function herunterladen(adresse) {
+  const verweis = document.createElement("a");
+  verweis.href = adresse;
+  verweis.target = "_blank";
+  verweis.download = "";
+  document.body.append(verweis);
+  verweis.click();
+  verweis.remove();
+}
+
 /** Wechselt die Adresse und meldet es Home Assistant. */
 export function navigiere(adresse, ersetzen) {
   if (ersetzen) window.history.replaceState(null, "", adresse);

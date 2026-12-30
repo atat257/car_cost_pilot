@@ -6,15 +6,24 @@ Kennzahlen liegen ungefiltert im Speicher, je Fahrzeug und Tag bis zur nächsten
 
 from __future__ import annotations
 
+import re
+import secrets
+import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date
+from datetime import date, timedelta, tzinfo
 from typing import Any
 
-from ..kern.daten import berechtigung, zugriff
+from homeassistant.components.http.auth import async_sign_path
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+
+from ..const import DOMAIN, EXPORT_GUELTIG_SEKUNDEN
+from ..kern.daten import berechtigung, excel_bericht, zugriff
 from ..kern.rechnen import kennzahlen
 from ..kern.rechnen.eingabe import fahrzeugdaten_aus_zeilen
 from ..kern.rechnen.typen import Fahrzeugdaten
+from ..laufzeit import Export, Laufzeit
 from . import schema
 from .grundlagen import Anfrage, Befehl, als_json
 
@@ -141,7 +150,84 @@ def _kalenderjahre(a: Anfrage, daten: dict) -> dict:
     return {"eintraege": _filtern(a, "kalenderjahre", werte)}
 
 
+# ------------------------------------------------------------------- Excel-Bericht
+def _dateiname(fahrzeug: str, tag: date) -> str:
+    """Nur ASCII-Buchstaben, Ziffern und `-`; Umlaute verlieren die Punkte."""
+    zerlegt = unicodedata.normalize("NFKD", fahrzeug)
+    ohne = "".join(z for z in zerlegt if not unicodedata.combining(z))
+    name = re.sub(r"[^A-Za-z0-9-]+", "_", ohne).strip("_") or "fahrzeug"
+    return f"{name}_{tag.isoformat()}.xlsx"
+
+
+def _excel_daten(a: Anfrage, daten: dict) -> tuple[dict, dict, tzinfo, str]:
+    """Gefilterte Daten im Datenbank-Thread lesen; die Datei entsteht außerhalb."""
+    fahrzeug_id = daten["fahrzeug_id"]
+    wahl = {"fahrzeug_id": fahrzeug_id}
+
+    def liste(tabelle: str) -> list[dict]:
+        zeilen = zugriff.auflisten(a.v, tabelle, fahrzeug_id)
+        return berechtigung.liste_filtern(a.benutzer, a.rechte, tabelle, zeilen)
+
+    # Zuerst: ohne begonnenen Besitz scheitert schon die Berechnung.
+    werte = _kennzahlen(a, wahl)
+    fahrzeug = berechtigung.datensatz_filtern(
+        a.benutzer, a.rechte, "fahrzeug", zugriff.lesen(a.v, "fahrzeug", fahrzeug_id)
+    )
+    # Der maßgebliche Besitz ist der zuletzt begonnene.
+    besitz = max(
+        (b for b in liste("besitz") if b["beginn"] <= a.heute.isoformat()),
+        key=lambda b: (b["beginn"], b["id"]),
+    )
+    inhalt = {
+        "fahrzeug": fahrzeug,
+        "besitz": besitz,
+        "kennzahlen": werte,
+        "kalenderjahre": _kalenderjahre(a, wahl)["eintraege"],
+        "kostenposten": [p for p in liste("kostenposten") if p["status"] == "gebucht"],
+        "tankungen": liste("tankung"),
+        "tankungsliste": _tankungsliste(a, wahl)["eintraege"],
+        "ladungen": liste("ladung"),
+        "ladungsliste": _ladungsliste(a, wahl)["eintraege"],
+        "restwerte": liste("restwert"),
+    }
+    name = _dateiname(fahrzeug["name"], a.heute)
+    return inhalt, daten["texte"], a.zeitzone, name
+
+
+def _excel_erzeugen(auftrag: tuple[dict, dict, tzinfo, str]) -> tuple[bytes, str]:
+    inhalt, texte, zone, name = auftrag
+    return excel_bericht.erzeugen(inhalt, texte, zone), name
+
+
+def _excel_ablegen(
+    hass: HomeAssistant,
+    connection: Any,
+    laufzeit: Laufzeit,
+    ergebnis: tuple[bytes, str],
+) -> dict:
+    """Bericht nur im Speicher ablegen und den signierten Pfad liefern."""
+    dauer = timedelta(seconds=EXPORT_GUELTIG_SEKUNDEN)
+    jetzt = dt_util.utcnow()
+    bericht = Export(secrets.token_urlsafe(32), *ergebnis, jetzt + dauer)
+    laufzeit.berichte_aufraeumen(jetzt)
+    laufzeit.berichte[connection.user.id] = bericht
+    url = async_sign_path(
+        hass,
+        f"/api/{DOMAIN}/bericht/{bericht.schluessel}",
+        dauer,
+        refresh_token_id=connection.refresh_token_id,
+    )
+    return {"url": url, "gueltig_bis": bericht.gueltig_bis.isoformat()}
+
+
 BEFEHLE = {
+    "excel_vorbereiten": Befehl(
+        "excel_bericht",
+        schema.EXCEL,
+        _excel_daten,
+        nachbereiten=_excel_ablegen,
+        erzeugen=_excel_erzeugen,
+    ),
     "kennzahlen": Befehl("kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _kennzahlen),
     "tankungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _tankungsliste),
     "ladungsliste": Befehl("belege_lesen", schema.FAHRZEUG_PFLICHT, _ladungsliste),

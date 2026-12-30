@@ -60,7 +60,7 @@ class Vorschau:
 
 @dataclass(frozen=True, slots=True)
 class Export:
-    """Erzeugter Export bis zum einmaligen Abruf."""
+    """Erzeugte Datei (Export oder Excel-Bericht) bis zum Abruf."""
 
     schluessel: str
     daten: bytes
@@ -79,6 +79,14 @@ class Laufzeit:
     kennzahlen: dict[tuple[str, date], tuple[int, dict]] = field(default_factory=dict)
     vorschau: Vorschau | None = None
     export: Export | None = None
+    # Excel-Berichte, höchstens einer je Benutzer
+    berichte: dict[str, Export] = field(default_factory=dict)
+
+    def berichte_aufraeumen(self, jetzt: datetime) -> None:
+        """Abgelaufene Berichte verwerfen."""
+        for benutzer_id, bericht in list(self.berichte.items()):
+            if bericht.gueltig_bis <= jetzt:
+                del self.berichte[benutzer_id]
 
 
 type CarCostPilotConfigEntry = ConfigEntry[Laufzeit]

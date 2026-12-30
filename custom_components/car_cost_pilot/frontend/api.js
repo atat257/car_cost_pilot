@@ -16,8 +16,29 @@ export function erzeugeApi(holeHass) {
     }
   }
 
+  /** Datei als Anfragekörper; Fehler wie bei Befehlen als `{code, text}`. */
+  async function hochladen(datei) {
+    const hass = holeHass();
+    const sprache = sprachcode(hass.language);
+    let antwort;
+    let inhalt;
+    try {
+      antwort = await hass.fetchWithAuth(`/api/car_cost_pilot/import`, { method: "POST", body: datei });
+      inhalt = await antwort.json();
+    } catch {
+      throw fehlerAnzeige(undefined, "", sprache);
+    }
+    if (!antwort.ok) throw fehlerAnzeige(inhalt.code, inhalt.message, sprache);
+    return inhalt;
+  }
+
   return {
     befehl,
+    checkheft: (fahrzeugId) => befehl("checkheft", { fahrzeug_id: fahrzeugId }),
+    excelVorbereiten: (fahrzeugId, texte) => befehl("excel_vorbereiten", { fahrzeug_id: fahrzeugId, texte }),
+    exportVorbereiten: () => befehl("export_vorbereiten"),
+    importPruefen: hochladen,
+    importAusfuehren: (importId) => befehl("import_ausfuehren", { import_id: importId }),
     rechte: () => befehl("rechte"),
     fahrzeuge: (mitBeendeten) => befehl("fahrzeuge", { mit_beendeten: mitBeendeten }),
     einstellungen: () => befehl("einstellungen"),

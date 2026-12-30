@@ -211,6 +211,9 @@ _KATEGORIEN = frozenset(
     }
 )
 
+# Einnahmen gehören nicht ins Checkheft, sie würden dort wie Kosten summiert.
+CHECKHEFT_KATEGORIEN = _KATEGORIEN - {"einnahme", "einnahme_energie"}
+
 
 def _je_gruppe(wert: Any, gruppen: frozenset[str] | tuple[str, ...]) -> bool:
     return (
@@ -244,6 +247,21 @@ def _kategorien(wert: Any) -> bool:
     )
 
 
+def _checkheft(wert: Any) -> bool:
+    """Je Kostenkategorie `an` und die Unterarten, für die das Gegenteil gilt."""
+    return (
+        isinstance(wert, dict)
+        and wert.keys() <= CHECKHEFT_KATEGORIEN
+        and all(
+            isinstance(wahl, dict)
+            and wahl.keys() == {"an", "ausnahmen"}
+            and isinstance(wahl["an"], bool)
+            and _liste(wahl["ausnahmen"])
+            for wahl in wert.values()
+        )
+    )
+
+
 def auswahlliste(schluessel: str, wert: Any) -> None:
     """Listen aus eindeutigen, nicht leeren Texten; je Gruppe, wo es Gruppen gibt."""
     if schluessel == "auswahl_tags":
@@ -254,6 +272,8 @@ def auswahlliste(schluessel: str, wert: Any) -> None:
         gueltig = _je_gruppe(wert, _KATEGORIEN)
     elif schluessel == "auswahl_kategorien":
         gueltig = _kategorien(wert)
+    elif schluessel == "auswahl_checkheft":
+        gueltig = _checkheft(wert)
     else:
         return
     if not gueltig:

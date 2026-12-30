@@ -1,4 +1,5 @@
 // Feste Liste der Ansichten: Kennung (Teil der Adresse), Recht, Titel, Symbol und Element.
+import "./ansichten/checkheft.js";
 import "./ansichten/fahrzeuge.js";
 import "./ansichten/kosten.js";
 import "./ansichten/offen.js";
@@ -22,6 +23,13 @@ export const ANSICHTEN = [
     titel: "vergleich_titel",
     symbol: "auto",
     element: "ccp-vergleich",
+    recht: (rechte) => rechte.erfassen || rechte.finanzdetails,
+  },
+  {
+    kennung: "checkheft",
+    titel: "checkheft",
+    symbol: "auto",
+    element: "ccp-checkheft",
     recht: (rechte) => rechte.erfassen || rechte.finanzdetails,
   },
   {
@@ -61,7 +69,7 @@ export const ANSICHTEN = [
   },
 ];
 
-/** Einträge der Navigation: fünf feste Ansichten; „Offene Posten“ und „Vergleich“ erreicht man über „Kosten“ und „Fahrzeuge“. */
+/** Einträge der Navigation: fünf feste Ansichten; „Offene Posten“, „Vergleich“ und „Checkheft“ erreicht man über „Kosten“ und „Fahrzeuge“. */
 export function navigationsEintraege(rechte) {
-  return ANSICHTEN.filter((a) => !["offen", "vergleich"].includes(a.kennung) && a.recht(rechte));
+  return ANSICHTEN.filter((a) => !["offen", "vergleich", "checkheft"].includes(a.kennung) && a.recht(rechte));
 }

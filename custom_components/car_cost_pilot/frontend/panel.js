@@ -259,7 +259,7 @@ class CarCostPilotPanel extends LitElement {
 
   /** „Offene Posten“ gehört zu „Kosten“ und markiert dessen Reiter. */
   _markiert(eintrag, aktiv) {
-    const oberhalb = { offen: "kosten", vergleich: "fahrzeuge" };
+    const oberhalb = { offen: "kosten", vergleich: "fahrzeuge", checkheft: "fahrzeuge" };
     return eintrag === aktiv || eintrag.kennung === oberhalb[aktiv.kennung];
   }
 

@@ -4,6 +4,8 @@ Track real vehicle costs, compare what's next. A Home Assistant integration.
 
 Car Cost Pilot records the actual costs of your vehicles (fuel, charging, maintenance, insurance, taxes, depreciation) down to the cent and calculates costs per kilometre and per year. The same calculation rules are meant to compare hypothetical vehicles (purchase, lease, rental) with the vehicles you already own.
 
+Each vehicle has a service record (checklist) that can be printed, an Excel report, and administrators can export and import all data.
+
 ## Status
 
 Work in progress. There is no release yet.

@@ -114,7 +114,8 @@ class Befehl:
     """Vorgang, Eingabeschema und Ausführung eines Befehls.
 
     `ausfuehren` läuft im Datenbank-Thread. `vorbereiten` und `nachbereiten`
-    laufen im Event-Loop davor und nach erfolgreichem Abschluss.
+    laufen im Event-Loop davor und nach erfolgreichem Abschluss. `erzeugen`
+    verarbeitet das Ergebnis davor in einem Hintergrund-Thread.
     """
 
     vorgang: str
@@ -122,6 +123,7 @@ class Befehl:
     ausfuehren: Callable[[Anfrage, dict], Any]
     vorbereiten: Callable[[HomeAssistant], Awaitable[Any]] | None = None
     nachbereiten: Callable[[HomeAssistant, Any, Laufzeit, Any], Any] | None = None
+    erzeugen: Callable[[Any], Any] | None = None
 
 
 def als_json(wert: Any) -> Any:

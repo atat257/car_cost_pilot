@@ -12,6 +12,7 @@ import "./verwaltung-regeln.js";
 import "./verwaltung-papierkorb.js";
 import "./verwaltung-berechtigungen.js";
 import "./verwaltung-protokoll.js";
+import "./verwaltung-daten.js";
 
 const ARTEN = ["benzin", "diesel", "lpg", "cng"];
 const MAX_NAME = 60;
@@ -25,11 +26,12 @@ const ABSCHNITTE = [
   ["papierkorb", "bereich_papierkorb"],
   ["darstellung", "darstellung"],
   ["berechtigungen", "bereich_berechtigungen"],
+  ["daten", "bereich_daten"],
   ["ueber", "abschnitt_ueber"],
   ["protokoll", "bereich_protokoll"],
 ];
 /** Bereiche mit eigener Ansicht; sie werden nur bei Auswahl erzeugt. */
-const EIGENE = ["fahrzeuge", "regeln", "papierkorb", "berechtigungen", "protokoll"];
+const EIGENE = ["fahrzeuge", "regeln", "papierkorb", "berechtigungen", "daten", "protokoll"];
 
 /** Ganze Zahl im Bereich oder null. */
 function ganzeZahl(text, von, bis) {
@@ -38,6 +40,8 @@ function ganzeZahl(text, von, bis) {
 }
 
 const NAME_EINZEILIG = 24;
+/** Am Handy bleibt neben Griff, Kästchen und Symbolen weniger Platz. */
+const NAME_EINZEILIG_SCHMAL = 10;
 
 /** Kopie von `werte`, in der der Eintrag von `von` an der Stelle `nach` steht. */
 const verschoben = (werte, von, nach) => {
@@ -187,6 +191,44 @@ export class Verwaltung extends AnsichtBasis {
       .auge.gesperrt {
         opacity: 0.4;
         cursor: default;
+      }
+      .haken input {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: var(--ccp-akzent);
+        cursor: pointer;
+      }
+      :host([schmal]) .zeile {
+        gap: 0;
+      }
+      span.haken {
+        visibility: hidden;
+      }
+      /* Überschrift mittig über den Kästchen, neben der Spalte mit Auge oder Papierkorb */
+      .spaltenkopf {
+        display: flex;
+        justify-content: flex-end;
+        padding-right: calc(var(--ccp-hoehe) + 4px);
+      }
+      :host([schmal]) .spaltenkopf {
+        padding-right: var(--ccp-hoehe);
+      }
+      .spaltenkopf {
+        color: var(--ccp-leise);
+        font-size: 12px;
+      }
+      .spaltenkopf span {
+        width: var(--ccp-hoehe);
+        display: flex;
+        justify-content: center;
+      }
+      .ohne > span:first-child {
+        padding-left: calc(var(--ccp-hoehe) + 13px);
+        color: var(--ccp-leise);
+      }
+      :host([schmal]) .ohne > span:first-child {
+        padding-left: calc(var(--ccp-hoehe) + 9px);
       }
       .auge {
         position: relative;
@@ -397,7 +439,8 @@ export class Verwaltung extends AnsichtBasis {
 
   /** Name als Feld; lange Namen brechen in einem mehrzeiligen Feld um. */
   _namensfeld(wert, label, gesperrt, bei) {
-    if (wert.length <= NAME_EINZEILIG) {
+    const einzeilig = this.schmal ? NAME_EINZEILIG_SCHMAL : NAME_EINZEILIG;
+    if (wert.length <= einzeilig) {
       return html`<input
         class="name"
         type="text"
@@ -409,7 +452,7 @@ export class Verwaltung extends AnsichtBasis {
     }
     return html`<textarea
       class="name"
-      rows=${Math.ceil(wert.length / NAME_EINZEILIG)}
+      rows=${Math.ceil(wert.length / einzeilig)}
       aria-label=${label ?? nothing}
       .value=${live(wert)}
       ?disabled=${gesperrt}
@@ -450,6 +493,13 @@ export class Verwaltung extends AnsichtBasis {
       const antwort = await this.api.auswahlwertUmbenennen(daten);
       const neu = werte.map((w) => (w === alt ? wert : w));
       this._auswahl = { ...this._auswahl, [liste]: this._komplett(liste, gruppe, neu) };
+      // Der Haken folgt dem neuen Namen, wie auf dem Server.
+      const wahl = liste === "unterarten" && this._auswahl.checkheft[gruppe];
+      if (wahl) {
+        const ausnahmen = wahl.ausnahmen.filter((w) => w !== alt && w !== wert);
+        if (wahl.ausnahmen.includes(alt)) ausnahmen.push(wert);
+        this._auswahl.checkheft = { ...this._auswahl.checkheft, [gruppe]: { ...wahl, ausnahmen } };
+      }
       this._meldung = { fehler: false, text: this.t.geaendert_n.replace("{n}", antwort.geaendert) };
     });
   }
@@ -571,6 +621,61 @@ export class Verwaltung extends AnsichtBasis {
     return html`<p class="hinweis">${this.t.umbenennen_hinweis} ${this.t.entfernen_hinweis}</p>`;
   }
 
+  // ------------------------------------------------------------------ Checkheft
+  /** Kästchen „Im Checkheft“; `teils` zeigt, dass nur ein Teil der Unterarten gewählt ist. */
+  _haken(name, an, teils, bei) {
+    const text = `${this.t.im_checkheft}: ${name}`;
+    return html`<label class="symbolknopf haken" title=${text}>
+      <input
+        type="checkbox"
+        aria-label=${text}
+        .checked=${live(an)}
+        .indeterminate=${live(teils)}
+        ?disabled=${this._gesperrt}
+        @change=${(e) => bei(e.target.checked)}
+      />
+    </label>`;
+  }
+
+  _checkheftSpeichern(gruppe, wahl) {
+    return this._speichere("checkheft", { ...this._auswahl.checkheft, [gruppe]: wahl });
+  }
+
+  /** Kategorie: gilt für alle Unterarten; Einnahmen haben kein Kästchen. */
+  _checkheftKategorie(gruppe, name) {
+    const wahl = this._auswahl.checkheft[gruppe];
+    if (!wahl) return html`<span class="symbolknopf haken"></span>`;
+    const teils = this._auswahl.unterarten[gruppe].some((u) => wahl.ausnahmen.includes(u));
+    return this._haken(name, wahl.an && !teils, teils, (an) => this._checkheftSpeichern(gruppe, { an, ausnahmen: [] }));
+  }
+
+  _checkheftUnterart(gruppe, name) {
+    const wahl = this._auswahl.checkheft[gruppe];
+    if (!wahl) return nothing;
+    const ausnahme = wahl.ausnahmen.includes(name);
+    return this._haken(name, wahl.an !== ausnahme, false, () =>
+      this._checkheftSpeichern(gruppe, {
+        ...wahl,
+        ausnahmen: ausnahme ? wahl.ausnahmen.filter((u) => u !== name) : [...wahl.ausnahmen, name],
+      }),
+    );
+  }
+
+  /** Einträge ohne Unterart und spätere Unterarten; die übrigen Haken bleiben, wie sie sind. */
+  _checkheftOhneUnterart(gruppe) {
+    const wahl = this._auswahl.checkheft[gruppe];
+    if (!wahl) return nothing;
+    const text = this.t.ohne_unterart;
+    const umkehren = (an) =>
+      this._checkheftSpeichern(gruppe, { an, ausnahmen: this._auswahl.unterarten[gruppe].filter((u) => !wahl.ausnahmen.includes(u)) });
+    return html`${this._checkheftKopf()}
+      <div class="zeile ohne"><span>${text}</span>${this._haken(text, wahl.an, false, umkehren)}<span class="symbolknopf haken"></span></div>`;
+  }
+
+  _checkheftKopf() {
+    return html`<div class="spaltenkopf" aria-hidden="true"><span>${this.t.checkheft}</span></div>`;
+  }
+
   _kategorienZeilen() {
     const t = this.t;
     const kategorien = this._auswahl.kategorien;
@@ -596,6 +701,7 @@ export class Verwaltung extends AnsichtBasis {
             <span class="punkt" style=${`--farbe: var(--ccp-d-${k.schluessel}, var(--ccp-leise))`}></span>
           </button>
           ${this._namensfeld(name, name, sperre, (w) => this._kategorieUmbenennen(i, w))}
+          ${this._checkheftKategorie(k.schluessel, name)}
           <label class=${k.aktiv ? "symbolknopf auge" : "symbolknopf auge aus"} title=${t.anzeigen}>
             <input
               type="checkbox"
@@ -627,6 +733,7 @@ export class Verwaltung extends AnsichtBasis {
               <span class="nurlesen">${wert}</span>
               ${this._namensfeld(wert, null, sperre, (w) => this._benenneUm(liste, gruppe, wert, w))}
             </label>
+            ${liste === "unterarten" ? this._checkheftUnterart(gruppe, wert) : nothing}
             ${this._symbolknopf("korb", t.entfernen, () => this._entferne(liste, gruppe, werte.indexOf(wert)), sperre)}
           </li>`,
         )}
@@ -652,11 +759,11 @@ export class Verwaltung extends AnsichtBasis {
       <section class="karte">
         <h3>${t.abschnitt_kategorien}</h3>
         <p class="hinweis">${t.kat_hinweis}</p>
-        ${this._kategorienZeilen()}
+        ${this._checkheftKopf()} ${this._kategorienZeilen()}
       </section>
       <section class="karte">
         <h3>${t.unterarten_von} ${this._kategorieName(k)}</h3>
-        ${this._hinweise()} ${this._wertliste("unterarten", k.schluessel, "unterart", t.neue_unterart, t.unterart_hinzufuegen)}
+        ${this._hinweise()} ${this._checkheftOhneUnterart(k.schluessel)} ${this._wertliste("unterarten", k.schluessel, "unterart", t.neue_unterart, t.unterart_hinzufuegen)}
       </section>
     </div>`;
   }

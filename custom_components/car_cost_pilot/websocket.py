@@ -75,6 +75,8 @@ async def _ausfuehren(
         return befehl.ausfuehren(anfrage, daten)
 
     ergebnis = await im_auftrag(laufzeit, auftrag)
+    if befehl.erzeugen is not None:
+        ergebnis = await hass.async_add_executor_job(befehl.erzeugen, ergebnis)
     if befehl.nachbereiten is not None:
         ergebnis = befehl.nachbereiten(hass, connection, laufzeit, ergebnis)
     return ergebnis

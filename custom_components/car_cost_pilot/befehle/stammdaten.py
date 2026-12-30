@@ -218,6 +218,23 @@ def _kostenposten(a: Anfrage, daten: dict) -> dict:
     return liste(a, "kostenposten", posten)
 
 
+def _checkheft(a: Anfrage, daten: dict) -> dict:
+    fahrzeug_id = daten["fahrzeug_id"]
+    zugriff.lesen(a.v, "fahrzeug", fahrzeug_id)
+    auswahl = checkheft_auswahl(a)
+    posten = [
+        p
+        for p in zugriff.auflisten(a.v, "kostenposten", fahrzeug_id)
+        if berechtigung.im_checkheft(p, auswahl)
+    ]
+    posten.sort(key=lambda p: (p["datum"], p["km"] or 0, p["id"]))
+    return {
+        "eintraege": [
+            berechtigung.checkheft_filtern(a.benutzer, a.rechte, p) for p in posten
+        ]
+    }
+
+
 def _bestaetigen(a: Anfrage, daten: dict) -> dict | None:
     eintrag_id = daten["eintrag_id"]
     vorher = vorhanden(a, "kostenposten", eintrag_id)
@@ -261,6 +278,11 @@ _STANDARD_UNTERARTEN = {
     "einnahme": ["Mitfahrer", "Teileverkauf", "THG-Prämie", "Bonus"],
     "einnahme_energie": [],
 }
+# Was im Checkheft steht: Wartung ohne AdBlue und die Hauptuntersuchung
+_STANDARD_CHECKHEFT = {
+    "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
+    "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
+}
 _STANDARD_KRAFTSTOFFSORTEN = {
     "benzin": ["Super E10", "Super E5", "Super Plus", "Premium-Benzin"],
     "diesel": ["Diesel", "Premium-Diesel", "HVO100"],
@@ -293,6 +315,18 @@ def _wirksam(a: Anfrage) -> dict:
             a, "kraftstoffsorten", _STANDARD_KRAFTSTOFFSORTEN
         ),
         "kategorien": kategorien,
+        "checkheft": checkheft_auswahl(a),
+    }
+
+
+def checkheft_auswahl(a: Anfrage) -> dict:
+    """Wahl je Kostenkategorie, vollständig; nicht gespeicherte aus den Standardwerten."""
+    gespeichert = zugriff.einstellung_lesen(a.v, "auswahl_checkheft", {})
+    aus = {"an": False, "ausnahmen": []}
+    return {
+        k: gespeichert.get(k, _STANDARD_CHECKHEFT.get(k, aus))
+        for k in _KATEGORIEN
+        if k in pruefungen.CHECKHEFT_KATEGORIEN
     }
 
 
@@ -325,6 +359,19 @@ def _ersetzt(werte: list[str], alt: str, neu: str) -> list[str]:
     return [neu if w == alt else w for w in werte]
 
 
+def _checkheft_umbenennen(a: Anfrage, gruppe: str, alt: str, neu: str) -> None:
+    """Der Haken für das Checkheft folgt dem neuen Namen der Unterart."""
+    auswahl = checkheft_auswahl(a)
+    wahl = auswahl.get(gruppe)
+    if wahl is None or {alt, neu}.isdisjoint(wahl["ausnahmen"]):
+        return
+    ausnahmen = [name for name in wahl["ausnahmen"] if name not in (alt, neu)]
+    if alt in wahl["ausnahmen"]:
+        ausnahmen.append(neu)
+    auswahl[gruppe] = {**wahl, "ausnahmen": ausnahmen}
+    einstellung_speichern(a, "auswahl_checkheft", auswahl)
+
+
 def _umbenennen(a: Anfrage, daten: dict) -> dict:
     liste_name, gruppe = daten["liste"], daten.get("gruppe")
     alt, neu = daten["alt"], daten["neu"]
@@ -350,6 +397,8 @@ def _umbenennen(a: Anfrage, daten: dict) -> dict:
         speichern = zugriff.einstellung_lesen(a.v, f"auswahl_{liste_name}", {})
         speichern = {**speichern, gruppe: neue_werte}
     einstellung_speichern(a, f"auswahl_{liste_name}", speichern)
+    if liste_name == "unterarten":
+        _checkheft_umbenennen(a, gruppe, alt, neu)
 
     geaendert = 0
 
@@ -701,6 +750,7 @@ BEFEHLE = {
     "tankung_loeschen": _loeschen("tankung", "belege_schreiben"),
     "kostenposten": Befehl("kostenposten_lesen", schema.KOSTENPOSTEN, _kostenposten),
     "kostenposten_speichern": _speichern("kostenposten"),
+    "checkheft": Befehl("checkheft_lesen", schema.FAHRZEUG_PFLICHT, _checkheft),
     "kostenposten_loeschen": _loeschen("kostenposten", "kostenposten_schreiben"),
     "posten_bestaetigen": Befehl(
         "offene_posten_bestaetigen", schema.BESTAETIGEN, _bestaetigen

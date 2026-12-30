@@ -8,6 +8,8 @@ import { symbol } from "../symbole.js";
 import "../bausteine/kostenband.js";
 import { kategorieName } from "../bausteine/diagramm.js";
 import { mitEinheit } from "../bausteine/wert.js";
+import { excelTexte } from "../bausteine/excel.js";
+import { herunterladen } from "../bruecke.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import "./kosten.js";
 import "./tankungen.js";
@@ -32,6 +34,7 @@ export class FahrzeugDetail extends DialogeBasis {
     _w: { state: true },
     _fe: { state: true },
     _laeuft: { state: true },
+    _excel: { state: true },
   };
 
   static styles = [
@@ -42,10 +45,11 @@ export class FahrzeugDetail extends DialogeBasis {
     aktuellerWert,
     css`
       .kopfblock { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-      .kopfzeile { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      .kopfzeile h1 { flex: 1; min-width: 0; margin: 0; font-size: 20px; }
-      .verweise { display: flex; gap: 8px; }
+      .kopfzeile { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; height: auto; padding: 0; background: none; border: 0; }
+      .kopfzeile h1 { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; margin: 0; font-size: 20px; }
+      .verweise { display: flex; flex-wrap: wrap; gap: 8px; }
       .foto { width: 320px; flex: none; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; }
+      :host([schmal]) .kopfzeile { padding: 0; }
       :host([schmal]) .kopfblock { flex-direction: column; }
       :host([schmal]) .foto { order: -1; width: 100%; }
       :host([schmal]) .verweise { flex-basis: 100%; }
@@ -178,6 +182,12 @@ export class FahrzeugDetail extends DialogeBasis {
           ? html`<div class="verweise">
               <button type="button" class="knopf" @click=${() => this.oeffne("kosten")}>${t.kosten}</button>
               <button type="button" class="knopf" @click=${() => this.oeffne("tankungen")}>${t.ansicht_tankungen}</button>
+              <a class="knopf" href=${`/car_cost_pilot/checkheft/${f.id}`}>${t.checkheft}</a>
+              ${this.rechte.finanzdetails && this._daten.k
+                ? html`<button type="button" class="knopf" ?disabled=${this._excel} @click=${() => this._excelBericht(f)}>
+                    ${this._excel ? t.excel_laeuft : t.excel_bericht}
+                  </button>`
+                : nothing}
               ${this.rechte.verwalten
                 ? html`<button type="button" class="knopf" @click=${() => (this._bearbeiten = true)}>${t.bearbeiten}</button>`
                 : nothing}
@@ -191,6 +201,20 @@ export class FahrzeugDetail extends DialogeBasis {
           .heute=${this.heute} ?schmal=${this.schmal} .rechte=${this.rechte} .zeitzone=${this.zeitzone}
           @ccp-fertig=${() => { this._bearbeiten = false; this.lade(); }}></ccp-verwaltung-fahrzeuge>`
       : nothing}`;
+  }
+
+  /** Der Server erstellt die Datei; die Überschriften kommen aus der Sprache der Oberfläche. */
+  async _excelBericht(f) {
+    this._excel = true;
+    this._meldung = null;
+    try {
+      const { kategorien } = await this.api.auswahllisten();
+      herunterladen((await this.api.excelVorbereiten(f.id, excelTexte(this.t, kategorien))).url);
+    } catch (fehler) {
+      this._meldeFehler(fehler);
+    } finally {
+      this._excel = false;
+    }
   }
 
   inhalt() {
