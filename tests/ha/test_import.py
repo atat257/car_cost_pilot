@@ -40,6 +40,7 @@ from .hilfen_ws import (
     Umgebung,
     anlegen,
     benutzer_anlegen,
+    ladung,
     posten,
     regel,
     restwert,
@@ -151,7 +152,9 @@ async def test_vorschau_aendert_nichts_und_schreibt_keine_datei(leer):
         "meldungen",
         "erkannte",
         "fahrzeuge",
+        "hinweise",
     }
+    assert bericht["hinweise"] == []
     assert bericht["gueltig"] is True
     assert bericht["synthetisch"] is True
     assert bericht["meldungen"] == []
@@ -859,6 +862,124 @@ async def test_p3_von_hand_erfasstes_wird_erkannt(leer):
         "ungueltige_daten", "import_ausfuehren", import_id=probe["import_id"]
     )
     assert {t: await _zeilen(umgebung, t, fz) for t in tabellen} == vorher
+
+
+def _hinweise(bericht: dict) -> list:
+    """Gültiger Bericht; jeder Hinweis nennt nur Tabelle, Zeile und festen Grund."""
+    assert bericht["gueltig"] is True, bericht["meldungen"]
+    assert bericht["meldungen"] == []
+    for eintrag in bericht["hinweise"]:
+        assert set(eintrag) == {"tabelle", "zeile", "grund"}, eintrag
+        assert eintrag["grund"] in {"freitext", "gleicher_stand"}, eintrag
+    return bericht["hinweise"]
+
+
+def _zeilennummern(eintraege: list, tabelle: str) -> list[int]:
+    return sorted(e["zeile"] for e in eintraege if e["tabelle"] == tabelle)
+
+
+async def test_p3_hinweise_freitext_und_uhrzeit(leer):
+    umgebung, client = leer
+    fz = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    von_hand = tankung(fz, "2025-02-10", 10500, zeitpunkt="2025-02-10T07:41:00+01:00")
+    await _neu(umgebung, "tankung_speichern", **von_hand)
+    for datum in ("2025-03-01", "2025-04-01"):
+        await _neu(umgebung, "kostenposten_speichern", **posten(fz, datum))
+    tabellen = ("tankung", "kostenposten")
+    vorher = {t: await _zeilen(umgebung, t, fz) for t in tabellen}
+    wagen = kennung(1)
+    inhalt = _wagendatei(
+        tankung=[{"id": kennung(3)} | tankung(wagen, "2025-02-10", 10500)],
+        kostenposten=[
+            {"id": kennung(4)} | posten(wagen, "2025-03-01"),
+            {"id": kennung(5)}
+            | posten(wagen, "2025-04-01", bezeichnung=f"Werkstatt {WERT}"),
+        ],
+    )
+
+    probe = await vorschau(client, inhalt)
+    bericht = probe["pruefbericht"]
+    hinweise = _hinweise(bericht)
+    assert sorted((h["tabelle"], h["grund"]) for h in hinweise) == [
+        ("kostenposten", "freitext"),
+        ("tankung", "freitext"),
+    ]
+    erkannte = bericht["erkannte"]
+    assert _zeilennummern(hinweise, "tankung") == _zeilennummern(erkannte, "tankung")
+    assert _zeilennummern(hinweise, "kostenposten") == [
+        _zeilennummern(erkannte, "kostenposten")[1]
+    ]
+    assert WERT not in json.dumps(hinweise)
+
+    await umgebung.ok("import_ausfuehren", import_id=probe["import_id"])
+    assert {t: await _zeilen(umgebung, t, fz) for t in tabellen} == vorher
+
+
+async def test_p3_hinweis_weitere_ladung_am_selben_stand(leer):
+    umgebung, client = leer
+    fz = await _neu(umgebung, "fahrzeug_speichern", **ELEKTRO)
+    for tag, km in (("2025-02-10", 12500), ("2025-03-10", 13000)):
+        await _neu(umgebung, "ladung_speichern", **ladung(fz, tag, km))
+    wagen = kennung(1)
+    weitere = ladung(wagen, "2025-02-11", 12500, wh_gemessen=8_000, betrag_cent=400)
+    zeilen = (ladung(wagen, "2025-03-10", 13000), weitere)
+    inhalt = datei(
+        {
+            "fahrzeug": [fahrzeugzeile(1, **ELEKTRO)],
+            "ladung": [
+                {"id": kennung(3 + n), "herkunft": "manuell"} | zeile
+                for n, zeile in enumerate(zeilen)
+            ],
+        }
+    )
+
+    probe = await vorschau(client, inhalt)
+    bericht = probe["pruefbericht"]
+    (hinweis,) = _hinweise(bericht)
+    (erkannt,) = [e for e in bericht["erkannte"] if e["tabelle"] == "ladung"]
+    assert hinweis == {
+        "tabelle": "ladung",
+        "zeile": erkannt["zeile"] + 1,
+        "grund": "gleicher_stand",
+    }
+    werte = zaehler(bericht, "ladung")
+    assert (werte["neu"], werte["erkannt"], werte["konflikt"]) == (1, 1, 0)
+
+    await umgebung.ok("import_ausfuehren", import_id=probe["import_id"])
+    assert len(await _zeilen(umgebung, "ladung", fz)) == 3
+
+
+async def test_p3_hoechstens_100_hinweise(leer):
+    umgebung, client = leer
+    wagen = kennung(1)
+
+    def belege(erste_id: int, bezeichnung: str) -> dict:
+        return _wagendatei(
+            kostenposten=[
+                {"id": kennung(erste_id + n)}
+                | posten(
+                    wagen,
+                    "2025-03-01",
+                    bezeichnung=f"{bezeichnung} {n}",
+                    betrag_cent=1_000 + n,
+                )
+                for n in range(105)
+            ]
+        )
+
+    erste = await vorschau(client, belege(1000, "Beleg"))
+    await umgebung.ok("import_ausfuehren", import_id=erste["import_id"])
+    probe = await vorschau(client, belege(2000, WERT))
+    bericht = probe["pruefbericht"]
+    hinweise = _hinweise(bericht)
+    assert len(hinweise) == 100
+    assert {(h["tabelle"], h["grund"]) for h in hinweise} == {
+        ("kostenposten", "freitext")
+    }
+    assert len({h["zeile"] for h in hinweise}) == 100
+    assert WERT not in json.dumps(hinweise)
+    assert zaehler(bericht, "kostenposten")["erkannt"] == 105
+    await umgebung.ok("import_ausfuehren", import_id=probe["import_id"])
 
 
 async def test_p4_zielwahl_bei_mehreren_treffern(leer):
