@@ -219,6 +219,11 @@ def _fahrzeuge(
     bestand = {w["id"]: w for w in zugriff.auflisten(v, "fahrzeug")}
     nummern: list[tuple[int, dict, dict]] = []
     gruppen = _gruppen(plan.zeilen)
+    # Je Fahrzeug-ID nur einmal lesen, auch wenn sie auf mehreren Zeilen steht.
+    ueber_kennung = {
+        i: _zuordnung_ueber_kennung(v, gruppen, i)
+        for i in {kennung(z) for z in plan.zeilen.get("fahrzeug", ())} - {None}
+    }
     for nummer, zeile in enumerate(plan.zeilen.get("fahrzeug", ()), start=1):
         datei_id = kennung(zeile)
         if datei_id is None:
@@ -228,7 +233,7 @@ def _fahrzeuge(
             ziel, grund, fest = datei_id, "id", True
         else:
             # Fahrzeuge im Papierkorb sind kein Ziel.
-            ueber = _zuordnung_ueber_kennung(v, gruppen, datei_id) & bestand.keys()
+            ueber = ueber_kennung[datei_id] & bestand.keys()
             if ueber:
                 ziel = ueber.pop() if len(ueber) == 1 else ""
                 grund, fest = "belege" if ziel else "", bool(ziel)
