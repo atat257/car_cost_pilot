@@ -67,6 +67,7 @@ export class VerwaltungDaten extends VerwaltungBasis {
     ereignis.target.value = "";
     if (!datei) return;
     this._bericht = null;
+    this._frage = false;
     const t = this.t.daten;
     if (datei.size > HOECHSTENS) {
       this._ort = "einlesen";

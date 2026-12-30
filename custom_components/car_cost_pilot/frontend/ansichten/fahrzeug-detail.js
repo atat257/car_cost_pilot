@@ -205,6 +205,8 @@ export class FahrzeugDetail extends DialogeBasis {
 
   /** Der Server erstellt die Datei; die Überschriften kommen aus der Sprache der Oberfläche. */
   async _excelBericht(f) {
+    // Die Schaltfläche ist erst nach dem nächsten Zeichnen gesperrt.
+    if (this._excel) return;
     this._excel = true;
     this._meldung = null;
     try {
