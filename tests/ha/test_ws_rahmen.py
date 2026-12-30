@@ -151,7 +151,7 @@ async def test_matrix(umgebung, befehl):
             vorher = await umgebung.dump()
             if not darf(profil, befehl):
                 erwartet = "unauthorized"
-            elif befehl == "import_ausfuehren":
+            elif befehl in ("import_ausfuehren", "import_ziele"):
                 erwartet = "ungueltige_daten"
             else:
                 erwartet = "ok"

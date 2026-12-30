@@ -92,6 +92,8 @@ BEFEHLE = {
     "haushalt": "haushalt_lesen",
     "zeitraum": "kennzahlen_lesen",
     "kalenderjahre": "kennzahlen_lesen",
+    "besitzjahre": "kennzahlen_lesen",
+    "km_verlauf": "kennzahlen_lesen",
     "einstellungen": "einstellungen_verwalten",
     "einstellungen_speichern": "einstellungen_verwalten",
     "berechtigungen": "berechtigungen_verwalten",
@@ -103,6 +105,7 @@ BEFEHLE = {
     "papierkorb_endgueltig_loeschen": "papierkorb_verwalten",
     "export_vorbereiten": "export_import",
     "import_ausfuehren": "export_import",
+    "import_ziele": "export_import",
     "checkheft": "checkheft_lesen",
     "excel_vorbereiten": "excel_bericht",
 }
@@ -510,7 +513,14 @@ class Umgebung:
                 "menge_ml": 10_000,
                 "betrag_cent": 1_500,
             }
-        if befehl in ("kennzahlen", "tankungsliste", "ladungsliste", "kalenderjahre"):
+        if befehl in (
+            "kennzahlen",
+            "tankungsliste",
+            "ladungsliste",
+            "kalenderjahre",
+            "besitzjahre",
+            "km_verlauf",
+        ):
             return {"fahrzeug_id": a}
         if befehl == "fahrzeug_speichern":
             return {"werte": dict(FAHRZEUG)}
@@ -593,6 +603,8 @@ class Umgebung:
             }
         if befehl == "import_ausfuehren":
             return {"import_id": uuid.uuid4().hex}
+        if befehl == "import_ziele":
+            return {"import_id": uuid.uuid4().hex, "ziele": {}}
         if befehl == "checkheft":
             return {"fahrzeug_id": a}
         if befehl == "excel_vorbereiten":

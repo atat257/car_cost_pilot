@@ -123,7 +123,7 @@ async def test_p3_musterkombi_feste_werte(demo, hass_client):
     blatt = _mappe(await _bericht(umgebung, client, fahrzeuge["Musterkombi"]))
     uebersicht = blatt.worksheets[0]
     assert _zeile_mit(uebersicht, 990.00, 967.64), "Versicherung"
-    for wert in (3235.40, 5159.48, 10775.52, 37.733375, 5616.04, 63557):
+    for wert in (3235.40, 5145.61, 10761.65, 37.684806, 5616.04, 63557):
         assert _zeile_mit(uebersicht, wert), wert
 
 

@@ -744,10 +744,11 @@ def test_p6_ladestopp_zaehlt_wie_eine_ladung():
     ohne_stopp = rechne(eine, akku=66000)
     assert messung(k.strom) == messung(ohne_stopp.strom)
     assert messung(k.strom)[:2] == (zwei_mal_21(), sechs("21"))
-    assert k.strom.preis_je_kwh_cent == sechs(Decimal(4000) / Decimal(134))
+    # vier Ladungen: 30 + 20 + 22 + 42 kWh
+    assert k.strom.preis_je_kwh_cent == sechs(Decimal(4000) / Decimal(114))
     assert "ladung_km_ungueltig" not in codes(k)
     jahr = rechne(stopp(), akku=66000, jahre=True)[2030]
-    assert (jahr.geladen_wh, jahr.real_kwh_100km) == (134000, sechs("21"))
+    assert (jahr.geladen_wh, jahr.real_kwh_100km) == (114000, sechs("21"))
 
 
 def test_p6_liste_zeigt_den_wert_an_der_letzten_ladung_des_halts():

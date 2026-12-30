@@ -138,14 +138,23 @@ async def test_vorschau_aendert_nichts_und_schreibt_keine_datei(leer):
     )
     ergebnis = await vorschau(client, _beispiel())
     bericht = ergebnis["pruefbericht"]
-    assert set(bericht) == {"gueltig", "synthetisch", "tabellen", "meldungen"}
+    assert set(bericht) == {
+        "gueltig",
+        "synthetisch",
+        "tabellen",
+        "meldungen",
+        "erkannte",
+        "fahrzeuge",
+    }
     assert bericht["gueltig"] is True
     assert bericht["synthetisch"] is True
     assert bericht["meldungen"] == []
+    assert bericht["erkannte"] == []
     for name in ("fahrzeug", "besitz", "tankung"):
         assert zaehler(bericht, name) == {
             "neu": 1,
             "unveraendert": 0,
+            "erkannt": 0,
             "konflikt": 0,
             "fehler": 0,
         }
@@ -198,6 +207,7 @@ async def test_wiederholung_ist_unveraendert(leer):
         assert zaehler(bericht, name) == {
             "neu": 0,
             "unveraendert": 1,
+            "erkannt": 0,
             "konflikt": 0,
             "fehler": 0,
         }
@@ -939,6 +949,7 @@ async def test_berechtigung_unveraendert_und_konflikt(leer):
     assert zaehler(bericht, "berechtigung") == {
         "neu": 0,
         "unveraendert": 1,
+        "erkannt": 0,
         "konflikt": 0,
         "fehler": 0,
     }
