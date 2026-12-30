@@ -581,17 +581,21 @@ def test_n4_doppelte_fahrzeugzeilen_lesen_die_belege_nicht_erneut(db):
 
     for bericht, zeilen in ((wenige, 2), (viele, 20)):
         assert not bericht["gueltig"]
-        assert bericht["fahrzeuge"] == [
-            {
-                "id": DATEIWAGEN,
-                "name": WAGEN["name"],
-                "ziel": "",
-                "ziel_name": None,
-                "grund": "",
-                "moeglich": [{"id": fz, "name": WAGEN["name"]}],
-                "fest": True,
-            }
-        ] * zeilen
+        assert (
+            bericht["fahrzeuge"]
+            == [
+                {
+                    "id": DATEIWAGEN,
+                    "name": WAGEN["name"],
+                    "ziel": "",
+                    "ziel_name": None,
+                    "grund": "",
+                    "moeglich": [{"id": fz, "name": WAGEN["name"]}],
+                    "fest": True,
+                }
+            ]
+            * zeilen
+        )
     assert gelesen_wenige > 0
     assert gelesen_viele == gelesen_wenige
 
