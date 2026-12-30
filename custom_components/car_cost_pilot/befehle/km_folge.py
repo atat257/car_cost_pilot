@@ -31,6 +31,10 @@ def _sichtbar(a: Anfrage, tabelle: str, fahrzeug_id: str) -> list[dict]:
     )
 
 
+def kalendertag(a: Anfrage, wann: str) -> date:
+    return _wann(a, wann)[0]
+
+
 def grenzen(
     a: Anfrage,
     fahrzeug_id: str,

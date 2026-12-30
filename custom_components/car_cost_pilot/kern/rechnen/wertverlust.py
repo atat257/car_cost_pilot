@@ -13,6 +13,7 @@ from .zahlen import cent
 from .zeit import monate_addieren
 
 _GENAUIGKEIT = 34
+_RATE_TAGE = 180
 
 
 class Restwertkurve:
@@ -72,27 +73,47 @@ class Restwertkurve:
             return v0 + (v1 - v0) * Fraction((datum - t0).days, (t1 - t0).days)
         return self._fortschreiben(datum)
 
-    def _fortschreiben(self, datum: date) -> int | Decimal:
-        """Verlust mit der Durchschnittsrate seit dem Kauf weiterführen."""
+    def _vergleichspunkt(self) -> int | None:
+        """Punkt, ab dem der Verlust fortgeschrieben wird; `None`: Wert bleibt."""
         letztes, wert = self.daten[-1], self.werte[-1]
+        # Jüngster Punkt mit mindestens 180 Tagen Abstand, sonst der Kauf.
+        i = next(
+            (
+                i
+                for i in range(len(self.daten) - 2, -1, -1)
+                if (letztes - self.daten[i]).days >= _RATE_TAGE
+            ),
+            0,
+        )
         # Deckt auch „nur der Kauf“ und den Kaufpreis null ab.
-        if wert >= self.kaufpreis or wert == 0:
+        return i if wert < self.werte[i] and wert != 0 else None
+
+    def _fortschreiben(self, datum: date) -> int | Decimal:
+        """Verlust seit dem Vergleichspunkt geometrisch weiterführen."""
+        letztes, wert = self.daten[-1], self.werte[-1]
+        i = self._vergleichspunkt()
+        if i is None:
             return wert
         with localcontext() as kontext:
             kontext.prec = _GENAUIGKEIT
-            rate = Decimal(wert) / Decimal(self.kaufpreis)
+            rate = Decimal(wert) / Decimal(self.werte[i])
             anteil = Decimal((datum - letztes).days) / Decimal(
-                (letztes - self.beginn).days
+                (letztes - self.daten[i]).days
             )
             return wert * rate**anteil
 
     def werte_am(self, stichtag: date, beendet: bool) -> Wertverlustwerte:
         """Restwert und Wertverlust zum Stichtag."""
         restwert = cent(self._wert(stichtag))
+        rate_seit = None
+        if self.verkauf is None and stichtag > self.daten[-1]:
+            i = self._vergleichspunkt()
+            rate_seit = None if i is None else self.daten[i]
         return Wertverlustwerte(
             restwert,
             self.kaufpreis - restwert,
             not (beendet and self.verkauf is not None),
+            rate_seit,
         )
 
     def hinweise(self, stichtag: date, beendet: bool) -> list[Hinweis]:

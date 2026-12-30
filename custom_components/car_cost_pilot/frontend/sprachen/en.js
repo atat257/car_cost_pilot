@@ -747,6 +747,7 @@ export default {
   "excel.verkaufspreis": "Sale price",
   "excel.voll": "Full tank",
   "excel.vor_uebernahme": "before takeover",
+  "excel.noch_nicht": "not counted yet",
   "excel.waehrung": "Currency",
   "excel.wert": "Value",
   "excel.wertquelle": "Source",

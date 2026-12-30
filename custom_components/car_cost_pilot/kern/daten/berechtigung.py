@@ -365,6 +365,8 @@ _ERGEBNISFILTER = MappingProxyType(
         "ladungsliste": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeilen),
         "verlauf": (Anforderung.FINANZDETAILS, _zeilen),
         "kalenderjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
+        "besitzjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
+        "km_verlauf": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeilen),
         "haushalt": (Anforderung.FINANZDETAILS, _abbildung),
         "zeitraum": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeitraum),
     }

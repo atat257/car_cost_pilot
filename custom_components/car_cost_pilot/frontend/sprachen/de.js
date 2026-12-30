@@ -747,6 +747,7 @@ export default {
   "excel.verkaufspreis": "Verkaufspreis",
   "excel.voll": "Vollgetankt",
   "excel.vor_uebernahme": "vor Übernahme",
+  "excel.noch_nicht": "zählt noch nicht",
   "excel.waehrung": "Währung",
   "excel.wert": "Wert",
   "excel.wertquelle": "Quelle",

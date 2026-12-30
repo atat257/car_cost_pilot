@@ -56,6 +56,17 @@ class Vorschau:
     inhalt: dict
     gueltig: bool
     gueltig_bis: datetime
+    # Gewählte Zielfahrzeuge: Fahrzeug der Datei auf vorhandenes oder "neu"
+    ziele: dict[str, str] = field(default_factory=dict)
+
+
+def vorschau_antwort(vorschau: Vorschau, bericht: dict) -> dict:
+    """Antwort auf das Hochladen und auf die Wahl der Ziele."""
+    return {
+        "import_id": vorschau.import_id,
+        "gueltig_bis": vorschau.gueltig_bis.isoformat(),
+        "pruefbericht": bericht,
+    }
 
 
 @dataclass(frozen=True, slots=True)

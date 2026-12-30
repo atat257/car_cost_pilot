@@ -11,10 +11,10 @@ import json
 import re
 import sqlite3
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from typing import Any
 
-from . import bild, pruefungen, zugriff
+from . import bild, import_erkennung, pruefungen, zugriff
 from .fehler import NichtGefunden, UngueltigeDaten
 
 FORMAT = "car_cost_pilot"
@@ -58,6 +58,7 @@ _FALSCHE_ZEILE = "Die Zeile ist ungültig."
 _UNBEKANNTE_SPALTE = "Unbekannte Spalte."
 _UNGUELTIG = "Ungültige Angabe."
 _KONFLIKT = "Der Datensatz ist mit anderen Werten oder im Papierkorb vorhanden."
+_AEHNLICH = "Der Eintrag weicht vom vorhandenen ab."
 _FEHLT = object()
 
 
@@ -91,7 +92,11 @@ def _exportzeile(
     return zeile
 
 
-def _zeilen(v: sqlite3.Connection, tabelle: str) -> list[dict]:
+def _zeilen(
+    v: sqlite3.Connection, tabelle: str, auswahl: list[str] | None
+) -> list[dict]:
+    if auswahl is not None and tabelle in ("einstellung", "berechtigung"):
+        return []
     if tabelle == "einstellung":
         return [
             {"schluessel": schluessel, "wert": json.loads(wert)}
@@ -117,25 +122,52 @@ def _zeilen(v: sqlite3.Connection, tabelle: str) -> list[dict]:
         datensaetze = [
             d for d in datensaetze if pruefungen.hat_kauf(v, d["fahrzeug_id"])
         ]
+    if auswahl is not None:
+        datensaetze = _gewaehlte(v, tabelle, datensaetze, auswahl)
     return [
         _exportzeile(v, tabelle, datensatz)
         for datensatz in sorted(datensaetze, key=lambda d: d["id"])
     ]
 
 
+def _gewaehlte(
+    v: sqlite3.Connection, tabelle: str, datensaetze: list, auswahl: list[str]
+) -> list:
+    """Nur die Zeilen der Fahrzeuge; Staffeln, auf die ihr Besitz verweist."""
+    if tabelle == "staffel":
+        benutzt = {
+            besitz["staffel_id"]
+            for besitz in zugriff.auflisten(v, "besitz")
+            if besitz["fahrzeug_id"] in auswahl
+        }
+        return [d for d in datensaetze if d["id"] in benutzt]
+    feld = "id" if tabelle == "fahrzeug" else "fahrzeug_id"
+    return [d for d in datensaetze if d[feld] in auswahl]
+
+
 def _schema_version(v: sqlite3.Connection) -> int:
     return v.execute("PRAGMA user_version").fetchone()[0]
 
 
-def exportieren(v: sqlite3.Connection, zeitpunkt: datetime) -> bytes:
-    """Alle fachlichen Daten als UTF-8 ohne Einrückung."""
+def exportieren(
+    v: sqlite3.Connection,
+    zeitpunkt: datetime,
+    fahrzeuge: list[str] | None = None,
+) -> bytes:
+    """Alle fachlichen Daten oder die der gewählten Fahrzeuge, UTF-8 ohne Einrückung."""
+    if fahrzeuge is not None:
+        if not fahrzeuge or len(set(fahrzeuge)) != len(fahrzeuge):
+            raise pruefungen.ungueltig("fahrzeuge")
+        vorhanden = {w["id"] for w in zugriff.auflisten(v, "fahrzeug")}
+        if not set(fahrzeuge) <= vorhanden:
+            raise pruefungen.ungueltig("fahrzeuge")
     inhalt = {
         "format": FORMAT,
         "version": VERSION,
         "schema_version": _schema_version(v),
         "erstellt": zeitpunkt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "synthetisch": False,
-        "tabellen": {tabelle: _zeilen(v, tabelle) for tabelle in TABELLEN},
+        "tabellen": {tabelle: _zeilen(v, tabelle, fahrzeuge) for tabelle in TABELLEN},
     }
     return json.dumps(inhalt, ensure_ascii=False, separators=(",", ":")).encode()
 
@@ -162,11 +194,12 @@ class _Bericht:
     def __init__(self, synthetisch: bool) -> None:
         self.synthetisch = synthetisch
         self.gueltig = True
-        self.tabellen = {
-            tabelle: {"neu": 0, "unveraendert": 0, "konflikt": 0, "fehler": 0}
-            for tabelle in TABELLEN
-        }
+        zaehler = ("neu", "erkannt", "unveraendert", "konflikt", "fehler")
+        self.tabellen = {t: dict.fromkeys(zaehler, 0) for t in TABELLEN}
         self.meldungen: list[dict] = []
+        self.erkannte: list[dict] = []
+        self.fahrzeuge: list[dict] = []
+        self.hinweise: list[dict] = []
 
     def meldung(self, tabelle: str, grund: str, text: str, **angaben: Any) -> None:
         self.gueltig = False
@@ -181,6 +214,9 @@ class _Bericht:
             "synthetisch": self.synthetisch,
             "tabellen": self.tabellen,
             "meldungen": self.meldungen,
+            "erkannte": self.erkannte,
+            "fahrzeuge": self.fahrzeuge,
+            "hinweise": self.hinweise[:MAX_MELDUNGEN],
         }
 
 
@@ -294,12 +330,6 @@ def _zeile_einspielen(
     return _datensatz(v, tabelle, zeile, kontext)
 
 
-def _kennung(zeile: Any) -> str | None:
-    """Nur eine wohlgeformte ID erscheint in einer Meldung."""
-    wert = zeile.get("id") if isinstance(zeile, dict) else None
-    return wert if isinstance(wert, str) and _ID.fullmatch(wert) else None
-
-
 def _kopf_pruefen(
     v: sqlite3.Connection, inhalt: Mapping[str, Any], bericht: _Bericht
 ) -> dict | None:
@@ -330,14 +360,33 @@ def _kopf_pruefen(
 
 
 def _einspielen(
-    v: sqlite3.Connection, inhalt: Mapping[str, Any], kontext: zugriff.Kontext
+    v: sqlite3.Connection,
+    inhalt: Mapping[str, Any],
+    kontext: zugriff.Kontext,
+    zone: tzinfo,
+    ziele: Mapping[str, str],
 ) -> dict:
     bericht = _Bericht(inhalt.get("synthetisch") is True)
     tabellen = _kopf_pruefen(v, inhalt, bericht)
     if tabellen is None:
         return bericht.als_dict()
+    plan = import_erkennung.planen(v, tabellen, zone, ziele)
+    bericht.fahrzeuge = plan.fahrzeuge
+    bericht.hinweise = plan.hinweise
+    for nummer, eintrag_id in plan.unklar:
+        text = "Das Fahrzeug lässt sich nicht eindeutig zuordnen."
+        bericht.meldung("fahrzeug", "ziel", text, zeile=nummer, id=eintrag_id)
     for tabelle in _EINSPIELFOLGE:
-        for nummer, zeile in enumerate(tabellen.get(tabelle, ()), start=1):
+        for nummer, zeile in enumerate(plan.zeilen.get(tabelle, ()), start=1):
+            treffer = plan.treffer.get((tabelle, nummer))
+            if treffer is not None:
+                bericht.tabellen[tabelle][treffer.ergebnis] += 1
+                if treffer.ergebnis == "konflikt":
+                    angaben = {"zeile": nummer} | treffer.angaben
+                    bericht.meldung(tabelle, "aehnlich", _AEHNLICH, **angaben)
+                elif len(bericht.erkannte) < MAX_MELDUNGEN:
+                    bericht.erkannte.append({"tabelle": tabelle, "zeile": nummer})
+                continue
             try:
                 ergebnis = _zeile_einspielen(v, tabelle, zeile, kontext)
             except UngueltigeDaten as err:
@@ -356,38 +405,46 @@ def _einspielen(
                     grund,
                     text,
                     zeile=nummer,
-                    id=_kennung(zeile),
+                    id=import_erkennung.kennung(zeile),
                     spalte=err.spalte,
                 )
                 continue
             bericht.tabellen[tabelle][ergebnis] += 1
             if ergebnis == "konflikt":
-                angaben = {"zeile": nummer, "id": _kennung(zeile)}
+                angaben = {"zeile": nummer, "id": import_erkennung.kennung(zeile)}
                 bericht.meldung(tabelle, "konflikt", _KONFLIKT, **angaben)
     return bericht.als_dict()
 
 
 def vorschau(
-    v: sqlite3.Connection, inhalt: Mapping[str, Any], kontext: zugriff.Kontext
+    v: sqlite3.Connection,
+    inhalt: Mapping[str, Any],
+    kontext: zugriff.Kontext,
+    zone: tzinfo,
+    ziele: Mapping[str, str] | None = None,
 ) -> dict:
     """Probelauf; die Datenbank bleibt unverändert."""
     v.execute("SAVEPOINT vorschau")
     try:
-        return _einspielen(v, inhalt, kontext)
+        return _einspielen(v, inhalt, kontext, zone, ziele or {})
     finally:
         v.execute("ROLLBACK TO vorschau")
         v.execute("RELEASE vorschau")
 
 
 def ausfuehren(
-    v: sqlite3.Connection, inhalt: Mapping[str, Any], kontext: zugriff.Kontext
+    v: sqlite3.Connection,
+    inhalt: Mapping[str, Any],
+    kontext: zugriff.Kontext,
+    zone: tzinfo,
+    ziele: Mapping[str, str] | None = None,
 ) -> dict:
     """Einspielen und Zählwerte liefern.
 
     Bei jedem Fehler oder Konflikt `UngueltigeDaten`: Der Aufrufer verwirft dann die
     Transaktion.
     """
-    bericht = _einspielen(v, inhalt, kontext)
+    bericht = _einspielen(v, inhalt, kontext, zone, ziele or {})
     if not bericht["gueltig"]:
         raise UngueltigeDaten("Die Daten lassen sich nicht einspielen.")
     return bericht["tabellen"]

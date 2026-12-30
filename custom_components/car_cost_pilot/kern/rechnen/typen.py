@@ -222,6 +222,8 @@ class Wertverlustwerte:
     restwert_cent: int | None
     wertverlust_cent: int | None
     schaetzung: bool | None
+    # Vergleichspunkt der Rate, solange der Verlust fortgeschrieben wird.
+    rate_seit: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,6 +326,7 @@ class Ladungszeile:
     kwh_100km: Decimal | None
     abweichung: Decimal | None
     ausgeschlossen: str | None
+    abweichung_ab_reset: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,6 +339,13 @@ class Tankungszeile:
     abweichung: Decimal | None
     aus_fuellstand: bool = False
     ausgeschlossen: str | None = None
+    gemerkt: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Kilometerpunkt:
+    datum: date
+    km: int
 
 
 @dataclass(frozen=True, slots=True)
