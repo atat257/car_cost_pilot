@@ -1,7 +1,7 @@
 // AP7b Teil E, Pflichtprüfung 14: Ansicht „Einstellungen“ (Adresse verwaltung). Alle Daten sind erfunden.
 // Ersetzt die Beschreibung „Verwaltung“ aus ansichten.test.js (Version, Papierkorb, Protokoll, Ladefehler).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RECHTE, VERSION, aufraeumen, aufrufeVon, alleElemente, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { CHECKHEFT_STANDARD, RECHTE, VERSION, aufraeumen, aufrufeVon, alleElemente, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
 import { feld, knopf, setze } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -19,6 +19,7 @@ const liste = (extra = {}) => ({
   unterarten: { ...Object.fromEntries(KAT.map((k) => [k, []])), wartung: ["Inspektion", "Reifen"], ...extra.unterarten },
   kraftstoffsorten: { benzin: ["Super E10", "Super E5"], diesel: ["Diesel"], lpg: [], cng: [] },
   kategorien: KAT.map((schluessel, i) => ({ schluessel, name: `Kat ${i + 1}`, aktiv: true })),
+  checkheft: CHECKHEFT_STANDARD,
   ...extra.rest,
 });
 
@@ -98,6 +99,9 @@ describe("Zugang", () => {
 });
 
 describe("Kategorien", () => {
+  // Der Schalter zum Aus- und Einblenden; das Kästchen „Checkheft“ in derselben Zeile ist keiner.
+  const auge = (el, name) => zeile(el, name).querySelector("[role=switch]");
+
   it("benennt eine Kategorie um und sendet die ganze Liste", async () => {
     const { el, aufrufe } = await oeffnen();
     const z = zeile(el, "Kat 3");
@@ -127,7 +131,7 @@ describe("Kategorien", () => {
 
   it("blendet eine Kategorie aus und wieder ein", async () => {
     const { el, aufrufe } = await oeffnen();
-    const sw = [...zeile(el, "Kat 3").querySelectorAll("[role=switch], input[type=checkbox]")][0];
+    const sw = auge(el, "Kat 3");
     sw.click();
     await ruhe(8);
     const s = sendungen(aufrufe, "auswahlliste_speichern");
@@ -138,7 +142,7 @@ describe("Kategorien", () => {
     const auswahl = liste();
     auswahl.kategorien.forEach((k) => (k.aktiv = k.schluessel === "wartung"));
     const { el, aufrufe } = await oeffnen({ auswahl });
-    const sw = [...zeile(el, "Kat 3").querySelectorAll("[role=switch], input[type=checkbox]")][0];
+    const sw = auge(el, "Kat 3");
     expect(sw.disabled || sw.getAttribute("aria-disabled") === "true").toBe(true);
     sw.click();
     await ruhe(5);
@@ -531,6 +535,7 @@ const REIHENFOLGE = [
   ["Papierkorb", "papierkorb"],
   ["Darstellung", "darstellung"],
   ["Berechtigungen", "berechtigungen"],
+  ["Export und Import", "daten"],
   ["Über", "ueber"],
   ["Protokoll", "protokoll"],
 ];
@@ -569,5 +574,94 @@ describe("Reihenfolge der Bereiche", () => {
     expect(bereichsNamen(el).filter((n) => n !== "Darstellung")).toEqual([]);
     expect(text(el)).toContain("Automatisch (wie Home Assistant)");
     expect(text(el)).not.toContain("Neues Fahrzeug");
+  });
+});
+
+describe("Spalte Checkheft", () => {
+  const UNTERARTEN = { unterarten: { behoerde: ["Hauptuntersuchung", "Steuer"], wartung: ["Inspektion", "Reifen", "AdBlue"] } };
+  const kaestchen = (el, name) =>
+    suche(el, "input[type=checkbox]").find((i) => {
+      const marke = i.getAttribute("aria-label") ?? "";
+      return marke.includes("Checkheft") && marke.endsWith(`: ${name}`);
+    });
+  const stand = (k) => (k.indeterminate ? "strich" : k.checked ? "haken" : "leer");
+  const gesendet = (aufrufe) => aufrufeVon(aufrufe, "auswahlliste_speichern").map((a) => ({ liste: a.liste, werte: a.werte }));
+  const mit = (checkheft = {}) => liste({ ...UNTERARTEN, rest: { checkheft: { ...structuredClone(CHECKHEFT_STANDARD), ...checkheft } } });
+  async function unterarten(el, kategorie) {
+    inZeile(zeile(el, kategorie), "Unterarten anzeigen").click();
+    await ruhe(4);
+  }
+
+  it("test_p11_Haken, leer und Strich; keine Kästchen bei Einnahmen", async () => {
+    const { el } = await oeffnen({ auswahl: mit() });
+    expect([1, 2, 3, 4].map((n) => stand(kaestchen(el, `Kat ${n}`)))).toEqual(["leer", "strich", "strich", "leer"]);
+    for (const n of [8, 9]) expect(kaestchen(el, `Kat ${n}`)).toBeUndefined();
+    const ohne = await oeffnen({ auswahl: mit({ wartung: { an: true, ausnahmen: [] } }) });
+    expect(stand(kaestchen(ohne.el, "Kat 3"))).toBe("haken");
+  });
+
+  it.each([
+    ["Strich", undefined, "wartung", "Kat 3", true],
+    ["Haken", { an: true, ausnahmen: [] }, "wartung", "Kat 3", false],
+    ["leer", undefined, "versicherung", "Kat 1", true],
+  ])("test_p11_Klick auf die Kategorie bei %s gilt samt allen Unterarten und wird sofort gespeichert", async (_, vorher, kategorie, name, an) => {
+    const { el, aufrufe } = await oeffnen({ auswahl: mit(vorher ? { [kategorie]: vorher } : {}) });
+    kaestchen(el, name).click();
+    await ruhe(6);
+    expect(gesendet(aufrufe)).toHaveLength(1);
+    expect(gesendet(aufrufe)[0].liste).toBe("checkheft");
+    expect(gesendet(aufrufe)[0].werte[kategorie]).toEqual({ an, ausnahmen: [] });
+  });
+
+  it.each([
+    ["Inspektion", true, ["AdBlue", "Inspektion"]],
+    ["AdBlue", true, []],
+    ["Ohne Unterart, neue Unterarten", false, ["Inspektion", "Reifen"]],
+  ])("test_p11_Klick auf „%s“ ändert keinen anderen Haken", async (name, an, ausnahmen) => {
+    const { el, aufrufe } = await oeffnen({ auswahl: mit() });
+    await unterarten(el, "Kat 3");
+    const namen = ["Inspektion", "Reifen", "AdBlue", "Ohne Unterart, neue Unterarten"];
+    const vorher = namen.map((n) => kaestchen(el, n).checked);
+    expect(vorher).toEqual([true, true, false, true]);
+    kaestchen(el, name).click();
+    await ruhe(6);
+    const wert = gesendet(aufrufe).at(-1).werte.wartung;
+    expect({ an: wert.an, ausnahmen: [...wert.ausnahmen].sort() }).toEqual({ an, ausnahmen });
+  });
+
+  it("test_p11_Fehler beim Speichern wird gemeldet und der gespeicherte Stand neu geladen", async () => {
+    const { el, aufrufe } = await oeffnen({ auswahl: mit(), antworten: { auswahlliste_speichern: wirfFehler("sicherung_laeuft", "x") } });
+    const vorher = aufrufeVon(aufrufe, "auswahllisten").length;
+    kaestchen(el, "Kat 1").click();
+    await ruhe(8);
+    expect(suche(el, '[role="alert"]').map((e) => e.textContent.trim()).join(" ")).not.toBe("");
+    expect(aufrufeVon(aufrufe, "auswahllisten").length).toBeGreaterThan(vorher);
+    expect(stand(kaestchen(el, "Kat 1"))).toBe("leer");
+  });
+
+  it("test_p11_der Haken folgt beim Umbenennen dem neuen Namen", async () => {
+    const { el } = await oeffnen({ auswahl: mit() });
+    await unterarten(el, "Kat 3");
+    const eingabe = zeile(el, "AdBlue").querySelector("input:not([type=checkbox])");
+    eingabe.value = "Harnstoff";
+    eingabe.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await ruhe(8);
+    expect(stand(kaestchen(el, "Harnstoff"))).toBe("leer");
+    expect(stand(kaestchen(el, "Reifen"))).toBe("haken");
+  });
+
+  it("test_p11_keine Kästchen bei den Unterarten einer Einnahme", async () => {
+    const auswahl = liste({ unterarten: { einnahme: ["Miete"] }, rest: { checkheft: structuredClone(CHECKHEFT_STANDARD) } });
+    const { el } = await oeffnen({ auswahl });
+    await unterarten(el, "Kat 8");
+    expect(zeile(el, "Miete")).toBeTruthy();
+    expect(kaestchen(el, "Miete")).toBeUndefined();
+    expect(kaestchen(el, "Ohne Unterart, neue Unterarten")).toBeUndefined();
+  });
+
+  it.each(["kraftstoffsorten", "tags"])("test_p11_keine Kästchen im Bereich %s", async (bereich) => {
+    const { el } = await oeffnen({ auswahl: mit(), bereich });
+    const marken = suche(el, "input[type=checkbox]").map((i) => i.getAttribute("aria-label") ?? "");
+    expect(marken.filter((m) => /: (Super E10|Super E5|Diesel|Urlaub|Arbeit)$/.test(m))).toEqual([]);
   });
 });

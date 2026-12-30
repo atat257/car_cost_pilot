@@ -53,6 +53,7 @@ EINSTELLUNG_SCHLUESSEL = frozenset(
         "auswahl_unterarten",
         "auswahl_kraftstoffsorten",
         "auswahl_kategorien",
+        "auswahl_checkheft",
     }
 )
 SPERRE_MIGRATION = "migration_angehalten"
@@ -368,8 +369,11 @@ def einstellung_setzen(
     text = _als_json(wert, "wert")
     with regelverstoss():
         v.execute(
-            "INSERT OR REPLACE INTO einstellung"
-            " (schluessel, wert, geaendert_am, geaendert_von) VALUES (?, ?, ?, ?)",
+            "INSERT INTO einstellung"
+            " (schluessel, wert, geaendert_am, geaendert_von) VALUES (?, ?, ?, ?)"
+            " ON CONFLICT (schluessel) DO UPDATE SET wert = excluded.wert,"
+            " geaendert_am = excluded.geaendert_am,"
+            " geaendert_von = excluded.geaendert_von",
             (
                 schluessel,
                 text,

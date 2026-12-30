@@ -20,6 +20,10 @@ Car Cost Pilot stores vehicle data that can reveal movement patterns (charging l
 
 Before each database migration, Car Cost Pilot keeps a copy of the database (`car_cost_pilot.vor_v<N>.db`, at most two) in the same folder. These copies also contain records that were permanently deleted later. Delete them manually once the new version works as expected if this matters to you; without a copy, a migration cannot be reset.
 
+## Exported files
+
+Export files and Excel reports are not encrypted and contain personal data.
+
 ## Access model
 
 - Administrators manage everything.

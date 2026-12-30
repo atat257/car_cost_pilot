@@ -174,6 +174,7 @@ AUSWAHLLISTEN = frozenset(
         "auswahl_unterarten",
         "auswahl_kraftstoffsorten",
         "auswahl_kategorien",
+        "auswahl_checkheft",
     }
 )
 
@@ -244,22 +245,33 @@ def liste_filtern(
     return [eintrag for eintrag in gefiltert if eintrag is not None]
 
 
+_CHECKHEFT = (
+    "id datum km unterart bezeichnung durchgefuehrt_von material bemerkung positionen"
+).split()
+
+
+def im_checkheft(posten: Mapping[str, Any], auswahl: Mapping[str, Any]) -> bool:
+    """Gebuchte Posten laut Einstellung; `ausnahmen` kehrt die Wahl der Kategorie um."""
+    wahl = auswahl.get(posten["kategorie"])
+    if posten["status"] != "gebucht" or wahl is None:
+        return False
+    return wahl["an"] != (posten["unterart"] in wahl["ausnahmen"])
+
+
 def checkheft_filtern(
     benutzer: Benutzer,
     rechte: Rechte,
     kostenposten: Mapping[str, Any],
 ) -> dict | None:
-    """Kostenposten für das Checkheft; ohne Finanzdetails ohne Beträge."""
-    if rechte.finanzdetails:
-        return dict(kostenposten)
-    if not rechte.erfassen:
+    """Kostenposten für das Checkheft, nur feste Felder; Beträge mit Finanzdetails."""
+    if not rechte.zugriff:
         return None
-    ergebnis = _ohne(kostenposten, ("betrag_cent",))
-    if ergebnis.get("positionen") is not None:
-        ergebnis["positionen"] = [
-            {"bezeichnung": position["bezeichnung"]}
-            for position in ergebnis["positionen"]
-        ]
+    betrag = ("betrag_cent",) if rechte.finanzdetails else ()
+    ergebnis = {name: kostenposten.get(name) for name in (*_CHECKHEFT, *betrag)}
+    ergebnis["positionen"] = [
+        {name: position.get(name) for name in ("bezeichnung", "material", *betrag)}
+        for position in kostenposten.get("positionen") or ()
+    ]
     return ergebnis
 
 

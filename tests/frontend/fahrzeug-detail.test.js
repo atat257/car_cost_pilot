@@ -4,6 +4,9 @@ import { RECHTE, aufraeumen, aufschiebbar, aufrufeVon, alleElemente, ruhe, setze
 import { AUSWAHL, feld, knopf, schalter, setze, umschalten } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { kostenAntwort, posten } from "./hilfen-kosten.js";
+import { texte } from "../../custom_components/car_cost_pilot/frontend/texte.js";
+import { excelTexte } from "../../custom_components/car_cost_pilot/frontend/bausteine/excel.js";
+import SCHLUESSEL from "../excel_schluessel.json";
 import {
   ELEKTRISCH,
   HYBRID,
@@ -1512,5 +1515,82 @@ describe("Werte mit Einheit", () => {
     const titel = suche(el, "h1, h2, h3, h4").map((h) => glatt(h.textContent));
     for (const muster of [/^Kosten je Kilometer ?ct\/km$/, /^Kosten je Kalenderjahr ?€$/, /^Kraftstoffpreis ?€\/L$/, /^Verbrauch ?L\/100 km$/])
       expect(titel.filter((x) => muster.test(x)), `${muster} in ${titel.join(" | ")}`).toHaveLength(1);
+  });
+});
+
+describe("Checkheft und Excel-Bericht in der Detailansicht", () => {
+  const URL_BERICHT = "/api/car_cost_pilot/excel?sig=erfunden";
+  const fertig = { url: URL_BERICHT, gueltig_bis: "2026-12-30T12:00:00Z" };
+  let downloads;
+  beforeEach(() => {
+    downloads = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      downloads.push(this.getAttribute("href"));
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  const checkheftLink = (el) => suche(el, "a").find((a) => a.textContent.trim() === "Checkheft");
+  const bericht = (el) => suche(el, "button").find((b) => ["Excel-Bericht", "Wird erstellt …"].includes(b.textContent.trim()));
+  const oeffnenMit = (excel_vorbereiten, rest = {}) =>
+    detail({ ...rest, antworten: { ...antwortenDetail({}), auswahllisten: AUSWAHL, excel_vorbereiten, ...rest.antworten } });
+
+  it.each([
+    ["admin", true, true],
+    ["erfassen", false, false],
+    ["finanz", true, false],
+    ["beides", true, false],
+  ])("test_p8_Profil %s: Checkheft, Excel-Bericht und Bearbeiten", async (profil, excel, bearbeiten) => {
+    const { el } = await oeffnenMit(fertig, { rechte: RECHTE[profil] });
+    expect(checkheftLink(el).getAttribute("href")).toBe("/car_cost_pilot/checkheft/f1");
+    expect(Boolean(bericht(el))).toBe(excel);
+    expect(kopfLinks(el).includes("Bearbeiten")).toBe(bearbeiten);
+  });
+
+  it("test_p8_ohne Kennzahlen kein Excel-Bericht, das Checkheft bleibt", async () => {
+    const { el } = await oeffnenMit(fertig, { antworten: { kennzahlen: wirfFehler("nicht_bereit", "x") } });
+    expect(checkheftLink(el)).toBeTruthy();
+    expect(bericht(el)).toBeUndefined();
+  });
+
+  it("test_p8_Doppelklick sendet genau einen Befehl und lädt genau eine Datei", async () => {
+    const offen = aufschiebbar();
+    const { el, aufrufe } = await oeffnenMit(() => offen.versprechen);
+    const knopfBericht = bericht(el);
+    knopfBericht.click();
+    knopfBericht.click();
+    await ruhe(6);
+    expect(bericht(el).textContent.trim()).toBe("Wird erstellt …");
+    expect(bericht(el).disabled).toBe(true);
+    offen.aufloesen(fertig);
+    await ruhe(8);
+    const gesendet = aufrufeVon(aufrufe, "excel_vorbereiten");
+    expect(gesendet).toHaveLength(1);
+    expect(gesendet[0].fahrzeug_id).toBe("f1");
+    expect(Object.keys(gesendet[0].texte).sort()).toEqual([...SCHLUESSEL].sort());
+    expect(downloads).toEqual([URL_BERICHT]);
+    expect(bericht(el).disabled).toBe(false);
+  });
+
+  it("test_p8_Fehler wird gemeldet, danach wieder bedienbar", async () => {
+    const { el } = await oeffnenMit(wirfFehler("sicherung_laeuft", "x"));
+    bericht(el).click();
+    await ruhe(8);
+    expect(downloads).toEqual([]);
+    expect(suche(el, '[role="alert"]').map((e) => e.textContent.trim()).join(" ")).not.toBe("");
+    expect(bericht(el).textContent.trim()).toBe("Excel-Bericht");
+    expect(bericht(el).disabled).toBe(false);
+  });
+
+  it.each(["de", "en"])("test_p8_Überschriften in %s: Schlüssel wie im Server, Längen und Blattnamen nach A4", (sprache) => {
+    for (const kategorien of [AUSWAHL.kategorien, AUSWAHL.kategorien.map((k) => ({ ...k, name: "x".repeat(200) }))]) {
+      const t = excelTexte(texte(sprache), kategorien);
+      expect(Object.keys(t).sort()).toEqual([...SCHLUESSEL].sort());
+      const falsch = Object.entries(t).filter(([, w]) => typeof w !== "string" || w.length < 1 || w.length > 60);
+      expect(falsch).toEqual([]);
+      const blaetter = Object.keys(t).filter((k) => k.startsWith("blatt_")).map((k) => t[k]);
+      for (const name of blaetter) expect(name).toMatch(/^(?!')[^\[\]:*?\/\\]{1,31}(?<!')$/);
+      expect(new Set(blaetter.map((n) => n.toLowerCase())).size).toBe(blaetter.length);
+    }
   });
 });

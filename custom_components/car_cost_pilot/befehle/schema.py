@@ -12,7 +12,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from ..kern.daten import zugriff
+from ..kern.daten import excel_bericht, zugriff
 from .grundlagen import EingabeFehler
 
 MAX_TEXT = 2000
@@ -70,7 +70,7 @@ def _zeitpunkt(wert: Any) -> bool:
     return zeitpunkt.tzinfo is not None and zeitpunkt.year in _JAHRE
 
 
-_LISTEN = ("tags", "unterarten", "kraftstoffsorten", "kategorien")
+_LISTEN = ("tags", "unterarten", "kraftstoffsorten", "kategorien", "checkheft")
 KENNUNG = _muster(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 BENUTZER = _muster(r"[0-9a-f]{32}")
 TEXT = _regel(lambda w: isinstance(w, str))
@@ -334,6 +334,41 @@ ENDGUELTIG = PAPIERKORB_EINTRAG.extend(
     {vol.Required("bestaetigt"): _regel(lambda w: w is True)}
 )
 IMPORT = _schema({vol.Required("import_id"): TEXT})
+
+# In Blattnamen nicht zulässig
+_BLATTNAME_VERBOTEN = re.compile(r"[\[\]:*?/\\\x00-\x1f]")
+
+
+def _blattname(name: str) -> bool:
+    return (
+        len(name) <= 31
+        and not _BLATTNAME_VERBOTEN.search(name)
+        and not name.startswith("'")
+        and not name.endswith("'")
+    )
+
+
+def _berichtstexte(wert: Any) -> bool:
+    """Genau die Schlüssel des Excel-Berichts; Blattnamen gültig und verschieden."""
+    if not isinstance(wert, dict) or wert.keys() != excel_bericht.TEXTE:
+        return False
+    if not all(
+        isinstance(text, str) and 0 < len(text) <= excel_bericht.MAX_TEXT
+        for text in wert.values()
+    ):
+        return False
+    namen = [wert[blatt] for blatt in excel_bericht.BLAETTER]
+    return all(map(_blattname, namen)) and len(
+        {name.casefold() for name in namen}
+    ) == len(namen)
+
+
+EXCEL = _schema(
+    {
+        vol.Required("fahrzeug_id"): KENNUNG,
+        vol.Required("texte"): _regel(_berichtstexte),
+    }
+)
 
 
 # Base64-Fotofelder: bis 400 KB roh, Base64 etwa ein Drittel länger.

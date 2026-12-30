@@ -328,6 +328,16 @@ async def test_c4_auswahllisten_form_und_rechte(umgebung):
         "kraftstoffsorten",
         "kategorien",
         "vorgaben",
+        "checkheft",
+    }
+    assert set(liste["checkheft"]) == {
+        "behoerde",
+        "versicherung",
+        "leasing_miete",
+        "pflege",
+        "wartung",
+        "sonstiges",
+        "dienstwagen",
     }
     assert liste["vorgaben"] == {"land": "DE", "waehrung": "EUR"}
     assert isinstance(liste["tags"], list)

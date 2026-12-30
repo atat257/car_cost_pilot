@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from awesomeversion import AwesomeVersion, AwesomeVersionStrategy
@@ -52,7 +54,47 @@ def test_nur_abhaengigkeiten_zu_webserver_und_websocket():
     assert manifest.get("dependencies", []) == ["http", "websocket_api"]
     # AP6 B1/I2: `panel_custom` nur als nachrangige Abhängigkeit, nie `frontend`.
     assert manifest.get("after_dependencies", []) == ["panel_custom"]
-    assert manifest.get("requirements", []) == []
+
+
+def test_p1_einzige_laufzeitbibliothek_wie_in_den_testanforderungen():
+    assert _manifest()["requirements"] == ["openpyxl==3.1.5"]
+    zeilen = (WURZEL / "requirements_test.txt").read_text(encoding="utf-8")
+    assert "openpyxl==3.1.5" in zeilen.splitlines()
+
+
+def test_p1_alte_adresse_steht_in_keiner_verfolgten_datei():
+    alt = ("atheile" + "-ha").encode()
+    liste = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=WURZEL, capture_output=True, check=True
+    ).stdout.split(b"\0")
+    pfade = [WURZEL / name.decode() for name in liste if name]
+    assert INTEGRATION / "manifest.json" in pfade
+    treffer = [
+        str(pfad.relative_to(WURZEL))
+        for pfad in pfade
+        if pfad.is_file() and alt in pfad.read_bytes().lower()
+    ]
+    assert treffer == []
+
+
+def test_p1_openpyxl_wird_beim_laden_der_integration_nicht_geladen():
+    """Die Bibliothek wird erst beim Erzeugen eines Berichts geladen.
+
+    Alle Module außer dem Berichtsmodul selbst werden importiert; das Einrichten
+    prüft `tests/ha/test_datenbank_lebenszyklus.py`.
+    """
+    programm = (
+        "import importlib, pkgutil, sys\n"
+        "import custom_components.car_cost_pilot as paket\n"
+        "for m in pkgutil.walk_packages(paket.__path__, paket.__name__ + '.'):\n"
+        "    if not m.name.endswith('.excel_bericht'):\n"
+        "        importlib.import_module(m.name)\n"
+        "sys.exit('openpyxl' in sys.modules)"
+    )
+    lauf = subprocess.run(
+        [sys.executable, "-c", programm], cwd=WURZEL, capture_output=True
+    )
+    assert lauf.returncode == 0, lauf.stderr.decode()
 
 
 def test_angaben_fuer_hacs_und_eigenes_repository():

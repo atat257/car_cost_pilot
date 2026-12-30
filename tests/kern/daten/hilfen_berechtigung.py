@@ -126,6 +126,7 @@ AUSWAHLLISTEN = frozenset(
         "auswahl_unterarten",
         "auswahl_kraftstoffsorten",
         "auswahl_kategorien",
+        "auswahl_checkheft",
     }
 )
 HINWEISE_NUR_FINANZDETAILS = frozenset(

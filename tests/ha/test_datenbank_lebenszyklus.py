@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 import threading
 from pathlib import Path
 from unittest import mock
@@ -57,6 +58,15 @@ async def test_einrichtung_legt_datenbank_im_konfigurationsordner_an(hass):
     assert nachher == vorher
     www = Path(hass.config.config_dir) / "www"
     assert not await hass.async_add_executor_job(www.exists)
+
+
+async def test_p1_openpyxl_ist_nach_dem_einrichten_nicht_geladen(hass, monkeypatch):
+    """Andere Tests desselben Prozesses haben die Bibliothek womöglich schon geladen."""
+    for name in [n for n in sys.modules if n.split(".")[0] == "openpyxl"]:
+        monkeypatch.delitem(sys.modules, name)
+    eintrag = await einrichten(hass)
+    assert eintrag.state is ConfigEntryState.LOADED
+    assert "openpyxl" not in sys.modules
 
 
 async def test_laufzeitdaten_des_eintrags(hass):

@@ -30,7 +30,7 @@ async def test_integration_wird_als_eigene_integration_gefunden(hass):
     assert integration.config_flow is True
     assert integration.is_built_in is False
     assert integration.dependencies == ["http", "websocket_api"]
-    assert integration.requirements == []
+    assert integration.requirements == ["openpyxl==3.1.5"]
 
 
 async def test_einrichtung_ueber_dialog_legt_einen_eintrag_an(hass):

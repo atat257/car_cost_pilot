@@ -168,10 +168,10 @@ class _Bericht:
         }
         self.meldungen: list[dict] = []
 
-    def meldung(self, tabelle: str, text: str, **angaben: Any) -> None:
+    def meldung(self, tabelle: str, grund: str, text: str, **angaben: Any) -> None:
         self.gueltig = False
         if len(self.meldungen) < MAX_MELDUNGEN:
-            eintrag = {"tabelle": tabelle, "text": text}
+            eintrag = {"tabelle": tabelle, "grund": grund, "text": text}
             eintrag |= {k: w for k, w in angaben.items() if w is not None}
             self.meldungen.append(eintrag)
 
@@ -305,25 +305,27 @@ def _kopf_pruefen(
 ) -> dict | None:
     """Kopf und Aufbau; liefert die Tabellen oder `None`."""
     if inhalt.get("format") != FORMAT:
-        bericht.meldung("tabellen", "Die Datei ist kein Export von Car Cost Pilot.")
+        text = "Die Datei ist kein Export von Car Cost Pilot."
+        bericht.meldung("tabellen", "format", text)
     version = inhalt.get("version")
     if type(version) is not int or version != VERSION:
-        bericht.meldung("tabellen", "Unbekannte Version des Formats.")
+        bericht.meldung("tabellen", "version", "Unbekannte Version des Formats.")
     schema = inhalt.get("schema_version")
     if type(schema) is not int or not (
         _AELTESTES_SCHEMA <= schema <= _schema_version(v)
     ):
-        bericht.meldung("tabellen", "Die Schemaversion passt nicht zur Datenbank.")
+        text = "Die Schemaversion passt nicht zur Datenbank."
+        bericht.meldung("tabellen", "schema", text)
     tabellen = inhalt.get("tabellen")
     if not isinstance(tabellen, dict) or not all(
         isinstance(zeilen, list) for zeilen in tabellen.values()
     ):
-        bericht.meldung("tabellen", "Die Tabellen haben die falsche Form.")
+        bericht.meldung("tabellen", "aufbau", "Die Tabellen haben die falsche Form.")
         return None
     if not tabellen.keys() <= set(TABELLEN):
-        bericht.meldung("tabellen", "Unbekannte Tabelle.")
+        bericht.meldung("tabellen", "aufbau", "Unbekannte Tabelle.")
     if sum(map(len, tabellen.values())) > MAX_ZEILEN:
-        bericht.meldung("tabellen", f"Mehr als {MAX_ZEILEN} Zeilen.")
+        bericht.meldung("tabellen", "zu_viele", f"Mehr als {MAX_ZEILEN} Zeilen.")
     return tabellen if bericht.gueltig else None
 
 
@@ -342,10 +344,16 @@ def _einspielen(
                 bericht.tabellen[tabelle]["fehler"] += 1
                 # Feste Meldungen dieses Moduls sind genauer als die der Schicht.
                 text = str(err)
-                if text not in (_FALSCHE_ZEILE, _UNBEKANNTE_SPALTE):
+                if text == _UNBEKANNTE_SPALTE:
+                    grund = "spalte"
+                elif text == _FALSCHE_ZEILE:
+                    grund = "zeile"
+                else:
                     text = _UNGUELTIG
+                    grund = "zeile" if err.spalte is None else "wert"
                 bericht.meldung(
                     tabelle,
+                    grund,
                     text,
                     zeile=nummer,
                     id=_kennung(zeile),
@@ -354,7 +362,8 @@ def _einspielen(
                 continue
             bericht.tabellen[tabelle][ergebnis] += 1
             if ergebnis == "konflikt":
-                bericht.meldung(tabelle, _KONFLIKT, zeile=nummer, id=_kennung(zeile))
+                angaben = {"zeile": nummer, "id": _kennung(zeile)}
+                bericht.meldung(tabelle, "konflikt", _KONFLIKT, **angaben)
     return bericht.als_dict()
 
 

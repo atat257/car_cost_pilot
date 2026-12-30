@@ -293,3 +293,44 @@ def test_d6_verschiedene_fahrzeuge(db):
     eintrag(db, "besitz")
     eintrag(db, "besitz")
     assert len(rufe(db, zugriff.auflisten, "besitz")) == 2
+
+
+# ------------------------------------------------- Checkheft-Auswahl (AP9, P11)
+CHECKHEFT_GUELTIG = {
+    kategorie: {"an": kategorie == "wartung", "ausnahmen": []}
+    for kategorie in (
+        "behoerde",
+        "versicherung",
+        "leasing_miete",
+        "pflege",
+        "wartung",
+        "sonstiges",
+        "dienstwagen",
+    )
+}
+EINTRAG = {"an": True, "ausnahmen": []}
+CHECKHEFT_UNGUELTIG = {
+    "einnahme": {"einnahme": EINTRAG},
+    "einnahme_energie": {"einnahme_energie": EINTRAG},
+    "unbekannte_kategorie": {"tanken": EINTRAG},
+    "ohne_an": {"wartung": {"ausnahmen": []}},
+    "ohne_ausnahmen": {"wartung": {"an": True}},
+    "zusaetzlicher_schluessel": {"wartung": EINTRAG | {"extra": 1}},
+    "an_text": {"wartung": {"an": "ja", "ausnahmen": []}},
+    "an_zahl": {"wartung": {"an": 1, "ausnahmen": []}},
+    "doppelte_ausnahme": {"wartung": {"an": True, "ausnahmen": ["Reifen"] * 2}},
+}
+
+
+def _speichern(db, wert):
+    rufe(db, zugriff.einstellung_setzen, "auswahl_checkheft", wert, kontext())
+
+
+def test_p11_gueltige_vorauswahl_wird_gespeichert(db):
+    _speichern(db, CHECKHEFT_GUELTIG)
+
+
+@pytest.mark.parametrize("fall", CHECKHEFT_UNGUELTIG)
+def test_p11_ungueltige_vorauswahl_wird_abgelehnt(db, fall):
+    with pytest.raises(UngueltigeDaten):
+        _speichern(db, CHECKHEFT_GUELTIG | CHECKHEFT_UNGUELTIG[fall])

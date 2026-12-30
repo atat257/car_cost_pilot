@@ -1,4 +1,4 @@
-"""HTTP-Ansichten: Importdatei hochladen und Export einmalig abholen."""
+"""HTTP-Ansichten: Importdatei hochladen, Export und Excel-Bericht abholen."""
 
 from __future__ import annotations
 
@@ -29,6 +29,7 @@ from .kern.daten.fehler import UngueltigeDaten
 from .laufzeit import Laufzeit, Vorschau
 
 _LOGGER = logging.getLogger(__name__)
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _fehler(ansicht: HomeAssistantView, status: int, code: str, text: str) -> Any:
@@ -143,8 +144,36 @@ class ExportAnsicht(HomeAssistantView):
         )
 
 
+class BerichtAnsicht(HomeAssistantView):
+    """Abruf des eigenen Excel-Berichts, solange er gültig ist."""
+
+    url = f"/api/{DOMAIN}/bericht/{{schluessel}}"
+    name = f"api:{DOMAIN}:bericht"
+
+    async def get(self, request: web.Request, schluessel: str) -> web.Response:
+        try:
+            laufzeit = geladene_laufzeit(request.app[KEY_HASS])
+        except NichtBereit:
+            return _fehler(self, 404, "not_found", TEXT_NICHT_GEFUNDEN)
+        laufzeit.berichte_aufraeumen(dt_util.utcnow())
+        bericht = laufzeit.berichte.get(request["hass_user"].id)
+        if bericht is None or not secrets.compare_digest(
+            schluessel.encode(), bericht.schluessel.encode()
+        ):
+            return _fehler(self, 404, "not_found", TEXT_NICHT_GEFUNDEN)
+        return web.Response(
+            body=bericht.daten,
+            content_type=_XLSX,
+            headers={
+                "Content-Disposition": f'attachment; filename="{bericht.dateiname}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+
 @callback
 def async_registrieren(hass: HomeAssistant) -> None:
     """Ansichten einmalig anmelden."""
     hass.http.register_view(ImportAnsicht())
     hass.http.register_view(ExportAnsicht())
+    hass.http.register_view(BerichtAnsicht())

@@ -1,6 +1,6 @@
 // AP7c-K2 Teil C, Pflichtprüfung 14: Sortieren, schmale Listen, aktiver Bereich. Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KATEGORIEN_REIHE, aufraeumen, aufrufeVon, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { CHECKHEFT_STANDARD, KATEGORIEN_REIHE, aufraeumen, aufrufeVon, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
 import { feld, setze } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -21,6 +21,7 @@ const liste = () => ({
   unterarten: { ...Object.fromEntries(KATEGORIEN_REIHE.map((k) => [k, []])), wartung: ["Inspektion", "Reifen", "Bremsen"] },
   kraftstoffsorten: { benzin: ["Super E10", "Super E5", "Super Plus"], diesel: [], lpg: [], cng: [] },
   kategorien: KATEGORIEN_REIHE.map((schluessel, i) => ({ schluessel, name: `Kat ${i + 1}`, aktiv: true })),
+  checkheft: CHECKHEFT_STANDARD,
 });
 
 async function oeffnen({ bereich = "kategorien", antworten = {}, narrow = false } = {}) {

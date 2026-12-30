@@ -2,7 +2,7 @@
 // Die Ansichten werden nur über das Panel und seine Adressen erreicht; Felder findet man
 // über ihre sichtbare Beschriftung, Schaltflächen über ihren Text.
 import { vi } from "vitest";
-import { alleElemente, besitz, erzeugeHass, fahrzeug, oeffne, ruhe, suche, text, unterartenVoll, warte } from "./hilfen.js";
+import { CHECKHEFT_STANDARD, alleElemente, besitz, erzeugeHass, fahrzeug, oeffne, ruhe, suche, text, unterartenVoll, warte } from "./hilfen.js";
 
 export const TANKEN = "/car_cost_pilot/tanken";
 export const TANKUNGEN = "/car_cost_pilot/tankungen";
@@ -67,6 +67,7 @@ export const AUSWAHL = {
     "einnahme",
     "einnahme_energie",
   ].map((schluessel) => ({ schluessel, name: null, aktiv: true })),
+  checkheft: CHECKHEFT_STANDARD,
 };
 
 /** Öffnet die Ansicht über die Adresse, mit Standardantworten. */
