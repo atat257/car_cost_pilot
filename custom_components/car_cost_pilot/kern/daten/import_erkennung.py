@@ -42,6 +42,7 @@ _FREITEXTE = frozenset(
         "ort_name",
         "tags",
         "merker",
+        "notiz",
     }
 )
 # Verweise und vom Server geführte Werte

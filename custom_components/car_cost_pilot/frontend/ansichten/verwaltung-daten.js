@@ -17,6 +17,10 @@ const TEILER = [
 /** Felder, die als 0 oder 1 gespeichert sind. */
 const JA_NEIN = new Set(["voll", "ende_geplant", "versicherung_inklusive", "leistungszeitraum"]);
 
+const ZUSAMMENGESETZT = new Set(["positionen", "betraege", "pflichtfelder", "quelle_kraftstoff", "quelle_strom"]);
+/** Felder mit festen Codes, die als Beschriftung erscheinen. */
+const CODES = new Set(["art", "bezugsweg", "finanzierung", "antrieb", "kraftstoffart", "quelle_art", "ladeart"]);
+
 export class VerwaltungDaten extends VerwaltungBasis {
   static properties = {
     ...VerwaltungBasis.properties,
@@ -298,8 +302,41 @@ export class VerwaltungDaten extends VerwaltungBasis {
     return `${kopf}: ${werte.join("; ")}`;
   }
 
+  /** Listen und Objekte in Worten; die Datei ist hier noch ungeprüft. */
+  _zusammengesetzt(feld, wert) {
+    const { vw, material } = this.t;
+    const liste = Array.isArray(wert) ? wert : [];
+    if (feld === "positionen") return liste.map((p) => `${p?.bezeichnung} ${this._wert("betrag_cent", p?.betrag_cent)}`).join(", ");
+    if (feld === "betraege") return liste.map((b) => `${this._wert("ab", b?.ab)}: ${this._wert("betrag_cent", b?.betrag_cent)}`).join(", ");
+    if (feld === "pflichtfelder") {
+      const namen = { ...vw.profil, material };
+      return Object.entries(wert)
+        .map(([gruppe, felder]) => `${vw.gruppe[gruppe] ?? gruppe}: ${[felder].flat().map((k) => namen[k] ?? k).join(", ") || "–"}`)
+        .join(" / ");
+    }
+    return wert.typ === "manuell" ? vw.von_hand : `${vw.online}: ${wert.domain} (${wert.fahrzeug_id})`;
+  }
+
+  /** Beschriftung zu einem gespeicherten Code; Unbekanntes bleibt, wie es ist. */
+  _code(feld, wert) {
+    const { vw, kraftstoff, quelle_art, daten } = this.t;
+    if (feld === "ladeart") return String(wert).toUpperCase();
+    const namen = {
+      art: vw.besitzart,
+      bezugsweg: vw.weg,
+      finanzierung: vw.finanzierungsart,
+      antrieb: vw.antrieb,
+      kraftstoffart: kraftstoff,
+      quelle_art: { ...quelle_art, verkauf: daten.quelle_verkauf },
+    }[feld];
+    const text = namen[wert] ?? String(wert);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   _wert(feld, wert) {
     if (wert === null || wert === undefined) return "–";
+    if (ZUSAMMENGESETZT.has(feld)) return this._zusammengesetzt(feld, wert);
+    if (CODES.has(feld)) return this._code(feld, wert);
     if (JA_NEIN.has(feld)) return wert ? this.t.daten.wahr : this.t.daten.falsch;
     const teiler = TEILER.find(([muster]) => muster.test(feld))?.[1];
     if (teiler) return dezimal(wert / teiler, 2, teiler === 1000 ? 3 : 2, this.sprache);

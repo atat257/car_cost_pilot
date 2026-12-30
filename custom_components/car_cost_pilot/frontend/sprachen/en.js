@@ -911,6 +911,7 @@ export default {
   "daten.feld.status": "Status",
   "daten.feld.wert_cent": "Value",
   "daten.feld.quelle_art": "Type of source",
+  "daten.quelle_verkauf": "Sale",
   "daten.wahr": "yes",
   "daten.falsch": "no",
   "daten.ziel_titel": "Target vehicle",
