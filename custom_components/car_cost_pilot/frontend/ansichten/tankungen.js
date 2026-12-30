@@ -4,7 +4,7 @@ import { abweichungstext, betrag, dezimal, mengeneinheit, zahl, zeitpunktAnzeige
 import { symbol } from "../symbole.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
-import { fahrzeugwahl, umschaltgruppe, waehlbareFahrzeuge } from "../bausteine/wahl.js";
+import { fahrzeugwahl, inaktivSchalter, umschaltgruppe, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import "../bausteine/tankung-formular.js";
 
 const SEITE = 50;
@@ -229,7 +229,8 @@ export class Tankungen extends DialogeBasis {
     const anzeige = (x) => `${dezimal(x, 1, 2, s)} kWh/100 km`;
     // Verbrauch des Teilstücks, das diese Ladung beendet (nur Elektro), oder der Grund in Worten.
     let verbrauch = "";
-    if (elektro && z?.ausgeschlossen) verbrauch = z.ausgeschlossen === "km_nicht_positiv" ? t.grund_km : t.grund_ladestand;
+    const stopp = elektro && z?.ausgeschlossen === "ladestopp";
+    if (elektro && z?.ausgeschlossen && !stopp) verbrauch = z.ausgeschlossen === "km_nicht_positiv" ? t.grund_km : t.grund_ladestand;
     else if (elektro && hat(z?.kwh_100km)) verbrauch = `${dezimal(z.kwh_100km, 1, 1, s)} kWh/100 km`;
     // Beim Elektrofahrzeug zählt der Wert „ab Laden“; fehlt er, steht „ab Reset“ ohne Abweichung.
     const abLaden = elektro && hat(e.anzeige_ab_laden);
@@ -245,6 +246,7 @@ export class Tankungen extends DialogeBasis {
       naeherung: false,
       anzeige: hat(bordcomputer) ? anzeige(bordcomputer) : "",
       abweichung: abLaden && hat(z?.abweichung) ? `${abweichungstext(z.abweichung, s)} kWh/100 km` : "",
+      stopp,
       zusatz: elektro && !abLaden && hat(e.anzeige_verbrauch) ? t.zusatz_ab_reset : "",
       teil: "",
       sorte: e.ladeart ? String(e.ladeart).toUpperCase() : "",
@@ -276,6 +278,11 @@ export class Tankungen extends DialogeBasis {
 
   /** Verbrauch in Liste und Tabelle; eine Näherung trägt ihre Erklärung als Titel und für Screenreader. */
   _verbrauch(w) {
+    // Ein Ladestopp zählt erst mit der nächsten Ladung.
+    if (w.stopp) {
+      const text = this.t.zusammen_naechste_ladung;
+      return html`<span title=${text}>–<span class="nur-leser">${text}</span></span>`;
+    }
     if (!w.naeherung) return mitEinheit(w.verbrauch);
     const text = this.t.aus_fuellstand;
     return html`<span title=${text}>${mitEinheit(w.verbrauch)}<span class="nur-leser">${text}</span></span>`;
@@ -332,7 +339,7 @@ export class Tankungen extends DialogeBasis {
       [t.spalte_betrag, w.betrag],
       [t.spalte_fremd, w.fremd],
       [t.land, w.land],
-      [t.spalte_verbrauch, w.naeherung ? `${w.verbrauch} (${t.aus_fuellstand})` : w.verbrauch],
+      [t.spalte_verbrauch, w.stopp ? `– (${t.zusammen_naechste_ladung})` : w.naeherung ? `${w.verbrauch} (${t.aus_fuellstand})` : w.verbrauch],
       ...(ladung?.bordcomputer ?? [[t.anzeigeverbrauch, w.anzeige]]),
       [t.spalte_abweichung, w.abweichung],
       [e.art === "ladung" ? t.ladeart : t.kraftstoffsorte, w.sorte],
@@ -468,7 +475,7 @@ export class Tankungen extends DialogeBasis {
           <b>${this._artSymbol(e)} ${w.datum}</b>
           <b class="r zahl">${mitEinheit(w.betrag)}</b>
           <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
-          <span class="r zahl leise">${e.art === "ladung" ? w.verbrauch : this._verbrauch(w)}</span>
+          <span class="r zahl leise">${e.art === "ladung" && !w.stopp ? w.verbrauch : this._verbrauch(w)}</span>
           <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>
         </div>`;
       })}
@@ -484,7 +491,8 @@ export class Tankungen extends DialogeBasis {
       gewaehlt: this._wahl,
       heute: this.heute,
     });
-    if (fahrzeuge.length === 0) return html`<p>${t.kein_fahrzeug_tanken}</p>`;
+    const schalter = this.fahrzeugFest ? nothing : inaktivSchalter(this, this._daten.fahrzeuge);
+    if (fahrzeuge.length === 0) return html`${schalter}<p>${t.kein_fahrzeug_tanken}</p>`;
     const fahrzeug = fahrzeuge.find((f) => f.id === this._wahl);
     const darfNeu = !!(this.rechte.erfassen || this.rechte.verwalten);
     const [tanken, laden] = this._arten(fahrzeug);
@@ -522,6 +530,7 @@ export class Tankungen extends DialogeBasis {
               beschriftung: t.en_art,
             })
           : nothing}
+        ${schalter}
         <span class="luft"></span>
         ${darfNeu && fahrzeug
           ? html`<button type="button" class="knopf haupt" @click=${() => this._neu()}>

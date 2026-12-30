@@ -5,7 +5,7 @@ import "../bausteine/auswahlfeld.js";
 import { symbol } from "../symbole.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
-import { fahrzeugwahl, waehlbareFahrzeuge } from "../bausteine/wahl.js";
+import { fahrzeugwahl, inaktivSchalter, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import { KATEGORIEN } from "../bausteine/kosten-formular.js";
 
 const SEITE = 50;
@@ -390,6 +390,7 @@ export class Kosten extends DialogeBasis {
             this._anzahl = SEITE;
           }}
         ></ccp-auswahlfeld>
+        ${this.fahrzeugFest ? nothing : inaktivSchalter(this, this._daten.fahrzeuge)}
         <span class="luft"></span>
         ${r.erfassen && r.finanzdetails
           ? html`<a class="knopf" href=${OFFEN_ADRESSE} @click=${(ev) => this._zuOffen(ev)}
