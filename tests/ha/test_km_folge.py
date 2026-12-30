@@ -14,6 +14,7 @@ from .hilfen_ha import kontext
 from .hilfen_ws import (
     BESITZ,
     ELEKTRO,
+    FAHRZEUG,
     FEHLENDE_ID,
     Abweichungen,
     Umgebung,
@@ -374,4 +375,43 @@ async def test_p2_km_rahmen_antwort_und_ablehnungen(umgebung):
     ):
         antwort = await umgebung.ws(profil, "km_rahmen", zeit="2025-04-01", **daten)
         a.pruefe(name, profil, True, ergebnis(antwort) in codes)
+    a.melden()
+
+
+async def test_p14_warnung_ab_an_beiden_grenzen(umgebung):
+    """Sprung über 1.500 km und über das Fünffache der Fahrleistung."""
+    a = Abweichungen()
+
+    async def pruefe(name, fz, zeit, erwartet):
+        antwort = await umgebung.ok("km_rahmen", fahrzeug_id=fz, zeit=zeit)
+        a.pruefe(name, "admin", erwartet, antwort["warnung_ab"])
+
+    # 1.000 km in 100 Tagen ab Übernahme: 10 km je Tag.
+    fz = await _wagen(umgebung, ("2025-04-19", 11000))
+    await pruefe("derselbe Tag", fz, "2025-04-19T18:00:00+02:00", 12501)
+    await pruefe("feste Grenze überwiegt", fz, "2025-04-29", 12501)
+    await pruefe("lange Pause", fz, "2025-07-28", 16001)
+
+    # 100.000 km in 100 Tagen: derselbe Tag zählt als ein Tag.
+    viel = await _wagen(umgebung, ("2025-04-19", 110000))
+    await pruefe("mindestens ein Tag", viel, "2025-04-19T18:00:00+02:00", 115001)
+
+    # Unter 28 Tagen Besitz gelten 100 km je Tag (gemessen wären es 9).
+    kurz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    await umgebung.ok(
+        "besitz_speichern",
+        werte=BESITZ | {"fahrzeug_id": kurz, "ende": "2025-01-30"},
+    )
+    await umgebung.ok("tankung_speichern", werte=tankung(kurz, "2025-01-20", 10100))
+    await pruefe("unter 28 Tagen", kurz, "2025-01-30", 15101)
+
+    leer = await _wagen(umgebung)
+    await pruefe("keine Messung", leer, "2025-01-20", 15001)
+
+    alt = await _wagen(umgebung, ("2025-04-19", 11000))
+    admin = umgebung.benutzer["admin"].id
+    await umgebung.db(
+        lambda v: anlegen(v, "tankung", tankung(alt, "2024-12-01", 5000), admin)
+    )
+    await pruefe("Vorbesitzer", alt, "2024-12-11", 6501)
     a.melden()

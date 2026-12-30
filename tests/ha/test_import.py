@@ -30,6 +30,9 @@ from .hilfen_ap05 import (
 from .hilfen_ha import db_pfad, gesamter_logtext, kontext
 from .hilfen_ws import (
     BESITZ,
+    ELEKTRO,
+    FAHRZEUG,
+    FEHLENDE_ID,
     KATEGORIEN_VOLL,
     PROFILE,
     TEXTE,
@@ -43,6 +46,9 @@ from .hilfen_ws import (
     tankung,
     token_fuer,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
+)
+from .hilfen_ws import (
+    ergebnis as ergebnis_von,
 )
 
 MIB = 1024 * 1024
@@ -772,6 +778,250 @@ async def _neue_datenbank(umgebung) -> None:
     await hass.async_add_executor_job(loeschen)
     await hass.config_entries.async_setup(umgebung.eintrag.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)
+
+
+async def test_p12_rundlauf_eines_einzelnen_fahrzeugs(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    fz = umgebung.ids["a"]
+    vorher = await umgebung.ok("kennzahlen", fahrzeug_id=fz)
+    url = (await umgebung.ok("export_vorbereiten", fahrzeuge=[fz]))["url"]
+    export = await (await client.get(url)).json(content_type=None)
+
+    bericht = (await vorschau(client, export))["pruefbericht"]
+    assert bericht["gueltig"] is True, bericht["meldungen"]
+    for name in TABELLEN:
+        werte = zaehler(bericht, name)
+        assert (werte["neu"], werte["unveraendert"]) == (
+            0,
+            len(export["tabellen"][name]),
+        )
+
+    await _neue_datenbank(umgebung)
+    ergebnis = await vorschau(client, export)
+    assert ergebnis["pruefbericht"]["gueltig"] is True
+    await umgebung.ok("import_ausfuehren", import_id=ergebnis["import_id"])
+    assert await umgebung.ok("kennzahlen", fahrzeug_id=fz) == vorher
+
+
+# ----------------------------------------------- Vorhandenes erkennen, Zielwahl
+async def _neu(umgebung, befehl: str, **werte) -> str:
+    return (await umgebung.ok(befehl, werte=werte))["id"]
+
+
+async def _zeilen(umgebung, tabelle: str, fz: str) -> list:
+    return await umgebung.db(lambda v: zugriff.auflisten(v, tabelle, fahrzeug_id=fz))
+
+
+def _wagendatei(*fahrzeuge: dict, **tabellen) -> dict:
+    return datei({"fahrzeug": list(fahrzeuge) or [fahrzeugzeile(1)]} | tabellen)
+
+
+async def test_p3_von_hand_erfasstes_wird_erkannt(leer):
+    umgebung, client = leer
+    fz = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    await _neu(umgebung, "besitz_speichern", **BESITZ, fahrzeug_id=fz)
+    von_hand = tankung(fz, "2025-02-10", 10500, zeitpunkt="2025-02-10T07:41:00+01:00")
+    await _neu(umgebung, "tankung_speichern", **von_hand)
+    await _neu(umgebung, "kostenposten_speichern", **posten(fz, "2025-03-01"))
+    tabellen = ("besitz", "tankung", "kostenposten")
+    vorher = {t: await _zeilen(umgebung, t, fz) for t in tabellen}
+    kennzahlen = await umgebung.ok("kennzahlen", fahrzeug_id=fz)
+
+    dateiwagen = kennung(1)
+    belege = {
+        "besitz": [{"id": kennung(2), "fahrzeug_id": dateiwagen} | BESITZ],
+        "tankung": [{"id": kennung(3)} | tankung(dateiwagen, "2025-02-10", 10500)],
+        "kostenposten": [{"id": kennung(4)} | posten(dateiwagen, "2025-03-01")],
+    }
+    for _ in range(2):
+        probe = await vorschau(client, _wagendatei(**belege))
+        bericht = probe["pruefbericht"]
+        assert bericht["gueltig"] is True, bericht["meldungen"]
+        for name in tabellen:
+            werte = zaehler(bericht, name)
+            assert (werte["neu"], werte["konflikt"]) == (0, 0), name
+            assert werte["erkannt"] == 1, name
+        await umgebung.ok("import_ausfuehren", import_id=probe["import_id"])
+        assert {t: await _zeilen(umgebung, t, fz) for t in tabellen} == vorher
+        nachher = await umgebung.ok("kennzahlen", fahrzeug_id=fz)
+        assert nachher["kosten"] == kennzahlen["kosten"]
+
+    belege["tankung"][0]["betrag_cent"] = 9177
+    belege["kostenposten"].append({"id": kennung(5)} | posten(dateiwagen, "2025-04-01"))
+    probe = await vorschau(client, _wagendatei(**belege))
+    bericht = probe["pruefbericht"]
+    assert bericht["gueltig"] is False
+    (meldung,) = bericht["meldungen"]
+    assert (meldung["tabelle"], meldung["grund"]) == ("tankung", "aehnlich")
+    assert "7000" in str(meldung["abweichungen"])
+    assert "9177" in str(meldung["abweichungen"])
+    await umgebung.erwarte(
+        "ungueltige_daten", "import_ausfuehren", import_id=probe["import_id"]
+    )
+    assert {t: await _zeilen(umgebung, t, fz) for t in tabellen} == vorher
+
+
+async def test_p4_zielwahl_bei_mehreren_treffern(leer):
+    umgebung, client = leer
+    a = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    b = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    diesel = await _neu(
+        umgebung, "fahrzeug_speichern", **FAHRZEUG | {"kraftstoffart": "diesel"}
+    )
+    strom = await _neu(umgebung, "fahrzeug_speichern", **ELEKTRO)
+    weg = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    await umgebung.ok("fahrzeug_loeschen", eintrag_id=weg)
+    wagen = kennung(1)
+    inhalt = _wagendatei(
+        tankung=[{"id": kennung(3)} | tankung(wagen, "2025-02-10", 10500)]
+    )
+
+    erste = await vorschau(client, inhalt)
+    assert erste["pruefbericht"]["gueltig"] is False
+    (eintrag,) = erste["pruefbericht"]["fahrzeuge"]
+    assert (eintrag["id"], eintrag["ziel"], eintrag["fest"]) == (wagen, "", False)
+    assert {m["id"] for m in eintrag["moeglich"]} - {"neu"} == {a, b}
+
+    for name, ziel in (
+        ("unbekannt", FEHLENDE_ID),
+        ("gelöscht", weg),
+        ("anderer Antrieb", strom),
+        ("anderer Kraftstoff", diesel),
+    ):
+        antwort = await umgebung.ws(
+            "admin",
+            "import_ziele",
+            import_id=erste["import_id"],
+            ziele={wagen: ziel},
+        )
+        assert ergebnis_von(antwort) == "ungueltige_daten", name
+
+    gewaehlt = await umgebung.ok(
+        "import_ziele", import_id=erste["import_id"], ziele={wagen: a}
+    )
+    assert set(gewaehlt) == {"import_id", "gueltig_bis", "pruefbericht"}
+    assert gewaehlt["import_id"] != erste["import_id"]
+    assert gewaehlt["gueltig_bis"] == erste["gueltig_bis"]
+    bericht = gewaehlt["pruefbericht"]
+    assert bericht["gueltig"] is True, bericht["meldungen"]
+    (eintrag,) = bericht["fahrzeuge"]
+    assert (eintrag["ziel"], eintrag["grund"]) == (a, "auswahl")
+    await umgebung.erwarte(
+        "ungueltige_daten", "import_ausfuehren", import_id=erste["import_id"]
+    )
+    await umgebung.ok("import_ausfuehren", import_id=gewaehlt["import_id"])
+    assert len(await _zeilen(umgebung, "tankung", a)) == 1
+    assert await _zeilen(umgebung, "tankung", b) == []
+
+    # Dieselbe Datei erneut: das Ziel steht über die Belege fest.
+    wieder = await vorschau(client, inhalt)
+    bericht = wieder["pruefbericht"]
+    assert bericht["gueltig"] is True, bericht["meldungen"]
+    (eintrag,) = bericht["fahrzeuge"]
+    assert (eintrag["ziel"], eintrag["grund"], eintrag["fest"]) == (a, "belege", True)
+    assert zaehler(bericht, "tankung")["neu"] == 0
+    for ziel in (b, "neu"):
+        await umgebung.erwarte(
+            "ungueltige_daten",
+            "import_ziele",
+            import_id=wieder["import_id"],
+            ziele={wagen: ziel},
+        )
+
+
+async def test_p4_neu_statt_treffer_und_vorhandenes_statt_neu(leer):
+    umgebung, client = leer
+    fin = "TESTFIN0000000001"
+    a = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG | {"fin": fin})
+    vorher = await umgebung.lesen("fahrzeug", a)
+    wagen = kennung(1)
+
+    async def waehlen(probe, ziele):
+        return await umgebung.ok(
+            "import_ziele", import_id=probe["import_id"], ziele=ziele
+        )
+
+    # Zwei Fahrzeuge der Datei dürfen nicht auf dasselbe Ziel zeigen.
+    zwei = _wagendatei(fahrzeugzeile(1), fahrzeugzeile(6, name="Testwagen Zweitwagen"))
+    probe = await vorschau(client, zwei)
+    await umgebung.erwarte(
+        "ungueltige_daten",
+        "import_ziele",
+        import_id=probe["import_id"],
+        ziele={wagen: a, kennung(6): a},
+    )
+
+    # Andere FIN: wählbar, nach der Wahl aber Konflikt.
+    andere = _wagendatei(fahrzeugzeile(1, fin="TESTFIN0000000002"))
+    bericht = (await waehlen(await vorschau(client, andere), {wagen: a}))[
+        "pruefbericht"
+    ]
+    assert bericht["gueltig"] is False
+    assert zaehler(bericht, "fahrzeug")["konflikt"] == 1
+
+    # Vorhandenes Fahrzeug, obwohl „neu“ vorgeschlagen war.
+    fremd = _wagendatei(fahrzeugzeile(1, name="Testwagen Fremdname"))
+    probe = await vorschau(client, fremd)
+    assert probe["pruefbericht"]["fahrzeuge"][0]["ziel"] == "neu"
+    gewaehlt = await waehlen(probe, {wagen: a})
+    assert gewaehlt["pruefbericht"]["fahrzeuge"][0]["ziel"] == a
+    assert await umgebung.lesen("fahrzeug", a) == vorher
+
+    # „neu“, obwohl das Fahrzeug erkannt wurde.
+    probe = await vorschau(client, _wagendatei())
+    assert probe["pruefbericht"]["fahrzeuge"][0]["ziel"] == a
+    gewaehlt = await waehlen(probe, {wagen: "neu"})
+    assert gewaehlt["pruefbericht"]["gueltig"] is True
+    await umgebung.ok("import_ausfuehren", import_id=gewaehlt["import_id"])
+    assert len((await umgebung.ok("fahrzeuge"))["eintraege"]) == 2
+    assert await umgebung.lesen("fahrzeug", a) == vorher
+
+
+async def test_p4_ziel_zwischen_pruefung_und_import_geloescht(leer):
+    umgebung, client = leer
+    a = await _neu(umgebung, "fahrzeug_speichern", **FAHRZEUG)
+    wagen = kennung(1)
+    inhalt = _wagendatei(
+        tankung=[{"id": kennung(3)} | tankung(wagen, "2025-02-10", 10500)]
+    )
+    probe = await vorschau(client, inhalt)
+    gewaehlt = await umgebung.ok(
+        "import_ziele", import_id=probe["import_id"], ziele={wagen: a}
+    )
+    await umgebung.ok("fahrzeug_loeschen", eintrag_id=a)
+    vorher = await umgebung.dump()
+    antwort = await umgebung.ws(
+        "admin", "import_ausfuehren", import_id=gewaehlt["import_id"]
+    )
+    assert not antwort["success"], antwort
+    assert await umgebung.dump() == vorher
+
+
+@pytest.mark.parametrize("fall", ["fremder_admin", "abgelaufen"])
+async def test_p4_zielwahl_an_benutzer_und_zeit_gebunden(
+    leer, hass_ws_client, freezer, fall
+):
+    umgebung, client = leer
+    hass = umgebung.hass
+    probe = await vorschau(client, _beispiel())
+    if fall == "abgelaufen":
+        freezer.tick(timedelta(minutes=15, seconds=5))
+        token = umgebung.token["admin"]
+    else:
+        zweiter = await benutzer_anlegen(hass, "Test zweiter Admin", admin=True)
+        token = await token_fuer(hass, zweiter)
+    ws = await hass_ws_client(hass, token)
+    await ws.send_json_auto_id(
+        {
+            "type": "car_cost_pilot/import_ziele",
+            "import_id": probe["import_id"],
+            "ziele": {kennung(1): "neu"},
+        }
+    )
+    antwort = await ws.receive_json()
+    assert not antwort["success"]
+    assert antwort["error"]["code"] == "ungueltige_daten"
+    assert antwort["error"]["message"] == UNGUELTIG
 
 
 async def test_rundlauf_in_leere_datenbank(umgebung, hass_client):

@@ -6,12 +6,16 @@ Feldfilter und Auswahlregel prüfen die Tests unter `tests/kern/`.
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.car_cost_pilot.kern.daten import papierkorb
 
 from .hilfen_demo import besitzbeginn, demo_fixture  # noqa: F401  (Fixture `demo`)
 from .hilfen_ha import kontext
 from .hilfen_ws import (
     FEHLENDE_ID,
+    VORGABE_CHECKHEFT,
+    posten,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
 
@@ -67,3 +71,43 @@ async def test_p2_fehlendes_oder_geloeschtes_fahrzeug(umgebung):
         lambda v: papierkorb.loeschen(v, "fahrzeug", fz, kontext()),
     )
     await umgebung.erwarte("not_found", "checkheft", fahrzeug_id=fz)
+
+
+@pytest.mark.parametrize("gespeichert", [False, True], ids=["vorgabe", "gespeichert"])
+async def test_p1_ausnahme_gilt_nur_fuer_vorhandene_unterart(umgebung, gespeichert):
+    fz = umgebung.ids["a"]
+    for kategorie, unterart in (
+        ("wartung", "AdBlue"),
+        ("wartung", "Inspektion"),
+        ("behoerde", "Hauptuntersuchung"),
+    ):
+        werte = posten(fz, "2025-02-01", kategorie=kategorie, unterart=unterart)
+        await umgebung.ok("kostenposten_speichern", werte=werte)
+    if gespeichert:
+        await umgebung.ok(
+            "auswahlliste_speichern", liste="checkheft", werte=VORGABE_CHECKHEFT
+        )
+
+    async def stand() -> tuple[set, list, list]:
+        antwort = await umgebung.ok("checkheft", fahrzeug_id=fz)
+        listen = (await umgebung.ok("auswahllisten"))["checkheft"]
+        return (
+            {e["unterart"] for e in antwort["eintraege"]}
+            & {"AdBlue", "Hauptuntersuchung"},
+            listen["wartung"]["ausnahmen"],
+            listen["behoerde"]["ausnahmen"],
+        )
+
+    async def unterarten(wartung, behoerde):
+        await umgebung.ok(
+            "auswahlliste_speichern",
+            liste="unterarten",
+            werte={"wartung": wartung, "behoerde": behoerde},
+        )
+
+    vorher = ({"Hauptuntersuchung"}, ["AdBlue"], ["Hauptuntersuchung"])
+    assert await stand() == vorher
+    await unterarten(["Inspektion"], ["Gebühr"])
+    assert await stand() == ({"AdBlue"}, [], [])
+    await unterarten(["Inspektion", "AdBlue"], ["Gebühr", "Hauptuntersuchung"])
+    assert await stand() == vorher
