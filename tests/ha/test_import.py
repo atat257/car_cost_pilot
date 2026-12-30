@@ -512,8 +512,12 @@ async def test_pruefungen_wie_beim_anlegen(leer, fall):
     for meldung in bericht["meldungen"]:
         assert {"tabelle", "text"} <= set(meldung)
         assert set(meldung) <= {"tabelle", "zeile", "id", "spalte", "text", "grund"}
-        if fall == "unbekannte_spalte":
-            assert meldung["grund"] == "spalte"
+        # Metaspalten darf eine Importdatei nicht setzen: sie gelten als unbekannt.
+        if fall in ("unbekannte_spalte", "metaspalte", "papierkorbspalte"):
+            assert (meldung["text"], meldung["grund"]) == (
+                "Unbekannte Spalte.",
+                "spalte",
+            )
         else:
             assert meldung["grund"] == ("wert" if "spalte" in meldung else "zeile")
     if spalte:

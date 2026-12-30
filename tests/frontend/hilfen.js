@@ -57,12 +57,22 @@ export const KATEGORIEN_REIHE = [
 /** Unterarten in der echten Form (A2): alle neun Kategorien kommen immer vor, auch leer. */
 export const unterartenVoll = (extra = {}) => ({ ...Object.fromEntries(KATEGORIEN_REIHE.map((k) => [k, []])), ...extra });
 
+/** Auswahl fürs Checkheft im Standard (AP9 A6): sieben wählbare Kategorien, ohne Einnahmen. */
+export const CHECKHEFT_STANDARD = {
+  ...Object.fromEntries(
+    ["versicherung", "leasing_miete", "pflege", "sonstiges", "dienstwagen"].map((k) => [k, { an: false, ausnahmen: [] }]),
+  ),
+  behoerde: { an: false, ausnahmen: ["Hauptuntersuchung"] },
+  wartung: { an: true, ausnahmen: ["AdBlue"] },
+};
+
 /** Antwort von `auswahllisten` in der echten Form (A2), alle Listen leer, alle Kategorien aktiv. */
 export const AUSWAHL_LEER = {
   tags: [],
   unterarten: unterartenVoll(),
   kraftstoffsorten: { benzin: [], diesel: [], lpg: [], cng: [] },
   kategorien: KATEGORIEN_REIHE.map((schluessel) => ({ schluessel, name: null, aktiv: true })),
+  checkheft: CHECKHEFT_STANDARD,
 };
 
 /** Fehler, wie ihn `hass.callWS` auslöst. */

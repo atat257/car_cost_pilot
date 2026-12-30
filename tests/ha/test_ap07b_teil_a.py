@@ -972,14 +972,20 @@ async def test_p11_umbenennen_nimmt_die_ausnahme_mit(umgebung):
     assert await _ausnahmen(umgebung) == ["Harnstoff"]
 
 
-async def test_p11_umbenennen_auf_eine_vorhandene_ausnahme(umgebung):
+@pytest.mark.parametrize(
+    "vorher,nachher",
+    [(["A", "Frühere"], ["Frühere"]), (["Frühere"], [])],
+    ids=["ausgenommene_unterart", "nicht_ausgenommene_unterart"],
+)
+async def test_p11_umbenennen_auf_eine_vorhandene_ausnahme(umgebung, vorher, nachher):
+    """Der Haken der Unterart folgt dem neuen Namen."""
     await umgebung.ok(
         "auswahlliste_speichern", liste="unterarten", werte={"wartung": ["A"]}
     )
-    await _checkheft_speichern(umgebung, _auswahl(["A", "Frühere"]))
+    await _checkheft_speichern(umgebung, _auswahl(vorher))
     antwort = await _umbenennen_unterart(umgebung, "A", "Frühere")
     assert antwort["success"], antwort
-    assert await _ausnahmen(umgebung) == ["Frühere"]
+    assert await _ausnahmen(umgebung) == nachher
 
 
 async def test_p11_fehler_beim_umbenennen_verwirft_auch_die_ausnahme(umgebung):

@@ -219,8 +219,11 @@ async def test_p3_einheiten_und_antriebe(demo, hass_client):
     blaetter, zellen = await formate("Erdgaskombi", "tankungen")
     assert any("kg" in c.number_format for c in zellen)
     for zeile in _datenzeilen(blaetter["kosten"]):
-        datum = [c for c in zeile if isinstance(c.value, datetime)]
-        assert [c.number_format for c in datum] == ["mm-dd-yy"]
+        # Beleg- und Zeitraumdaten: alle im eingebauten Datumsformat 14.
+        formate_datum = {
+            c.number_format for c in zeile if isinstance(c.value, datetime)
+        }
+        assert formate_datum == {"mm-dd-yy"}
 
     _, zellen = await formate("Pendlerlimousine")
     assert any("kWh" in c.number_format for c in zellen)

@@ -1,7 +1,7 @@
 // AP7b Teil E, Pflichtprüfung 14: Ansicht „Einstellungen“ (Adresse verwaltung). Alle Daten sind erfunden.
 // Ersetzt die Beschreibung „Verwaltung“ aus ansichten.test.js (Version, Papierkorb, Protokoll, Ladefehler).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RECHTE, VERSION, aufraeumen, aufrufeVon, alleElemente, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { CHECKHEFT_STANDARD, RECHTE, VERSION, aufraeumen, aufrufeVon, alleElemente, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
 import { feld, knopf, setze } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -19,6 +19,7 @@ const liste = (extra = {}) => ({
   unterarten: { ...Object.fromEntries(KAT.map((k) => [k, []])), wartung: ["Inspektion", "Reifen"], ...extra.unterarten },
   kraftstoffsorten: { benzin: ["Super E10", "Super E5"], diesel: ["Diesel"], lpg: [], cng: [] },
   kategorien: KAT.map((schluessel, i) => ({ schluessel, name: `Kat ${i + 1}`, aktiv: true })),
+  checkheft: CHECKHEFT_STANDARD,
   ...extra.rest,
 });
 
@@ -98,6 +99,9 @@ describe("Zugang", () => {
 });
 
 describe("Kategorien", () => {
+  // Der Schalter zum Aus- und Einblenden; das Kästchen „Checkheft“ in derselben Zeile ist keiner.
+  const auge = (el, name) => zeile(el, name).querySelector("[role=switch]");
+
   it("benennt eine Kategorie um und sendet die ganze Liste", async () => {
     const { el, aufrufe } = await oeffnen();
     const z = zeile(el, "Kat 3");
@@ -127,7 +131,7 @@ describe("Kategorien", () => {
 
   it("blendet eine Kategorie aus und wieder ein", async () => {
     const { el, aufrufe } = await oeffnen();
-    const sw = [...zeile(el, "Kat 3").querySelectorAll("[role=switch], input[type=checkbox]")][0];
+    const sw = auge(el, "Kat 3");
     sw.click();
     await ruhe(8);
     const s = sendungen(aufrufe, "auswahlliste_speichern");
@@ -138,7 +142,7 @@ describe("Kategorien", () => {
     const auswahl = liste();
     auswahl.kategorien.forEach((k) => (k.aktiv = k.schluessel === "wartung"));
     const { el, aufrufe } = await oeffnen({ auswahl });
-    const sw = [...zeile(el, "Kat 3").querySelectorAll("[role=switch], input[type=checkbox]")][0];
+    const sw = auge(el, "Kat 3");
     expect(sw.disabled || sw.getAttribute("aria-disabled") === "true").toBe(true);
     sw.click();
     await ruhe(5);
@@ -531,6 +535,7 @@ const REIHENFOLGE = [
   ["Papierkorb", "papierkorb"],
   ["Darstellung", "darstellung"],
   ["Berechtigungen", "berechtigungen"],
+  ["Export und Import", "daten"],
   ["Über", "ueber"],
   ["Protokoll", "protokoll"],
 ];
