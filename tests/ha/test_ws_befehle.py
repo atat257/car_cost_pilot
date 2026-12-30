@@ -176,6 +176,19 @@ async def test_kalenderjahre(umgebung):
     assert type(erstes["gesamt_cent"]) is int
 
 
+async def test_na_jahreswerte_ohne_wertverlust(umgebung):
+    neu = {"je_km_ohne_wertverlust", "je_monat_ohne_wertverlust"}
+    for befehl in ("kalenderjahre", "besitzjahre"):
+        for profil, sichtbar in (
+            ("admin", True),
+            ("finanz", True),
+            ("erfassen", False),
+        ):
+            antwort = await umgebung.ok(befehl, profil, fahrzeug_id=umgebung.ids["a"])
+            for jahr in antwort["eintraege"]:
+                assert neu & set(jahr) == (neu if sichtbar else set()), (befehl, profil)
+
+
 async def test_p7_km_verlauf(umgebung):
     werte = ELEKTRO | {"antrieb": "phev", "kraftstoffart": "benzin"}
     fz = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]

@@ -1668,6 +1668,55 @@ describe("Karte „Abweichung Bordcomputer“", () => {
   });
 });
 
+describe("y-Achse „Abweichung Bordcomputer“", () => {
+  // Nur die Werteachse: Zahlen; Marken, die zu dritt oder mehr auf einer Höhe stehen, gehören zur x-Achse.
+  const ZAHL = /^([+−-]?\d+(?:,(\d+))?)(?: (?:L|kWh)\/100 km)?$/;
+  function pruefeAchse(grafik) {
+    const texte = suche(grafik, "text");
+    const hoehe = (t) => t.getAttribute("y");
+    const marken = texte
+      .filter((t) => texte.filter((u) => hoehe(u) === hoehe(t)).length < 3)
+      .map((t) => eng(t.textContent).match(ZAHL))
+      .filter(Boolean)
+      .map((m) => ({ text: m[1], wert: Number(m[1].replace("−", "-").replace(",", ".")), stellen: m[2]?.length ?? 0 }))
+      .sort((a, b) => a.wert - b.wert);
+    const liste = marken.map((m) => m.text).join(" | ");
+    expect(marken.length, liste).toBeGreaterThanOrEqual(4);
+    expect(marken.length, liste).toBeLessThanOrEqual(6);
+    expect(marken.some((m) => m.wert === 0), liste).toBe(true);
+    const schritt = marken[1].wert - marken[0].wert;
+    expect(schritt, liste).toBeGreaterThan(0);
+    for (let i = 1; i < marken.length; i++) expect(marken[i].wert - marken[i - 1].wert, liste).toBeCloseTo(schritt, 8);
+    const potenz = Math.floor(Math.log10(schritt) + 1e-9);
+    expect([1, 2, 5], liste).toContain(Number((schritt / 10 ** potenz).toFixed(6)));
+    for (const m of marken.filter((x) => x.wert !== 0)) expect(m.stellen, liste).toBe(Math.max(0, -potenz));
+  }
+
+  it.each([
+    [-0.35, 0.5],
+    [0.04, 0.09],
+    [-0.03, 0.02],
+    [-0.9, -0.2],
+    [-3.1, 4.2],
+    [-12, 18],
+  ])("test_nb_Kraftstoff, Werte von %s bis %s: Stufen 1, 2, 5 mit 0 und 4 bis 6 Marken", async (min, max) => {
+    const tankungsliste = { eintraege: [min, max, max].map((abweichung, i) => ({ tankung_id: `t${i + 1}`, nummer: i + 1, abweichung, gemerkt: false })) };
+    const { el } = await seite({ antworten: { ...TANKEN3, tankungsliste } });
+    const [grafik] = suche(el, "svg").filter((s) => (s.getAttribute("aria-label") ?? "").startsWith("Abweichung Bordcomputer"));
+    expect(grafik).toBeDefined();
+    pruefeAchse(grafik);
+  });
+
+  it("test_nb_Elektro, kleiner Wertebereich", async () => {
+    const ladungen = [1, 2].map((n) => ({ id: `l${n}`, fahrzeug_id: "f1", start: `2026-0${n}-10T10:00:00`, km: 1000 * n, wh_gemessen: 20000, betrag_cent: 600, soc_vor: null, soc_nach: null }));
+    const ladungsliste = { eintraege: [{ ladung_id: "l1", abweichung: -0.3, abweichung_ab_reset: null }, { ladung_id: "l2", abweichung: 0.7, abweichung_ab_reset: 0.2 }] };
+    const { el } = await seite({ fahrzeuge: [benziner(1, ELEKTRISCH)], k: elektroKennzahlen(), antworten: { ladungen: { eintraege: ladungen }, ladungsliste } });
+    const [grafik] = suche(el, "svg").filter((s) => (s.getAttribute("aria-label") ?? "").startsWith("Abweichung Bordcomputer"));
+    expect(grafik).toBeDefined();
+    pruefeAchse(grafik);
+  });
+});
+
 describe("Alle Jahre und Gesamtbetrag im Jahresdiagramm", () => {
   const kaestchen = async (el) => {
     const texte = [];

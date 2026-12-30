@@ -362,6 +362,32 @@ def test_kalenderjahre_ein_jahr():
     ]
 
 
+@pytest.mark.parametrize("fall", [fall_jahre, fall_verkauft])
+@pytest.mark.parametrize("je", [kz.kalenderjahre, kz.besitzjahre])
+def test_na_saetze_ohne_wertverlust(je, fall):
+    """Wie `je_km` und `je_monat`, aus dem Gesamtwert ohne Wertverlust und erst am
+    Ende gerundet; ohne gefahrene Kilometer kein Wert je km."""
+    jahre = je(fall(), HEUTE_J)
+    for j in jahre:
+        ohne = Fraction(j.gesamt_ohne_wertverlust_cent)
+        assert j.je_monat_ohne_wertverlust == _satz(ohne / j.tage * Fraction("30.4375"))
+        if j.km:
+            assert j.je_km_ohne_wertverlust == _satz(ohne / j.km)
+        else:
+            assert j.je_km_ohne_wertverlust is None
+    assert jahre[0].je_km_ohne_wertverlust < jahre[0].je_km
+    assert jahre[0].je_monat_ohne_wertverlust < jahre[0].je_monat
+
+
+@pytest.mark.parametrize("je", [kz.kalenderjahre, kz.besitzjahre])
+def test_na_ohne_kauf_gleich_dem_wert_mit_wertverlust(je):
+    for j in je(_fall_leasing(), HEUTE_J):
+        assert (j.je_km_ohne_wertverlust, j.je_monat_ohne_wertverlust) == (
+            j.je_km,
+            j.je_monat,
+        )
+
+
 # -------------------------------------------------------------------- Zeitraum
 TAG = timedelta(days=1)
 

@@ -120,6 +120,11 @@ async def test_p1_werte_wie_vor_der_umstellung(demo, name):
     referenz = _mit_a14(referenz, name)
     for befehl in ABFRAGEN:
         antwort = await demo.ok(befehl, fahrzeug_id=fz)
+        if befehl == "kalenderjahre":
+            # AP10 N-A: zusätzliche Werte ohne Wertverlust; alle übrigen unverändert.
+            for jahr in antwort["eintraege"]:
+                jahr.pop("je_km_ohne_wertverlust", None)
+                jahr.pop("je_monat_ohne_wertverlust", None)
         if befehl == "tankungsliste":
             # AP10 A8: Die Liste nennt je Segment den Merker; die Demodaten haben keinen.
             assert [e.pop("gemerkt") for e in antwort["eintraege"]] == [False] * len(
