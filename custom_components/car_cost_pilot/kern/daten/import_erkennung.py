@@ -12,6 +12,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, tzinfo
+from decimal import Decimal
 from typing import Any
 
 from . import zugriff
@@ -48,6 +49,16 @@ _FREITEXTE = frozenset(
 )
 # Verweise und vom Server geführte Werte
 _OHNE_VERGLEICH = frozenset({"fahrzeug_id", "regel_id", "staffel_id", "erzeugt_bis"})
+_DEZIMAL = frozenset(
+    {
+        "anzeige_verbrauch",
+        "anzeige_ab_laden",
+        "kurs_eur",
+        "zinssatz",
+        "satz_mehr_eur_km",
+        "satz_minder_eur_km",
+    }
+)
 _ENERGIE = ("wh_abgerechnet", "wh_gemessen", "wh_soc")
 _UNZULAESSIG = "Die Zielfahrzeuge sind nicht zulässig."
 
@@ -96,6 +107,13 @@ def _tag(wert: Any, zone: tzinfo) -> Any:
         return wert
 
 
+def _gleiche_zahl(a: Any, b: Any) -> bool:
+    """Dezimaltexte mit demselben Wert; Unlesbares wird nie umgewandelt."""
+    return all(
+        isinstance(w, str) and re.fullmatch(r"[0-9]+(\.[0-9]+)?", w) for w in (a, b)
+    ) and Decimal(a) == Decimal(b)
+
+
 def _vergleichswert(tabelle: str, spalte: str, wert: Any, zone: tzinfo) -> Any:
     if spalte == "zeitpunkt" or (tabelle == "ladung" and spalte in ("start", "ende")):
         return _tag(wert, zone)
@@ -121,6 +139,8 @@ def _abweichungen(
     for spalte in zugriff.TABELLEN[tabelle].spalten:
         a, b = alt[spalte], neu.get(spalte)
         if spalte in _OHNE_VERGLEICH or _leer(a) or _leer(b) or a == b:
+            continue
+        if spalte in _DEZIMAL and _gleiche_zahl(a, b):
             continue
         if spalte in _FREITEXTE:
             hinweis = True
