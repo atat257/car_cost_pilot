@@ -65,22 +65,14 @@ export class FahrzeugDetail extends DialogeBasis {
       .gross { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
       .karte h2 { margin: 0 0 8px; font-size: 14px; }
       .hinweise { list-style: none; margin: 0; padding: 0; }
-      .jahre th, .jahre td { padding-left: 4px; padding-right: 4px; }
-      .jahre thead th { position: static; }
-      .jahre { table-layout: fixed; }
-      .jahre th.fest, .jahre td.fest { background: var(--ccp-flaeche); z-index: 1; }
-      .jahre .zahl { font-variant-numeric: tabular-nums; }
-      .jahre .masseinheit { display: inline-block; text-align: left; }
-      .jahre .festtext { position: sticky; left: 4px; }
+      .jahre th, .jahre td { padding-left: 6px; padding-right: 6px; }
+      .jahre thead th { position: static; vertical-align: bottom; font-size: 14px; font-weight: 600; color: var(--ccp-text); }
+      .jahre th.fest { position: sticky; left: 0; z-index: 1; }
+      .jahre tbody th { font-size: 14px; font-weight: 400; color: var(--ccp-text); white-space: nowrap; }
+      .jahre th small { display: block; white-space: nowrap; font-size: 12px; font-weight: 400; color: var(--ccp-leise); }
+      .jahre tbody tr:last-child th { border-bottom: 0; }
       .jahreskopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
       :host([schmal]) .jahreskopf { flex-direction: column; align-items: flex-start; }
-      .jahre tbody th { font-weight: 400; text-align: left; font-size: 14px; color: var(--ccp-text); }
-      .jahre thead th { font-size: 14px; font-weight: 600; color: var(--ccp-text); }
-      .jahre tr.oben th { border-bottom: 0; padding-bottom: 0; font-size: 13px; }
-      .jahre tr.oben:hover, .jahre tr.oben + tr:hover { background: none; }
-      .jahre thead tr > td { border-bottom: 1px solid var(--ccp-rand); }
-      .jahre tbody tr:last-child th { border-bottom: 0; }
-      .jahre thead small { display: block; }
       .karte .leise, .karte .hinweis { margin: 4px 0; }
       .wertkurz { display: grid; grid-template-columns: max-content max-content; align-items: baseline; gap: 4px 32px; margin: 0; }
       .wertkurz dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -111,12 +103,6 @@ export class FahrzeugDetail extends DialogeBasis {
   }
 
   updated(geaendert) {
-    // Breite Jahrestabellen zeigen beim Öffnen die neuesten Jahre.
-    for (const rollt of this.renderRoot.querySelectorAll(".jahre-rollt")) {
-      if (rollt._stand === rollt.dataset.stand) continue;
-      rollt._stand = rollt.dataset.stand;
-      rollt.scrollLeft = rollt.scrollWidth;
-    }
     if (geaendert.has("unterpfad") && geaendert.get("unterpfad") !== undefined) {
       this._popupGeaendert = false;
       this._bearbeiten = false;
@@ -408,7 +394,7 @@ export class FahrzeugDetail extends DialogeBasis {
     let inhalt;
     if (e?.fehler) inhalt = html`<p class="meldung fehler" role="alert">${t.bereich_fehler}</p>`;
     else if (e === undefined) inhalt = html`<p class="leise">${t.laedt}</p>`;
-    else inhalt = this._jahresTabelle(f, art, [...e.w.eintraege].sort((a, b) => a.jahr - b.jahr));
+    else inhalt = this._jahresTabelle(f, art, [...e.w.eintraege].sort((a, b) => b.jahr - a.jahr));
     return html`<div class="jahreskopf">
         <h2 class="abschnitt">${t.jahre_titel}</h2>
         ${umschaltgruppe({
@@ -421,46 +407,49 @@ export class FahrzeugDetail extends DialogeBasis {
       ${inhalt}`;
   }
 
+  /** Ein Jahr je Zeile, das neueste oben; die Einheit steht einmal im Spaltenkopf. */
   _jahresTabelle(f, art, jahre) {
     const t = this.t;
     const s = this.sprache;
     if (!jahre.length) return html`<p class="leer">${t.keine_daten_bereich}</p>`;
-    const zahlen = (x, stellen, einheit, teiler = 1) =>
-      x === null || x === undefined ? null : { zahl: dezimal(x / teiler, stellen, stellen, s), einheit };
-    const verbrauch = (name, wert) => ({ name, wert });
-    const einheit = mengeneinheit(f.kraftstoffart);
-    let zeilen;
+    const spalte = (name, einheit, wert, stellen, teiler = 1) => ({
+      name,
+      einheit,
+      zelle: (j) => {
+        const w = wert(j);
+        return w === null || w === undefined ? "–" : dezimal(w / teiler, stellen, stellen, s);
+      },
+    });
+    const einheit = `${mengeneinheit(f.kraftstoffart)}/100 km`;
+    let spalten;
     if (istElektro(f)) {
-      zeilen = [verbrauch(t.jahre_verbrauch, (j) => zahlen(j.real_kwh_100km, 1, "kWh/100 km"))];
+      spalten = [spalte(t.jahre_verbrauch, "kWh/100 km", (j) => j.real_kwh_100km, 1)];
     } else if (f.antrieb === "phev") {
-      zeilen = [
-        verbrauch(t.jahre_kraftstoff, (j) => zahlen(j.mix?.l_100km ?? j.real_l_100km, 1, `${einheit}/100 km`)),
-        verbrauch(t.jahre_strom, (j) => {
-          const wert = zahlen(j.mix?.kwh_100km, 1, "kWh/100 km");
-          return wert && { ...wert, naeherung: true };
-        }),
+      const strom = spalte(t.jahre_strom, "kWh/100 km", (j) => j.mix?.kwh_100km, 1);
+      spalten = [
+        spalte(t.jahre_kraftstoff, einheit, (j) => j.mix?.l_100km ?? j.real_l_100km, 1),
+        {
+          ...strom,
+          // Der Stromverbrauch je Jahr ist eine Näherung; der Hinweis bleibt am Wert.
+          zelle: (j) => {
+            const w = strom.zelle(j);
+            return w === "–" ? w : html`<span class="nur-leser">${t.naeherung} </span><span title=${t.naeherung}>${w}</span>`;
+          },
+        },
       ];
     } else {
-      zeilen = [verbrauch(t.jahre_verbrauch, (j) => zahlen(j.real_l_100km, 2, `${einheit}/100 km`))];
+      spalten = [spalte(t.jahre_verbrauch, einheit, (j) => j.real_l_100km, 2)];
     }
-    zeilen.unshift({ name: t.jahre_km, wert: (j) => zahlen(j.km, 0, "km") });
+    spalten.unshift(spalte(t.jahre_km, "km", (j) => j.km, 0));
     if (this.rechte?.finanzdetails) {
       const ohne = this._mit(f) ? "" : "_ohne_wertverlust";
-      zeilen.push(
-        { name: t.jahre_energie, wert: (j) => zahlen(j.energie_cent, 2, "€", 100) },
-        { name: t.jahre_gesamt, wert: (j) => zahlen(j[`gesamt${ohne}_cent`], 2, "€", 100) },
-        { name: t.jahre_ct, wert: (j) => zahlen(j[`je_km${ohne}`], 1, t.cent_km_kurz) },
-        { name: t.jahre_monat, wert: (j) => zahlen(j[`je_monat${ohne}`], 2, "€", 100) },
+      spalten.push(
+        spalte(t.jahre_energie, "€", (j) => j.energie_cent, 2, 100),
+        spalte(t.jahre_gesamt, "€", (j) => j[`gesamt${ohne}_cent`], 2, 100),
+        spalte(t.jahre_ct, t.cent_km_kurz, (j) => j[`je_km${ohne}`], 1),
+        spalte(t.jahre_monat, "€", (j) => j[`je_monat${ohne}`], 2, 100),
       );
     }
-    const werte = zeilen.map((z) => jahre.map((j) => z.wert(j)));
-    // Gleich breite Einheiten halten die Zahlen an einer Kante.
-    const breit = Math.max(2, ...werte.flat().map((w) => w?.einheit.length ?? 0));
-    const zelle = (w) => {
-      // Ein fehlender Wert steht an der Zahlenkante, die Einheitenspalte bleibt leer.
-      const paar = html`<span class="zahl">${w ? w.zahl : "–"}</span> <span class="masseinheit" style="width:${breit}ch">${w?.einheit}</span>`;
-      return w?.naeherung ? html`<span class="nur-leser">${t.naeherung} </span><span title=${t.naeherung}>${paar}</span>` : paar;
-    };
     // Angebrochene Kalenderjahre nennen ihren ersten oder letzten Tag, Besitzjahre ihren Zeitraum.
     const rand = (j) => {
       if (art === "besitz") {
@@ -471,19 +460,18 @@ export class FahrzeugDetail extends DialogeBasis {
       if (!j.von.endsWith("-01-01")) return `${t.ab_datum} ${tagMonat(j.von, s)}`;
       return j.bis.endsWith("-12-31") ? nothing : `${t.bis_datum} ${tagMonat(j.bis, s)}`;
     };
-    const kopf = (j) => (art === "besitz" ? t.besitzjahr_kopf.replace("{n}", j.jahr) : j.jahr);
-    const erste = this.schmal ? 0 : 11;
-    return html`<div class="rollt jahre-rollt" data-rollt data-stand=${`${f.id} ${art}`} tabindex="0" role="region" aria-label=${t.jahre_titel}>
-      <table class="jahre" style="width:max(100%, ${erste + jahre.length * 9.5}em)">
-        ${this.schmal ? nothing : html`<colgroup><col style="width:${erste}em" />${jahre.map(() => html`<col />`)}</colgroup>`}
-        <thead><tr>${this.schmal ? nothing : html`<td class="fest"></td>`}${jahre.map((j) => html`<th class="r" scope="col">${kopf(j)}<small>${rand(j)}</small></th>`)}</tr></thead>
+    const jahr = (j) => (art === "besitz" ? t.besitzjahr_kopf.replace("{n}", j.jahr) : j.jahr);
+    return html`<div class="rollt" data-rollt tabindex="0" role="region" aria-label=${t.jahre_titel}>
+      <table class="jahre">
+        <thead><tr>
+          <th class="fest" scope="col">${t.einheit.jahr[0]}</th>
+          ${spalten.map((x) => html`<th class="r" scope="col">${x.name} <small>${x.einheit}</small></th>`)}
+        </tr></thead>
         <tbody>
-          ${zeilen.map((z, i) => {
-            const zellen = werte[i].map((w) => html`<td class="r">${zelle(w)}</td>`);
-            return this.schmal
-              ? html`<tr class="oben"><th scope="colgroup" colspan=${jahre.length}><span class="festtext">${z.name}</span></th></tr><tr>${zellen}</tr>`
-              : html`<tr><th class="fest" scope="row">${z.name}</th>${zellen}</tr>`;
-          })}
+          ${jahre.map((j) => html`<tr>
+            <th class="fest" scope="row">${jahr(j)} <small>${rand(j)}</small></th>
+            ${spalten.map((x) => html`<td class="r">${x.zelle(j)}</td>`)}
+          </tr>`)}
         </tbody>
       </table>
     </div>`;
