@@ -103,6 +103,8 @@ BEFEHLE = {
     "papierkorb_endgueltig_loeschen": "papierkorb_verwalten",
     "export_vorbereiten": "export_import",
     "import_ausfuehren": "export_import",
+    "checkheft": "checkheft_lesen",
+    "excel_vorbereiten": "excel_bericht",
 }
 
 
@@ -122,6 +124,28 @@ KATEGORIEN_VOLL = [
 ]
 
 
+# Vorauswahl für das Checkheft, solange nichts gespeichert ist (AP09 A6)
+VORGABE_CHECKHEFT = {
+    s: {"an": False, "ausnahmen": []}
+    for s in SCHLUESSEL_KATEGORIEN
+    if not s.startswith("einnahme")
+} | {
+    "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
+    "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
+}
+
+
+def excel_texte() -> dict[str, str]:
+    """Für jeden vom Bericht verlangten Schlüssel ein gültiger Text.
+
+    Die Schlüssel kommen aus `excel_bericht.TEXTE`; Blattnamen haben höchstens
+    31, alle anderen Texte höchstens 60 Zeichen (AP09 A4).
+    """
+    from custom_components.car_cost_pilot.kern.daten import excel_bericht
+
+    return {s: s[: 31 if s.startswith("blatt_") else 60] for s in excel_bericht.TEXTE}
+
+
 def darf(profil: str, befehl: str) -> bool:
     """Erlaubnis laut Vorgangstabelle in AP03."""
     verwalten, erfassen, finanz = PROFILE[profil]
@@ -139,6 +163,8 @@ def darf(profil: str, befehl: str) -> bool:
         "finanzstammdaten_lesen": finanz,
         "kosten_lesen": finanz,
         "haushalt_lesen": finanz,
+        "checkheft_lesen": erfassen or finanz,
+        "excel_bericht": finanz,
     }.get(BEFEHLE[befehl], verwalten)
 
 
@@ -567,6 +593,10 @@ class Umgebung:
             }
         if befehl == "import_ausfuehren":
             return {"import_id": uuid.uuid4().hex}
+        if befehl == "checkheft":
+            return {"fahrzeug_id": a}
+        if befehl == "excel_vorbereiten":
+            return {"fahrzeug_id": a, "texte": excel_texte()}
         return {}
 
 

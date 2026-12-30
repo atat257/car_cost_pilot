@@ -33,6 +33,7 @@ from .hilfen_ws import (
     KATEGORIEN_VOLL,
     PROFILE,
     TEXTE,
+    VORGABE_CHECKHEFT,
     Umgebung,
     anlegen,
     benutzer_anlegen,
@@ -68,6 +69,13 @@ def _beispiel() -> dict:
             "tankung": [{"id": kennung(3)} | tankung(fz["id"], "2025-02-10", 10500)],
         }
     )
+
+
+def _grund(koerper: dict, grund: str) -> None:
+    """Jede Meldung trägt neben dem Text einen festen Grund."""
+    meldungen = koerper["pruefbericht"]["meldungen"]
+    assert grund in {m["grund"] for m in meldungen}, meldungen
+    assert all(m["text"] for m in meldungen)
 
 
 async def _abgelehnt(umgebung, client, inhalt) -> dict | None:
@@ -214,6 +222,7 @@ async def test_konflikt_blockiert_und_ueberschreibt_nie(leer, im_papierkorb):
     assert zaehler(bericht, "tankung")["konflikt"] == 1
     assert zaehler(bericht, "fahrzeug")["neu"] == 1
     assert any(m["tabelle"] == "tankung" for m in bericht["meldungen"])
+    _grund(koerper, "konflikt")
 
 
 async def test_neue_kennung_in_der_datei_wird_uebernommen(leer):
@@ -368,6 +377,16 @@ async def test_keine_lesbare_datei(leer, inhalt):
     await _abgelehnt(umgebung, client, inhalt)
 
 
+KOPF_GRUND = {
+    "format": "format",
+    "version": "version",
+    "version_als_text": "version",
+    "schema_version_aelter": "schema",
+    "schema_version_neuer": "schema",
+    "schema_version_drei": "schema",
+    "tabellen_als_liste": "aufbau",
+}
+
 KOPF_FALSCH = {
     "format": {"format": "anderes"},
     "version": {"version": 2},
@@ -382,7 +401,8 @@ KOPF_FALSCH = {
 @pytest.mark.parametrize("fall", KOPF_FALSCH)
 async def test_kopf_der_datei(leer, fall):
     umgebung, client = leer
-    await _abgelehnt(umgebung, client, _beispiel() | KOPF_FALSCH[fall])
+    koerper = await _abgelehnt(umgebung, client, _beispiel() | KOPF_FALSCH[fall])
+    _grund(koerper, KOPF_GRUND[fall])
 
 
 @pytest.mark.parametrize("stand", [4, 5, 6])
@@ -408,7 +428,7 @@ async def test_unbekannte_tabelle(leer, tabelle):
     umgebung, client = leer
     inhalt = _beispiel()
     inhalt["tabellen"][tabelle] = [{"id": kennung(4)}]
-    await _abgelehnt(umgebung, client, inhalt)
+    _grund(await _abgelehnt(umgebung, client, inhalt), "aufbau")
 
 
 def _zeilen_falsch() -> dict[str, tuple[str, list[dict], str | None]]:
@@ -491,7 +511,11 @@ async def test_pruefungen_wie_beim_anlegen(leer, fall):
     assert WERT not in json.dumps(bericht)
     for meldung in bericht["meldungen"]:
         assert {"tabelle", "text"} <= set(meldung)
-        assert set(meldung) <= {"tabelle", "zeile", "id", "spalte", "text"}
+        assert set(meldung) <= {"tabelle", "zeile", "id", "spalte", "text", "grund"}
+        if fall == "unbekannte_spalte":
+            assert meldung["grund"] == "spalte"
+        else:
+            assert meldung["grund"] == ("wert" if "spalte" in meldung else "zeile")
     if spalte:
         assert any(m.get("spalte") == spalte for m in bericht["meldungen"])
 
@@ -536,7 +560,7 @@ async def test_hoechstens_200000_zeilen(leer):
         }
     )
     assert len(json.dumps(inhalt).encode()) < GRENZE
-    await _abgelehnt(umgebung, client, inhalt)
+    _grund(await _abgelehnt(umgebung, client, inhalt), "zu_viele")
 
 
 async def test_genau_200000_zeilen_werden_angenommen(leer):
@@ -834,6 +858,10 @@ EINSTELLUNG_ABGELEHNT = {
     },
     "unterarten_liste": {"schluessel": "auswahl_unterarten", "wert": ["a"]},
     "kategorien_dict": {"schluessel": "auswahl_kategorien", "wert": {"a": 1}},
+    "checkheft_einnahme": {
+        "schluessel": "auswahl_checkheft",
+        "wert": {"einnahme": {"an": True, "ausnahmen": []}},
+    },
     "kategorien_unvollstaendig": {
         "schluessel": "auswahl_kategorien",
         "wert": [{"schluessel": "wartung", "name": None, "aktiv": True}],
@@ -873,6 +901,7 @@ async def test_n1_unbekannter_schluessel_wird_nicht_geschrieben(leer):
         ("auswahl_kraftstoffsorten", {"diesel": ["Diesel"]}),
         ("auswahl_kategorien", KATEGORIEN_VOLL),
         ("auswahl_unterarten", {"wartung": ["inspektion"]}),
+        ("auswahl_checkheft", VORGABE_CHECKHEFT),
         ("papierkorb_tage", 45),
         ("protokoll_monate", 12),
     ],

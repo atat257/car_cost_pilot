@@ -21,6 +21,7 @@ from .hilfen_ws import (
     FEHLENDE_ID,
     KATEGORIEN_VOLL,
     SCHLUESSEL_KATEGORIEN,
+    VORGABE_CHECKHEFT,
     Umgebung,
     anlegen,
     posten,
@@ -62,6 +63,7 @@ VORGABEN = {
         "cng": ["Erdgas (CNG)"],
     },
     "kategorien": KATEGORIEN_VOLL,
+    "checkheft": VORGABE_CHECKHEFT,
 }
 
 
@@ -925,3 +927,73 @@ async def test_a6_ohne_adblue_entsteht_kein_kostenposten(umgebung):
 
 async def test_hilfe_roh_ist_verfuegbar():
     assert callable(roh)
+
+
+# ------------------------------------------------- Checkheft-Auswahl (AP9, P11)
+def _auswahl(wartung: list[str]) -> dict:
+    return VORGABE_CHECKHEFT | {"wartung": {"an": True, "ausnahmen": wartung}}
+
+
+async def _ausnahmen(umgebung) -> list[str]:
+    antwort = await umgebung.ok("auswahllisten")
+    return antwort["checkheft"]["wartung"]["ausnahmen"]
+
+
+async def _checkheft_speichern(umgebung, werte: dict) -> None:
+    await umgebung.ok("auswahlliste_speichern", liste="checkheft", werte=werte)
+
+
+async def _umbenennen_unterart(umgebung, alt: str, neu: str) -> dict:
+    return await umgebung.ws(
+        "admin",
+        "auswahlwert_umbenennen",
+        liste="unterarten",
+        gruppe="wartung",
+        alt=alt,
+        neu=neu,
+    )
+
+
+async def test_p11_speichern_weist_einnahmen_ab(umgebung):
+    vorher = await umgebung.dump()
+    fehler = await umgebung.fehler(
+        "auswahlliste_speichern",
+        liste="checkheft",
+        werte=VORGABE_CHECKHEFT | {"einnahme": {"an": True, "ausnahmen": []}},
+    )
+    _feld_genannt(fehler, "werte")
+    assert await umgebung.dump() == vorher
+
+
+async def test_p11_umbenennen_nimmt_die_ausnahme_mit(umgebung):
+    await _checkheft_speichern(umgebung, _auswahl(["AdBlue"]))
+    antwort = await _umbenennen_unterart(umgebung, "AdBlue", "Harnstoff")
+    assert antwort["success"], antwort
+    assert await _ausnahmen(umgebung) == ["Harnstoff"]
+
+
+async def test_p11_umbenennen_auf_eine_vorhandene_ausnahme(umgebung):
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="unterarten", werte={"wartung": ["A"]}
+    )
+    await _checkheft_speichern(umgebung, _auswahl(["A", "Frühere"]))
+    antwort = await _umbenennen_unterart(umgebung, "A", "Frühere")
+    assert antwort["success"], antwort
+    assert await _ausnahmen(umgebung) == ["Frühere"]
+
+
+async def test_p11_fehler_beim_umbenennen_verwirft_auch_die_ausnahme(umgebung):
+    await _checkheft_speichern(umgebung, _auswahl(["AdBlue"]))
+
+    def sperre(v):
+        v.execute(
+            "CREATE TRIGGER sperre BEFORE UPDATE ON einstellung "
+            "WHEN NEW.schluessel = 'auswahl_checkheft' "
+            "BEGIN SELECT RAISE(ABORT, 'gesperrt'); END"
+        )
+
+    await umgebung.db(sperre)
+    vorher = await umgebung.dump()
+    antwort = await _umbenennen_unterart(umgebung, "AdBlue", "Harnstoff")
+    assert not antwort["success"]
+    assert await umgebung.dump() == vorher

@@ -191,6 +191,7 @@ def test_einstellungen_fuer_erfassen_nur_auswahllisten(name):
             "migration_angehalten",
             "auswahl_kraftstoffsorten",
             "auswahl_kategorien",
+            "auswahl_checkheft",
             "sync_stand",
             "Auswahl_tags",
             "auswahl_tags_x",
@@ -202,6 +203,7 @@ def test_einstellungen_fuer_erfassen_nur_auswahllisten(name):
         "auswahl_unterarten",
         "auswahl_kraftstoffsorten",
         "auswahl_kategorien",
+        "auswahl_checkheft",
     ]
 
 
@@ -280,12 +282,28 @@ def test_listenfilter_leere_liste():
 
 
 # --------------------------------------------------------------- Checkheft
-def _checkheft_ohne_kosten(zeile: dict) -> dict:
-    soll = {k: v for k, v in zeile.items() if k != "betrag_cent"}
-    if zeile.get("positionen") is not None:
-        soll["positionen"] = [
-            {"bezeichnung": pos["bezeichnung"]} for pos in zeile["positionen"]
-        ]
+# AP09 A3: feste Feldliste; Beträge nur mit Finanzdetails
+CHECKHEFT_FELDER = (
+    "id",
+    "datum",
+    "km",
+    "unterart",
+    "bezeichnung",
+    "durchgefuehrt_von",
+    "material",
+    "bemerkung",
+)
+
+
+def _checkheft_soll(zeile: dict, betraege: bool) -> dict:
+    soll = {feld: zeile.get(feld) for feld in CHECKHEFT_FELDER}
+    soll["positionen"] = [
+        {"bezeichnung": pos.get("bezeichnung"), "material": pos.get("material")}
+        | ({"betrag_cent": pos.get("betrag_cent")} if betraege else {})
+        for pos in zeile.get("positionen") or []
+    ]
+    if betraege:
+        soll["betrag_cent"] = zeile.get("betrag_cent")
     return soll
 
 
@@ -300,15 +318,21 @@ CHECKHEFT = {
 }
 
 
+def _checkheft_zeile(erstellt_von) -> dict:
+    zeile = datensatz("kostenposten", erstellt_von=erstellt_von)
+    zeile["positionen"] = [
+        {"bezeichnung": "Motoröl", "material": "5W-30", "betrag_cent": 5000},
+        {"bezeichnung": "Filter", "betrag_cent": 2000},
+    ]
+    return zeile
+
+
 @pytest.mark.parametrize("name", PROFIL_NAMEN)
 @pytest.mark.parametrize("erstellt_von", [FREMD_ID, None, "eigen"])
 @pytest.mark.parametrize("mit_positionen", [True, False])
-def test_checkheft_je_profil(name, erstellt_von, mit_positionen):
+def test_p2_checkheft_je_profil(name, erstellt_von, mit_positionen):
     p = profil(name)
-    zeile = datensatz(
-        "kostenposten",
-        erstellt_von=p.benutzer_id if erstellt_von == "eigen" else erstellt_von,
-    )
+    zeile = _checkheft_zeile(p.benutzer_id if erstellt_von == "eigen" else erstellt_von)
     if not mit_positionen:
         zeile["positionen"] = None
     vorher = copy.deepcopy(zeile)
@@ -316,48 +340,64 @@ def test_checkheft_je_profil(name, erstellt_von, mit_positionen):
     regel = CHECKHEFT[name]
     if regel is None:
         assert ergebnis is None
-    elif regel == ALLES:
-        assert ergebnis == vorher
-        assert ergebnis is not zeile
     else:
-        assert ergebnis == _checkheft_ohne_kosten(vorher)
-        assert "betrag_cent" not in ergebnis
-        for position in ergebnis["positionen"] or []:
-            assert set(position) == {"bezeichnung"}
+        assert ergebnis == _checkheft_soll(vorher, regel == ALLES)
     # Eingabe einschließlich der verschachtelten Positionen unverändert
     assert zeile == vorher
 
 
-def test_checkheft_ohne_finanzdetails_keine_betraege_irgendwo():
-    p = profil("nur_erfassen")
-    zeile = datensatz("kostenposten", erstellt_von=FREMD_ID)
+@pytest.mark.parametrize("name", ["nur_erfassen", "nur_finanzdetails"])
+def test_p2_checkheft_fehlende_angaben_sind_leer(name):
+    p = profil(name)
+    zeile = {"id": "kp-1", "datum": "2025-02-01", "bezeichnung": "Werkstatt"}
     ergebnis = B.checkheft_filtern(p.benutzer, p.rechte, zeile)
-
-    def betraege(wert):
-        if isinstance(wert, dict):
-            for k, v in wert.items():
-                assert k != "betrag_cent"
-                betraege(v)
-        elif isinstance(wert, list):
-            for v in wert:
-                betraege(v)
-
-    betraege(ergebnis)
-    assert [pos["bezeichnung"] for pos in ergebnis["positionen"]] == [
-        "Motoröl",
-        "Filter",
-    ]
+    assert ergebnis == _checkheft_soll(zeile, name == "nur_finanzdetails")
+    assert ergebnis["km"] is None
+    assert ergebnis["positionen"] == []
 
 
-def test_checkheft_positionen_der_eingabe_bleiben():
+def test_p2_checkheft_ergebnis_ist_unabhaengig_von_der_eingabe():
     p = profil("nur_erfassen")
-    zeile = datensatz("kostenposten", erstellt_von=FREMD_ID)
-    positionen = zeile["positionen"]
-    erste = positionen[0]
+    zeile = _checkheft_zeile(FREMD_ID)
+    vorher = copy.deepcopy(zeile)
     ergebnis = B.checkheft_filtern(p.benutzer, p.rechte, zeile)
     ergebnis["positionen"][0]["bezeichnung"] = "geändert"
-    assert zeile["positionen"] is positionen
-    assert erste == {"bezeichnung": "Motoröl", "betrag_cent": 5000}
+    assert zeile == vorher
+
+
+# AP09 A6: `an` gilt für die ganze Kategorie, die Ausnahmen gelten umgekehrt
+AUSWAHL_CHECKHEFT = {
+    "versicherung": {"an": False, "ausnahmen": []},
+    "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
+    "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
+    "pflege": {"an": True, "ausnahmen": []},
+    "leasing_miete": {"an": False, "ausnahmen": []},
+    "dienstwagen": {"an": False, "ausnahmen": []},
+    "sonstiges": {"an": False, "ausnahmen": []},
+}
+
+
+@pytest.mark.parametrize(
+    ("kategorie", "unterart", "erwartet"),
+    [
+        ("wartung", "Inspektion", True),
+        ("wartung", "AdBlue", False),
+        ("wartung", None, True),
+        ("wartung", "Entfernte Unterart", True),
+        ("behoerde", "Hauptuntersuchung", True),
+        ("behoerde", "Kfz-Steuer", False),
+        ("behoerde", None, False),
+        ("behoerde", "Neue Unterart", False),
+        ("pflege", "Wäsche", True),
+        ("versicherung", "Haftpflicht", False),
+        ("versicherung", None, False),
+        ("einnahme", "Bonus", False),
+        ("einnahme_energie", None, False),
+    ],
+)
+def test_p11_im_checkheft(kategorie, unterart, erwartet):
+    posten = datensatz("kostenposten", kategorie=kategorie, unterart=unterart)
+    assert B.im_checkheft(posten, AUSWAHL_CHECKHEFT) is erwartet
 
 
 # ---------------------------------------------------------------- Kein Log
