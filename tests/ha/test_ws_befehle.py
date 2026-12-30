@@ -12,10 +12,12 @@ from custom_components.car_cost_pilot.kern.daten import papierkorb, zugriff
 from .hilfen_ha import kontext, roh
 from .hilfen_ws import (
     BESITZ,
+    ELEKTRO,
     FAHRZEUG,
     FEHLENDE_ID,
     Umgebung,
     anlegen,
+    ladung,
     posten,
     regel,
     tankung,
@@ -172,6 +174,64 @@ async def test_kalenderjahre(umgebung):
     assert erstes["von"] == "2025-01-10"
     assert erstes["bis"] == "2025-12-31"
     assert type(erstes["gesamt_cent"]) is int
+
+
+async def test_na_jahreswerte_ohne_wertverlust(umgebung):
+    neu = {"je_km_ohne_wertverlust", "je_monat_ohne_wertverlust"}
+    for befehl in ("kalenderjahre", "besitzjahre"):
+        for profil, sichtbar in (
+            ("admin", True),
+            ("finanz", True),
+            ("erfassen", False),
+        ):
+            antwort = await umgebung.ok(befehl, profil, fahrzeug_id=umgebung.ids["a"])
+            for jahr in antwort["eintraege"]:
+                assert neu & set(jahr) == (neu if sichtbar else set()), (befehl, profil)
+
+
+async def test_p7_km_verlauf(umgebung):
+    werte = ELEKTRO | {"antrieb": "phev", "kraftstoffart": "benzin"}
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz})
+
+    def fuellen(v):
+        admin = umgebung.benutzer["admin"].id
+        anlegen(v, "tankung", tankung(fz, "2024-12-01", 9000), admin)
+        anlegen(v, "tankung", tankung(fz, "2025-02-01", 10500), admin)
+        werte = ladung(fz, "2025-02-01", 10550, herkunft="manuell")
+        anlegen(v, "ladung", werte, admin)
+        anlegen(v, "kostenposten", posten(fz, "2025-03-01"), admin)
+        anlegen(v, "kostenposten", posten(fz, "2025-04-01", km=11000), admin)
+        anlegen(v, "tankung", tankung(fz, "2099-01-01", 99000), admin)
+
+    await umgebung.db(fuellen)
+    soll = [
+        {"datum": "2025-01-10", "km": 10000},
+        {"datum": "2025-02-01", "km": 10550},
+        {"datum": "2025-04-01", "km": 11000},
+    ]
+    for profil in ("admin", "erfassen", "finanz", "beide"):
+        antwort = await umgebung.ok("km_verlauf", profil, fahrzeug_id=fz)
+        assert antwort == {"eintraege": soll}, profil
+    await umgebung.erwarte("not_found", "km_verlauf", fahrzeug_id=FEHLENDE_ID)
+
+
+async def test_p11_besitzjahre_wie_kalenderjahre(umgebung):
+    fz = umgebung.ids["a"]
+    for profil in ("admin", "erfassen", "finanz", "beide"):
+        jahre = (await umgebung.ok("besitzjahre", profil, fahrzeug_id=fz))["eintraege"]
+        kalender = (await umgebung.ok("kalenderjahre", profil, fahrzeug_id=fz))[
+            "eintraege"
+        ]
+        assert [j["jahr"] for j in jahre] == list(range(1, len(jahre) + 1)), profil
+        assert jahre[0]["von"] == "2025-01-10", profil
+        assert jahre[0]["bis"] == "2026-01-09", profil
+        assert set(jahre[0]) == set(kalender[0]), profil
+        if profil == "admin":
+            assert sum(j["gesamt_cent"] for j in jahre) == sum(
+                k["gesamt_cent"] for k in kalender
+            )
+    await umgebung.erwarte("not_found", "besitzjahre", fahrzeug_id=FEHLENDE_ID)
 
 
 @pytest.mark.parametrize("befehl", ["kennzahlen", "tankungsliste", "kalenderjahre"])

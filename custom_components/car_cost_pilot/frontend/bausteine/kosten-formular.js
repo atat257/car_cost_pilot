@@ -10,7 +10,7 @@ import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from
 import "./auswahlfeld.js";
 import { fahrzeugwahl, istInaktiv } from "./wahl.js";
 import { MIT_ZEITRAUM, regelPruefen, regelfelder } from "./regelfelder.js";
-import { kmMeldung } from "./kilometer.js";
+import { kmFrage, kmMeldung, kmRahmen, kmSprung } from "./kilometer.js";
 
 export const KATEGORIEN = [
   "behoerde",
@@ -72,6 +72,7 @@ export class KostenFormular extends LitElement {
     _fehler: { state: true },
     _offen: { state: true },
     _laeuft: { state: true },
+    _rueckfrage: { state: true },
     _meldung: { state: true },
     _info: { state: true },
   };
@@ -487,6 +488,7 @@ export class KostenFormular extends LitElement {
         await this._fokusAufFehler();
         return;
       }
+      if (!wiederholen && (await this._fragtNach(werte))) return;
       if (wiederholen) {
         const { gebucht } = this.eintrag
           ? await this.api.kostenpostenSpeichern(this._unterschied(werte), this.eintrag.id, regel)
@@ -531,14 +533,41 @@ export class KostenFormular extends LitElement {
     (ziel?.shadowRoot?.querySelector("input") ?? ziel)?.focus();
   }
 
-  async _kmAblehnung() {
+  _kmAnfrage() {
     const w = this._w;
-    const anfrage = {
+    return {
       fahrzeug_id: w.fid,
       zeit: w.datum,
       ...(this.eintrag && { tabelle: "kostenposten", eintrag_id: this.eintrag.id }),
     };
-    this._fehler = { km: await kmMeldung(this.api, anfrage, kilometer(w.km.trim()), this.sprache) };
+  }
+
+  /** Fragt vor dem Speichern nach, wenn ein neuer oder geänderter Kilometerstand einen Sprung bedeutet. */
+  async _fragtNach({ km }) {
+    const w = this._w;
+    this._rahmen = null;
+    this._rueckfrage = null;
+    const neu = !this.eintrag || km !== this.eintrag.km || w.datum !== this.eintrag.datum;
+    if (km == null || !neu || km === this._trotz) return false;
+    this._rahmen = await kmRahmen(this.api, this._kmAnfrage());
+    const satz = kmSprung(this._rahmen, km, w.datum, this.sprache);
+    if (satz) this._rueckfrage = { satz, stand: `${w.km}|${w.datum}`, km };
+    return !!satz;
+  }
+
+  _frageHtml() {
+    const f = this._rueckfrage;
+    if (!f || f.stand !== `${this._w.km}|${this._w.datum}`) return nothing;
+    const trotzdem = () => {
+      this._trotz = f.km;
+      this._speichern();
+    };
+    return kmFrage(f.satz, this.sprache, trotzdem, () => (this._rueckfrage = null));
+  }
+
+  async _kmAblehnung() {
+    const km = kilometer(this._w.km.trim());
+    this._fehler = { km: await kmMeldung(this.api, this._kmAnfrage(), km, this.sprache, this._rahmen) };
     await this._fokusAufFehler();
   }
 
@@ -629,7 +658,7 @@ export class KostenFormular extends LitElement {
     for (const p of w.pos) summe += vorzeichenCent(p.betrag) ?? 0;
 
     const kmFeld = () =>
-      eingabefeld({
+      html`${eingabefeld({
         id: "km",
         label: t.kilometerstand,
         wert: w.km,
@@ -638,7 +667,7 @@ export class KostenFormular extends LitElement {
         einheit: "km",
         fehler: fehlertext("km"),
         bei: (v) => this._setze("km", v),
-      });
+      })}${this._frageHtml()}`;
     const mitSchalter = this._mitSchalter(w);
     const zeitraum = () => html`<div class="zeile">${eingabefeld({
         id: "leistung_von",

@@ -757,6 +757,42 @@ describe("Energie mit Ladevorgängen", () => {
     liste([], { fahrzeuge: [elektro()], antworten: { ...antwortenLaden(ladungen, werte), ...antworten }, ...extra });
   const eine = () => [tankung(1, { zeitpunkt: tagN(1), kraftstoffsorte: "SORTE-TANK" })];
 
+  it("test_p6_Ladung eines Ladestopps: „–“ mit „zusammen mit der nächsten Ladung“", async () => {
+    const SATZ = "zusammen mit der nächsten Ladung";
+    const { el } = await nurStrom([ladung(2), ladung(1)], { werte: { l1: { ausgeschlossen: "ladestopp" }, l2: { kwh_100km: 18.4 } } });
+    const merkmal = (a) => suche(el, `[${a}]`).map((e) => e.getAttribute(a));
+    expect(merkmal("title").some((t) => t.includes(SATZ))).toBe(true);
+    expect([text(el), ...merkmal("aria-label")].join(" ")).toContain(SATZ);
+    expect(text(el)).toContain("–");
+    expect(text(el)).not.toContain("ladestopp");
+  });
+
+  it("test_p6_Eintrag einer Ladung im Ladestopp: Verbrauch „– (zusammen mit der nächsten Ladung)“", async () => {
+    const { el } = await nurStrom([ladung(1)], { werte: { l1: { ausgeschlossen: "ladestopp" } } });
+    await oeffneEintrag(el);
+    const dialog = suche(el, "ccp-dialog").at(-1);
+    expect(text(dialog).replace(/\s+/g, " ")).toContain("– (zusammen mit der nächsten Ladung)");
+    expect(text(dialog)).not.toContain("ladestopp");
+  });
+
+  it("test_p5_Eintrag eines inaktiven Fahrzeugs öffnen, bearbeiten und speichern", async () => {
+    const alt = benziner(2, {}, { ende: "2025-01-01" });
+    const { el, aufrufe } = await liste([tankung(1, { fahrzeug_id: "f2", zeitpunkt: "2024-11-05T08:00:00+01:00" })], {
+      fahrzeuge: [benziner(1), alt],
+      antworten: { tankung_speichern: { id: "t1" } },
+    });
+    schalter(el, "Inaktive Fahrzeuge anzeigen").click();
+    await ruhe(8);
+    suche(el, "button[aria-pressed]").find((b) => b.textContent.includes("Testwagen 2")).click();
+    await ruhe(8);
+    await oeffneEintrag(el);
+    await klick(knopf(el, "Bearbeiten"));
+    setze(el, "Kommentar", "Nachtrag");
+    await klick(knopf(el, "Speichern"));
+    expect(aufrufeVon(aufrufe, "tankung_speichern")).toHaveLength(1);
+    expect(aufrufeVon(aufrufe, "tankung_speichern")[0]).toMatchObject({ werte: { kommentar: "Nachtrag" } });
+  });
+
   it("Plug-in-Hybrid: eine Liste nach Datum mit Art je Eintrag, Filter und kein Hinweis zu fehlenden Stromkosten", async () => {
     const { el } = await beide(eine(), [ladung(2), ladung(0, { kommentar: "früher", tags: ["Alt"] })]);
     const t = text(el);

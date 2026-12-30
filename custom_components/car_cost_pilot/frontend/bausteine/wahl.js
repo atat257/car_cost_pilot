@@ -1,6 +1,7 @@
 // Reine Vorlagenfunktionen für Auswahl: Umschaltgruppen und Chips. Die Stile liefert der Besitzer (auswahl).
 import { html, nothing } from "../vendor/lit/lit-all.min.js";
 import { heute as heutigerTag, zustand } from "../format.js";
+import { schalterfeld } from "../formular.js";
 import "./auswahlfeld.js";
 
 /** Inaktiv ist ein Fahrzeug, dessen Besitz bereits beendet ist; ein Ende in der Zukunft zählt als aktiv. */
@@ -29,10 +30,11 @@ export function umschaltgruppe({ eintraege, gewaehlt, bei, klasse = "", beschrif
 
 /** Fahrzeugwahl; bei `schmal` stellt das Stylesheet zwei Spalten ein (Klasse `fahrzeuge`). */
 export function fahrzeugwahl({ fahrzeuge, gewaehlt, bei, t, heute, sprache, kompakt = false }) {
+  const name = (f) => (istInaktiv(f, heute) ? `${f.name} ${t.inaktiv}` : f.name);
   // Viele oder lange Namen passen nicht in eine Umschaltgruppe.
   if (fahrzeuge.length >= 6 || fahrzeuge.reduce((n, f) => n + f.name.length, 0) > 60) {
     return html`<ccp-auswahlfeld .sprache=${sprache} .beschriftung=${t.fahrzeug} .wert=${gewaehlt} ?kompakt=${kompakt}
-      .eintraege=${fahrzeuge.map((f) => ({ schluessel: f.id, text: f.name }))}
+      .eintraege=${fahrzeuge.map((f) => ({ schluessel: f.id, text: name(f) }))}
       @ccp-geaendert=${(e) => {
         e.stopPropagation();
         bei(e.detail.wert);
@@ -40,9 +42,19 @@ export function fahrzeugwahl({ fahrzeuge, gewaehlt, bei, t, heute, sprache, komp
   }
   const eintraege = fahrzeuge.map((f) => ({
     wert: f.id,
-    text: istInaktiv(f, heute) ? `${f.name} ${t.inaktiv}` : f.name,
+    text: name(f),
   }));
   return umschaltgruppe({ eintraege, gewaehlt, bei, klasse: "fahrzeuge", beschriftung: t.fahrzeug });
+}
+
+/** Schalter „Inaktive Fahrzeuge anzeigen“ einer Ansicht; nur, wenn es inaktive gibt. */
+export function inaktivSchalter(ansicht, fahrzeuge) {
+  if (!fahrzeuge.some((f) => istInaktiv(f, ansicht.heute))) return nothing;
+  return schalterfeld({
+    label: ansicht.t.inaktive_anzeigen,
+    an: Boolean(ansicht.inaktivAnzeigen),
+    bei: (an) => ansicht.dispatchEvent(new CustomEvent("ccp-inaktive-schalten", { detail: { an }, bubbles: true, composed: true })),
+  });
 }
 
 /** Chips mit Mehrfachauswahl; `bei(wert)` schaltet einen Eintrag um. */

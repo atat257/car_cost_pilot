@@ -27,6 +27,19 @@ export function teilung(min, max) {
   return Array.from({ length: letzte - erste + 1 }, (_, i) => Number(((erste + i) * schritt).toPrecision(12)));
 }
 
+/** Achse um die Nulllinie: Stufen 1, 2, 5, höchstens 6 und mindestens 4 Marken, 0 ist eine davon. */
+function teilungUmNull(min, max) {
+  // Gleiche Grenzen heißt hier: alle Werte sind 0.
+  const [von, bis] = min === max ? [-1, 1] : [min, max];
+  const stufe = 10 ** Math.floor(Math.log10((bis - von) / 5));
+  const grenzen = (s) => [Math.floor(von / s + 1e-9), Math.ceil(bis / s - 1e-9)];
+  const schritt = [1, 2, 5, 10, 20].map((f) => f * stufe).find((s) => grenzen(s)[1] - grenzen(s)[0] <= 5);
+  let [erste, letzte] = grenzen(schritt);
+  // Nach dem Sprung von 2 auf 5 können es nur 3 Marken sein.
+  if (letzte - erste < 3) letzte += 1;
+  return Array.from({ length: letzte - erste + 1 }, (_, i) => Number(((erste + i) * schritt).toPrecision(12)));
+}
+
 /** Nachkommastellen, die der Abstand der Marken braucht. */
 function stellenFuer(marken) {
   const schritt = marken[1] - marken[0];
@@ -36,11 +49,14 @@ function stellenFuer(marken) {
 /**
  * Werteachse: Marken in schönen Schritten. Säulen beginnen bei 0; Linien beziehen 0 nur ein, wenn das
  * Minimum höchstens 40 % des Maximums beträgt, sonst enger Ausschnitt mit 8 % Rand (konstant: ± 5 %).
+ * `art` "nulllinie": Abweichungen um 0, siehe `teilungUmNull`.
  */
 export function werteachse(min, max, hoehe, art) {
   const mitNull = art === "saeulen" || 5 * min <= 2 * max;
   const rand = max > min ? 0.08 * (max - min) : 0.05 * Math.abs(max);
-  const marken = mitNull ? teilung(Math.min(0, min), Math.max(0, max)) : teilung(min - rand, max + rand);
+  let marken;
+  if (art === "nulllinie") marken = teilungUmNull(Math.min(0, min), Math.max(0, max));
+  else marken = mitNull ? teilung(Math.min(0, min), Math.max(0, max)) : teilung(min - rand, max + rand);
   return { marken, stellen: stellenFuer(marken) };
 }
 
@@ -121,15 +137,27 @@ export function zeitachse(von, bis, breite, sprache = aktiveSprache()) {
   });
 }
 
+/** Zahl der Achse, des Kästchens und der Tabelle; mit `konfig.vorzeichen` stets mit + oder −. */
+function anzeige(k, w, stellen, sprache) {
+  if (!k.vorzeichen) return dezimal(w, stellen, stellen, sprache);
+  const zahl = dezimal(Math.abs(w), stellen, stellen, sprache);
+  if (Number(Math.abs(w).toFixed(stellen)) === 0) return zahl;
+  return `${w < 0 ? "−" : "+"}${zahl}`;
+}
+
+/** Summe eines Säulenpunkts: die vorgegebene, sonst die der Werte. */
+const punktsumme = (p) => p.gesamt ?? p.werte.reduce((s, w) => s + w, 0);
+
 function gemeinsam(k, breite, lo, hi, sprache, art) {
-  const { marken, stellen: s } = werteachse(lo, hi, HOEHE, art);
+  // `konfig.nulllinie`: 0 liegt immer im Bereich.
+  const { marken, stellen: s } = werteachse(lo, hi, HOEHE, k.nulllinie ? "nulllinie" : art);
   const unten = marken[0];
   const oben = marken.at(-1);
   const innenH = HOEHE - OBEN - UNTEN;
   const y = (w) => OBEN + (1 - (w - unten) / (oben - unten)) * innenH;
   const gitter = marken.map(
-    (m) => svg`<line class="gitter" x1=${LINKS} x2=${breite - RECHTS} y1=${y(m)} y2=${y(m)}></line>
-      <text x=${LINKS - 6} y=${y(m) + 4} text-anchor="end">${dezimal(m, s, s, sprache)}</text>`,
+    (m) => svg`<line class=${k.nulllinie && m === 0 ? "gitter nulllinie" : "gitter"} x1=${LINKS} x2=${breite - RECHTS} y1=${y(m)} y2=${y(m)}></line>
+      <text x=${LINKS - 6} y=${y(m) + 4} text-anchor="end">${anzeige(k, m, s, sprache)}</text>`,
   );
   return { y, gitter, innenB: breite - LINKS - RECHTS };
 }
@@ -192,18 +220,23 @@ const ARTEN = {
     x: (k, i, breite) => LINKS + ((breite - LINKS - RECHTS) * (i + 0.5)) / k.punkte.length,
     zeichne(k, breite, cursor, sprache) {
       const n = k.punkte.length;
-      const summen = k.punkte.map((p) => p.werte.reduce((s, w) => s + Math.max(0, w), 0));
+      const summen = k.punkte.map((p) => p.werte.reduce((s, w, j) => (k.reihen[j].nurText ? s : s + Math.max(0, w)), 0));
       const { y, gitter, innenB } = gemeinsam(k, breite, 0, Math.max(...summen), sprache, "saeulen");
       const dicke = (innenB / n) * 0.6;
+      // Alle Jahre ohne Rollen: erst zweistellig, dann nur jede zweite oder dritte Marke, die letzte immer.
+      const platz = innenB / n;
+      const jede = Math.ceil(18 / platz);
+      const marke = (p, i) => ((n - 1 - i) % jede !== 0 ? "" : platz < 34 ? p.text.slice(-2) : p.text);
       const saeulen = k.punkte.map((p, i) => {
         let unten = 0;
         const teile = p.werte.map((w, j) => {
+          if (k.reihen[j].nurText) return "";
           const von = unten;
           unten += Math.max(0, w);
           return svg`<rect x=${this.x(k, i, breite) - dicke / 2} y=${y(unten)} width=${dicke} height=${y(von) - y(unten)}
             style="fill:var(${k.reihen[j].farbe})"></rect>`;
         });
-        return svg`${teile}<text x=${this.x(k, i, breite)} y=${HOEHE - 6} text-anchor="middle">${p.text}</text>`;
+        return svg`${teile}<text x=${this.x(k, i, breite)} y=${HOEHE - 6} text-anchor="middle">${marke(p, i)}</text>`;
       });
       return svg`${gitter}${saeulen}
         ${cursor >= 0 ? svg`<line class="zeiger" x1=${this.x(k, cursor, breite)} x2=${this.x(k, cursor, breite)} y1=${OBEN} y2=${HOEHE - UNTEN}></line>` : ""}`;
@@ -268,6 +301,16 @@ export class Diagramm extends LitElement {
         justify-content: flex-end;
         flex-wrap: wrap;
       }
+      .nulllinie {
+        stroke: var(--ccp-leise);
+        stroke-width: 1.5;
+      }
+      .tipp .gesamt {
+        margin: 4px 0 0;
+        border-top: 1px solid var(--ccp-rand);
+        margin-top: 4px;
+        padding-top: 4px;
+      }
       .diagramm svg:focus-visible {
         outline: 2px solid var(--ccp-akzent);
         outline-offset: 2px;
@@ -287,6 +330,15 @@ export class Diagramm extends LitElement {
 
   willUpdate(geaendert) {
     if (geaendert.has("konfig")) this._cursor = -1;
+  }
+
+  async updated(geaendert) {
+    if (!geaendert.has("_tabelle") || !this._tabelle) return;
+    const dialog = this.renderRoot.querySelector("ccp-dialog");
+    await dialog.updateComplete;
+    // Beim Öffnen stehen die neuesten Jahre im Blick.
+    const rollt = dialog.querySelector("[data-rollt]");
+    if (rollt) rollt.scrollLeft = rollt.scrollWidth;
   }
 
   get _breite() {
@@ -318,7 +370,7 @@ export class Diagramm extends LitElement {
 
   _wert(w) {
     const s = this.konfig.stellen;
-    return `${dezimal(w, s, s, this.sprache)} ${this.konfig.einheit}`;
+    return `${anzeige(this.konfig, w, s, this.sprache)} ${this.konfig.einheit}`;
   }
 
   _beschriftung() {
@@ -328,12 +380,17 @@ export class Diagramm extends LitElement {
     return `${k.titel}: ${werte} (${letzte.text}${letzte.marke ? `, ${letzte.quelle}` : ""})`;
   }
 
+  /** Reihen nur im Text (Einnahmen) mindern die Summe und tragen ein Minus. */
+  _reihenwert(r, w) {
+    return r.nurText && w > 0 ? `−${this._wert(w)}` : this._wert(w);
+  }
+
   /** Vorhandene Werte eines Punktes als [Reihenname, Anzeige]. */
   _reihenwerte(p) {
     return this.konfig.reihen
-      .map((r, j) => [r.name, p.werte[j]])
+      .map((r, j) => [r, p.werte[j]])
       .filter(([, w]) => w !== null)
-      .map(([name, w]) => [name, this._wert(w)]);
+      .map(([r, w]) => [r.name, this._reihenwert(r, w)]);
   }
 
   _kaestchen() {
@@ -343,8 +400,9 @@ export class Diagramm extends LitElement {
     return html`<div class="tipp" role="tooltip" style="left:clamp(0px, calc(${prozent}% - 70px), calc(100% - 160px)); top:0">
       <b>${p.text}</b>
       ${this._reihenwerte(p).map(([name, w]) => html`<div>${name}: ${w}</div>`)}
-      ${p.marke ? html`<div>${p.quelle}</div>` : ""}
-    </div>`;
+      ${p.marke ? html`<div>${p.quelle}</div>` : ""}${k.art === "saeulen"
+        ? html`<p class="gesamt"><b>${uebersetzer(this.sprache)("gesamt")}: ${this._wert(punktsumme(p))}</b></p>`
+        : ""}</div>`;
   }
 
   _tabellenDialog() {
@@ -385,8 +443,7 @@ export class Diagramm extends LitElement {
   /** Säulen sind Jahre: Reihen in den Zeilen, Jahre in den Spalten, unten die Summe. */
   _jahresTabelle(k, t) {
     const umbrechbar = (name) => name.split("/").map((teil, i, alle) => (i < alle.length - 1 ? html`${teil}/<wbr />` : teil));
-    const summe = (p) => p.werte.reduce((s, w) => s + w, 0);
-    return html`<div class="rollt" data-rollt>
+    return html`<div class="rollt" data-rollt tabindex="0" role="region" aria-label=${k.titel}>
       <table>
         <thead>
           <tr>
@@ -398,12 +455,12 @@ export class Diagramm extends LitElement {
           ${k.reihen.map(
             (r, i) => html`<tr>
               <td class="fest">${umbrechbar(r.name)}</td>
-              ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(p.werte[i]))}</td>`)}
+              ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._reihenwert(r, p.werte[i]))}</td>`)}
             </tr>`,
           )}
           <tr class="summe">
             <td class="fest">${t("gesamt")}</td>
-            ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(summe(p)))}</td>`)}
+            ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(punktsumme(p)))}</td>`)}
           </tr>
         </tbody>
       </table>
@@ -439,9 +496,9 @@ export class Diagramm extends LitElement {
       </div>
       ${k.punkte.length === 1 ? html`<p class="leise">${uebersetzer(this.sprache)("ein_messpunkt")}</p>` : ""}
       ${k.punkte.some((p) => p.marke) ? html`<p class="leise">◇ ${uebersetzer(this.sprache)("aus_fuellstand")}</p>` : ""}
-      ${k.reihen.length > 1
+      ${k.reihen.length > 1 || k.legende
         ? html`<div class="legende">
-            ${k.reihen.map((r) => html`<span><i class="punkt" style="background:var(${r.farbe})"></i>${r.name}</span>`)}
+            ${k.reihen.filter((r) => !r.nurText).map((r) => html`<span><i class="punkt" style="background:var(${r.farbe})"></i>${r.name}</span>`)}
           </div>`
         : ""}
       ${this._tabelle ? this._tabellenDialog() : ""}`;

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import secrets
+import unicodedata
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -16,10 +19,11 @@ from ..kern.daten import (
     export_import,
     papierkorb,
     protokoll,
+    pruefungen,
     zugriff,
 )
 from ..kern.daten.fehler import NICHT_VORHANDEN, NichtGefunden, UngueltigeDaten
-from ..laufzeit import Export, Laufzeit
+from ..laufzeit import Export, Laufzeit, Vorschau, vorschau_antwort
 from . import schema
 from .grundlagen import Anfrage, Befehl, VorschauUngueltig
 from .stammdaten import (
@@ -159,19 +163,45 @@ def _endgueltig_loeschen(a: Anfrage, daten: dict) -> dict:
 
 
 # ----------------------------------------------------------------------- Transfer
-def _export_erzeugen(a: Anfrage, daten: dict) -> bytes:
-    return export_import.exportieren(a.v, a.kontext.zeitpunkt)
+_UMLAUTE = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
+
+
+def _dateiteil(name: str) -> str:
+    """Name für den Dateinamen: nur a-z, 0-9 und Bindestrich, höchstens 40 Zeichen."""
+    klein = name.casefold().translate(_UMLAUTE)
+    zerlegt = unicodedata.normalize("NFKD", klein).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", zerlegt).strip("-")[:40].rstrip("-")
+
+
+def _export_erzeugen(a: Anfrage, daten: dict) -> tuple[bytes, str]:
+    """Inhalt und Kennung des Dateinamens (leer beim Export aller Daten)."""
+    auswahl = daten.get("fahrzeuge")
+    inhalt = export_import.exportieren(a.v, a.kontext.zeitpunkt, auswahl)
+    if auswahl is None:
+        return inhalt, ""
+    if len(auswahl) > 1:
+        return inhalt, f"{len(auswahl)}_fahrzeuge"
+    return inhalt, _dateiteil(zugriff.lesen(a.v, "fahrzeug", auswahl[0])["name"])
 
 
 def _export_ablegen(
-    hass: HomeAssistant, connection: Any, laufzeit: Laufzeit, daten: bytes
+    hass: HomeAssistant,
+    connection: Any,
+    laufzeit: Laufzeit,
+    erzeugt: tuple[bytes, str],
 ) -> dict:
     """Export unter Zufallsschlüssel ablegen und den signierten Pfad liefern."""
+    daten, name = erzeugt
     dauer = timedelta(seconds=EXPORT_GUELTIG_SEKUNDEN)
     export = Export(
         schluessel=secrets.token_urlsafe(32),
         daten=daten,
-        dateiname=f"{DOMAIN}_export_{dt_util.now().date().isoformat()}.json",
+        dateiname="_".join(
+            teil
+            for teil in (DOMAIN, "export", name, dt_util.now().date().isoformat())
+            if teil
+        )
+        + ".json",
         gueltig_bis=dt_util.utcnow() + dauer,
     )
     laufzeit.export = export
@@ -184,21 +214,54 @@ def _export_ablegen(
     return {"url": url, "gueltig_bis": export.gueltig_bis.isoformat()}
 
 
-def import_ausfuehren(a: Anfrage, daten: dict) -> dict:
-    """Die hochgeladene Datei desselben Benutzers in dieser Transaktion einspielen."""
+def _gemerkte_vorschau(a: Anfrage, daten: dict) -> Vorschau:
+    """Die eigene, noch nicht abgelaufene Vorschau zu dieser `import_id`."""
     vorschau = a.laufzeit.vorschau
     if (
         vorschau is None
         or vorschau.import_id != daten["import_id"]
         or vorschau.benutzer_id != a.benutzer.id
         or vorschau.gueltig_bis <= a.kontext.zeitpunkt
-        or not vorschau.gueltig
     ):
         raise VorschauUngueltig
+    return vorschau
+
+
+def import_ausfuehren(a: Anfrage, daten: dict) -> dict:
+    """Die hochgeladene Datei desselben Benutzers in dieser Transaktion einspielen."""
+    vorschau = _gemerkte_vorschau(a, daten)
+    if not vorschau.gueltig:
+        raise VorschauUngueltig
     kontext = zugriff.Kontext(a.benutzer.id, a.kontext.zeitpunkt, "import")
-    ergebnis = export_import.ausfuehren(a.v, vorschau.inhalt, kontext)
+    ergebnis = export_import.ausfuehren(
+        a.v,
+        vorschau.inhalt,
+        kontext,
+        a.zeitzone,
+        vorschau.ziele,
+        vorschau.gezeigt,
+    )
     a.laufzeit.vorschau = None
     return ergebnis
+
+
+def _import_ziele(a: Anfrage, daten: dict) -> dict:
+    """Vorschau mit den gewählten Zielfahrzeugen neu rechnen."""
+    vorschau = _gemerkte_vorschau(a, daten)
+    ziele = daten["ziele"]
+    if not all(isinstance(w, str) for w in (*ziele, *ziele.values())):
+        raise pruefungen.ungueltig("ziele")
+    kontext = zugriff.Kontext(a.benutzer.id, a.kontext.zeitpunkt, "import")
+    bericht = export_import.vorschau(a.v, vorschau.inhalt, kontext, a.zeitzone, ziele)
+    neu = replace(
+        vorschau,
+        import_id=secrets.token_urlsafe(16),
+        gueltig=bericht["gueltig"],
+        ziele=ziele,
+        gezeigt=export_import.zielfahrzeuge(bericht),
+    )
+    a.laufzeit.vorschau = neu
+    return vorschau_antwort(neu, bericht)
 
 
 BEFEHLE = {
@@ -235,9 +298,10 @@ BEFEHLE = {
     ),
     "export_vorbereiten": Befehl(
         "export_import",
-        schema.LEER,
+        schema.EXPORT,
         _export_erzeugen,
         nachbereiten=_export_ablegen,
     ),
     "import_ausfuehren": Befehl("export_import", schema.IMPORT, import_ausfuehren),
+    "import_ziele": Befehl("export_import", schema.IMPORT_ZIELE, _import_ziele),
 }

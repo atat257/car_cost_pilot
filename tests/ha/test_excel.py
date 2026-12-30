@@ -20,10 +20,14 @@ from openpyxl.workbook.workbook import Workbook
 
 from .hilfen_demo import besitzbeginn, demo_fixture  # noqa: F401  (Fixture `demo`)
 from .hilfen_ws import (
+    BESITZ,
+    ELEKTRO,
     FAHRZEUG,
     FEHLENDE_ID,
     anlegen,
     excel_texte,
+    ladung,
+    posten,
     tankung,
     umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
 )
@@ -123,7 +127,7 @@ async def test_p3_musterkombi_feste_werte(demo, hass_client):
     blatt = _mappe(await _bericht(umgebung, client, fahrzeuge["Musterkombi"]))
     uebersicht = blatt.worksheets[0]
     assert _zeile_mit(uebersicht, 990.00, 967.64), "Versicherung"
-    for wert in (3235.40, 5159.48, 10775.52, 37.733375, 5616.04, 63557):
+    for wert in (3235.40, 5145.61, 10761.65, 37.684806, 5616.04, 63557):
         assert _zeile_mit(uebersicht, wert), wert
 
 
@@ -420,3 +424,138 @@ async def test_p4_datei_entsteht_ausserhalb_von_schleife_und_datenbank(
     datenbank = await umgebung.db(lambda v: threading.current_thread())
     assert len(threads) == 1
     assert threads[0] not in (threading.current_thread(), datenbank)
+
+
+# ------------------------------------------------------------------ Spalte Hinweis
+HINWEISE = ("vor_uebernahme", "noch_nicht")
+
+
+async def _hybrid(umgebung, **besitz) -> str:
+    werte = ELEKTRO | {"antrieb": "phev", "kraftstoffart": "benzin"}
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz} | besitz)
+    return fz
+
+
+def _hinweis_je_betrag(blatt, betraege) -> dict:
+    """Betrag in Cent -> Hinweis seiner Zeile (None ohne Hinweis)."""
+    ergebnis = {}
+    for cent in betraege:
+        (zeile,) = [z for z in _datenzeilen(blatt) if _enthaelt(z, cent / 100)]
+        texte = [c.value for c in zeile if c.value in HINWEISE]
+        ergebnis[cent] = texte[0] if texte else None
+    return ergebnis
+
+
+def _hat_spalte_hinweis(blatt) -> bool:
+    return any(c.value == "hinweis" for z in _zeilen(blatt) for c in z)
+
+
+async def test_p2_spalte_hinweis_vor_uebernahme_und_noch_nicht(umgebung, hass_client):
+    await umgebung.hass.config.async_set_time_zone("Europe/Berlin")
+    client = await hass_client(umgebung.token["admin"])
+    heute = dt_util.now().date()
+    beginn = heute - timedelta(days=100)
+    davor = (beginn - timedelta(days=30)).isoformat()
+    morgen = (heute + timedelta(days=1)).isoformat()
+    beginn_s, heute_s = beginn.isoformat(), heute.isoformat()
+    # 23:30 UTC am Vortag ist in Berlin bereits der Tag der Übernahme.
+    nachts = f"{(beginn - timedelta(days=1)).isoformat()}T23:30:00+00:00"
+    fz = await _hybrid(umgebung, beginn=beginn_s)
+    soll = {
+        "kosten": {
+            1111: "vor_uebernahme",
+            2222: None,
+            4444: None,
+            8888: "noch_nicht",
+        },
+        "tankungen": {
+            1212: "vor_uebernahme",
+            2424: None,
+            4848: None,
+            9696: "noch_nicht",
+        },
+        "ladungen": {1313: "vor_uebernahme", 2626: None, 5252: "noch_nicht"},
+    }
+
+    def fuellen(v):
+        admin = umgebung.benutzer["admin"].id
+        # Bewusst nicht in zeitlicher Reihenfolge angelegt.
+        for tag, betrag in (
+            (morgen, 8888),
+            (davor, 1111),
+            (heute_s, 4444),
+            (beginn_s, 2222),
+        ):
+            werte = posten(fz, tag, betrag_cent=betrag)
+            anlegen(v, "kostenposten", werte, admin)
+        for tag, km, betrag, mehr in (
+            (morgen, 103000, 9696, {}),
+            (davor, 9000, 1212, {}),
+            (heute_s, 102000, 4848, {}),
+            (beginn_s, 10100, 2424, {"zeitpunkt": nachts}),
+        ):
+            werte = tankung(fz, tag, km, betrag_cent=betrag, **mehr)
+            anlegen(v, "tankung", werte, admin)
+        for tag, km, betrag in (
+            (morgen, 103100, 5252),
+            (davor, 9100, 1313),
+            (heute_s, 102100, 2626),
+        ):
+            werte = ladung(fz, tag, km, betrag_cent=betrag, herkunft="manuell")
+            anlegen(v, "ladung", werte, admin)
+
+    await umgebung.db(fuellen)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    blaetter = _blaetter(mappe, await _belege(umgebung, fz))
+    kennzahlen = await umgebung.ok("kennzahlen", fahrzeug_id=fz)
+    kategorien = kennzahlen["kosten"]["kategorien"]
+
+    for name, kategorie in (
+        ("kosten", "wartung"),
+        ("tankungen", "tanken"),
+        ("ladungen", "laden"),
+    ):
+        blatt = blaetter[name]
+        assert _hat_spalte_hinweis(blatt), name
+        ist = _hinweis_je_betrag(blatt, soll[name])
+        assert ist == soll[name], name
+        ohne = sum(cent for cent, hinweis in ist.items() if hinweis is None)
+        assert ohne == kategorien[kategorie]["gezahlt_cent"], name
+    for name in ("tankungen", "ladungen"):
+        zeiten = [
+            next(c.value for c in z if isinstance(c.value, datetime))
+            for z in _datenzeilen(blaetter[name])
+        ]
+        assert zeiten == sorted(zeiten), name
+
+
+async def test_p2_ohne_hinweise_keine_spalte(umgebung, hass_client):
+    """Erstattung nach Ende des Besitzes ist weder vorher noch zukünftig."""
+    client = await hass_client(umgebung.token["admin"])
+    heute = dt_util.now().date()
+    ende = heute - timedelta(days=50)
+    fz = await _hybrid(
+        umgebung,
+        beginn=(heute - timedelta(days=200)).isoformat(),
+        ende=ende.isoformat(),
+    )
+
+    def fuellen(v):
+        admin = umgebung.benutzer["admin"].id
+        tag = (ende - timedelta(days=10)).isoformat()
+        anlegen(v, "kostenposten", posten(fz, tag), admin)
+        erstattung = posten(
+            fz,
+            (heute - timedelta(days=10)).isoformat(),
+            kategorie="einnahme",
+            betrag_cent=3333,
+        )
+        anlegen(v, "kostenposten", erstattung, admin)
+        anlegen(v, "tankung", tankung(fz, tag, 12000), admin)
+
+    await umgebung.db(fuellen)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    for blatt in mappe.worksheets:
+        assert not _hat_spalte_hinweis(blatt), blatt.title
+        assert not any(c.value in HINWEISE for z in _zeilen(blatt) for c in z)

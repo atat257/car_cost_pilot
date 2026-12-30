@@ -32,7 +32,7 @@ export class Kostenband extends LitElement {
     gefahren: { attribute: false },
     besitzart: {},
     hinweise: { attribute: false },
-    _mit: { state: true },
+    mit: { attribute: false },
     _jeKm: { state: true },
   };
 
@@ -46,7 +46,6 @@ export class Kostenband extends LitElement {
       .kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
       h2 { margin: 0; font-size: 14px; }
       .steuerung { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-      .wertverlustwahl { margin-top: 8px; }
       .gross { margin: 12px 0 0; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
       .gross small { font-size: 14px; font-weight: 400; color: var(--ccp-leise); }
       ul { list-style: none; margin: 0; padding: 0; }
@@ -62,7 +61,7 @@ export class Kostenband extends LitElement {
 
   constructor() {
     super();
-    this._mit = true;
+    this.mit = true;
     this._jeKm = true;
   }
 
@@ -88,7 +87,7 @@ export class Kostenband extends LitElement {
   render() {
     const t = texte(this.sprache);
     const kauf = this.besitzart === "kauf";
-    const mit = kauf && this._mit;
+    const mit = kauf && this.mit;
     const k = this.kosten;
     const je = mit ? k.je_km.gesamt : k.je_km.gesamt_ohne_wertverlust;
     const summe = mit || !kauf ? k.gesamt_cent : k.gesamt_ohne_wertverlust_cent;
@@ -108,14 +107,6 @@ export class Kostenband extends LitElement {
           })}
         </div>
       </div>
-      ${kauf
-        ? html`<div class="wertverlustwahl">${umschaltgruppe({
-            eintraege: [{ wert: "mit", text: t.mit_wertverlust }, { wert: "ohne", text: t.ohne_wertverlust }],
-            gewaehlt: mit ? "mit" : "ohne",
-            bei: (w) => (this._mit = w === "mit"),
-            beschriftung: t.kat_wertverlust,
-          })}</div>`
-        : nothing}
       <p class="gross">${!this._jeKm ? gesamt : je == null ? t.keine_kosten_je_km : html`${gesamt} <small>${t.cent_je_km}</small>`}</p>
       <ul>
         ${ausgaben.map((z) => this._zeile(z, anteil(z.cent), balken[0]?.cent))}

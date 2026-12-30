@@ -21,22 +21,10 @@ from homeassistant.util import dt as dt_util
 from ..const import DOMAIN, EXPORT_GUELTIG_SEKUNDEN
 from ..kern.daten import berechtigung, excel_bericht, zugriff
 from ..kern.rechnen import kennzahlen
-from ..kern.rechnen.eingabe import fahrzeugdaten_aus_zeilen
-from ..kern.rechnen.typen import Fahrzeugdaten
 from ..laufzeit import Export, Laufzeit
 from . import schema
+from .fahrzeugdaten import fahrzeugdaten
 from .grundlagen import Anfrage, Befehl, als_json
-
-
-def _fahrzeugdaten(a: Anfrage, fahrzeug_id: str) -> Fahrzeugdaten:
-    """`NichtGefunden`, wenn das Fahrzeug fehlt oder im Papierkorb liegt."""
-    fahrzeug = zugriff.lesen(a.v, "fahrzeug", fahrzeug_id)
-    zeilen = (
-        zugriff.auflisten(a.v, tabelle, fahrzeug_id)
-        for tabelle in ("besitz", "tankung", "kostenposten", "restwert")
-    )
-    ladungen = zugriff.auflisten(a.v, "ladung", fahrzeug_id)
-    return fahrzeugdaten_aus_zeilen(fahrzeug, *zeilen, a.zeitzone, ladungen)
 
 
 def _gespeichert(a: Anfrage, schluessel: tuple, berechnen: Callable[[], Any]) -> Any:
@@ -54,7 +42,7 @@ def _kennzahlen_von(a: Anfrage, fahrzeug_id: str) -> dict:
     return _gespeichert(
         a,
         (fahrzeug_id, a.heute),
-        lambda: asdict(kennzahlen.kennzahlen(_fahrzeugdaten(a, fahrzeug_id), a.heute)),
+        lambda: asdict(kennzahlen.kennzahlen(fahrzeugdaten(a, fahrzeug_id), a.heute)),
     )
 
 
@@ -65,7 +53,7 @@ def _verlauf(a: Anfrage, daten: dict) -> dict:
         ("verlauf", fahrzeug_id, a.heute),
         lambda: [
             asdict(punkt)
-            for punkt in kennzahlen.verlauf(_fahrzeugdaten(a, fahrzeug_id), a.heute)
+            for punkt in kennzahlen.verlauf(fahrzeugdaten(a, fahrzeug_id), a.heute)
         ],
     )
     return {"eintraege": _filtern(a, "verlauf", punkte)}
@@ -112,7 +100,7 @@ def _haushalt(a: Anfrage, daten: dict) -> dict:
     ids = _berechenbare(a)
     if "fahrzeuge" in daten:
         ids = [fahrzeug_id for fahrzeug_id in ids if fahrzeug_id in daten["fahrzeuge"]]
-    liste = [_fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in ids]
+    liste = [fahrzeugdaten(a, fahrzeug_id) for fahrzeug_id in ids]
     werte = kennzahlen.haushalt(liste, a.heute, *_grenzen(daten))
     return _filtern(a, "haushalt", als_json(asdict(werte)))
 
@@ -124,7 +112,7 @@ def _zeitraum(a: Anfrage, daten: dict) -> dict:
         for fahrzeug_id in _berechenbare(a)
         if (
             eintrag := kennzahlen.zeitraum(
-                _fahrzeugdaten(a, fahrzeug_id), a.heute, von, bis
+                fahrzeugdaten(a, fahrzeug_id), a.heute, von, bis
             )
         )
         is not None
@@ -133,21 +121,40 @@ def _zeitraum(a: Anfrage, daten: dict) -> dict:
 
 
 def _tankungsliste(a: Anfrage, daten: dict) -> dict:
-    zeilen = kennzahlen.tankungsliste(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
+    zeilen = kennzahlen.tankungsliste(fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
     werte = als_json([asdict(zeile) for zeile in zeilen])
     return {"eintraege": _filtern(a, "tankungsliste", werte)}
 
 
 def _ladungsliste(a: Anfrage, daten: dict) -> dict:
-    zeilen = kennzahlen.ladungsliste(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
+    zeilen = kennzahlen.ladungsliste(fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
     werte = als_json([asdict(zeile) for zeile in zeilen])
     return {"eintraege": _filtern(a, "ladungsliste", werte)}
 
 
+def _km_verlauf(a: Anfrage, daten: dict) -> dict:
+    fahrzeug_id = daten["fahrzeug_id"]
+    punkte = _gespeichert(
+        a,
+        ("km_verlauf", fahrzeug_id, a.heute),
+        lambda: [
+            asdict(punkt)
+            for punkt in kennzahlen.km_verlauf(fahrzeugdaten(a, fahrzeug_id), a.heute)
+        ],
+    )
+    return {"eintraege": _filtern(a, "km_verlauf", punkte)}
+
+
 def _kalenderjahre(a: Anfrage, daten: dict) -> dict:
-    jahre = kennzahlen.kalenderjahre(_fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
+    jahre = kennzahlen.kalenderjahre(fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
     werte = als_json([asdict(jahr) for jahr in jahre])
     return {"eintraege": _filtern(a, "kalenderjahre", werte)}
+
+
+def _besitzjahre(a: Anfrage, daten: dict) -> dict:
+    jahre = kennzahlen.besitzjahre(fahrzeugdaten(a, daten["fahrzeug_id"]), a.heute)
+    werte = als_json([asdict(jahr) for jahr in jahre])
+    return {"eintraege": _filtern(a, "besitzjahre", werte)}
 
 
 # ------------------------------------------------------------------- Excel-Bericht
@@ -238,4 +245,6 @@ BEFEHLE = {
     "kalenderjahre": Befehl(
         "kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _kalenderjahre
     ),
+    "besitzjahre": Befehl("kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _besitzjahre),
+    "km_verlauf": Befehl("kennzahlen_lesen", schema.FAHRZEUG_PFLICHT, _km_verlauf),
 }

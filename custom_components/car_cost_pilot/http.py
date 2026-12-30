@@ -26,7 +26,7 @@ from .befehle.grundlagen import (
 from .const import DOMAIN, IMPORT_MAX_BYTES, VORSCHAU_GUELTIG_MINUTEN
 from .kern.daten import berechtigung, export_import, zugriff
 from .kern.daten.fehler import UngueltigeDaten
-from .laufzeit import Laufzeit, Vorschau
+from .laufzeit import Laufzeit, Vorschau, vorschau_antwort
 
 _LOGGER = logging.getLogger(__name__)
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -62,7 +62,7 @@ async def _vorschau(
     def auftrag(v: Any) -> dict:
         rechte = berechtigung.rechte_laden(v, benutzer)
         berechtigung.pruefen(rechte, "export_import")
-        return export_import.vorschau(v, inhalt, kontext)
+        return export_import.vorschau(v, inhalt, kontext, dt_util.now().tzinfo)
 
     bericht = await im_auftrag(laufzeit, auftrag)
     vorschau = Vorschau(
@@ -70,14 +70,11 @@ async def _vorschau(
         benutzer_id=benutzer.id,
         inhalt=inhalt,
         gueltig=bericht["gueltig"],
+        gezeigt=export_import.zielfahrzeuge(bericht),
         gueltig_bis=jetzt + timedelta(minutes=VORSCHAU_GUELTIG_MINUTEN),
     )
     laufzeit.vorschau = vorschau
-    return {
-        "import_id": vorschau.import_id,
-        "gueltig_bis": vorschau.gueltig_bis.isoformat(),
-        "pruefbericht": bericht,
-    }
+    return vorschau_antwort(vorschau, bericht)
 
 
 class ImportAnsicht(HomeAssistantView):

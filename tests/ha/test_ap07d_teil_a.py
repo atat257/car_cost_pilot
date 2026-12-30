@@ -57,6 +57,59 @@ def _kategorienbloecke(wert):
             yield from _kategorienbloecke(v)
 
 
+# AP10 A14: Mit drei Schätzungen gilt nach dem 31.10.2026 der Verlust seit dem
+# 31.12.2025 (304 Tage) statt seit dem Kauf; nur diese Werte weichen von der
+# Referenz ab. Je Fahrzeug: Kennzahlen (Gesamt, Unterhalt, Restwert, Wertverlust,
+# je Tag, km, Monat, Jahr als Gesamt und Unterhalt), Verlauf am 30.11. und 25.12.,
+# Kalenderjahr 2026 (Gesamt, je km, je Monat, Unterhalt, Wertverlust).
+ZEITEINHEITEN = ("je_tag", "je_km", "je_monat", "je_jahr")
+# fmt: off
+A14_SOLL = {
+    "Musterkombi": (
+        (1_073_286, 749_746, 1_637_759, 512_241),
+        (("1448.429150", "1011.802969"), ("37.583990", "26.254368"),
+         ("44086.562247", "30796.752868"), ("529038.746964", "369561.034413")),
+        ((1_055_216, "36.951220"), (1_073_286, "37.583990")),
+        (491_298, "36.568515", "41654.269847", 339_250, 222_241),
+    ),
+    "Stadtflitzer": (
+        (796_267, 602_908, 1_018_073, 361_927),
+        (("1105.926389", "837.372222"), ("34.468941", "26.098784"),
+         ("33661.634462", "25487.517014"), ("403939.613542", "305850.204167")),
+        ((782_865, "33.888793"), (796_267, "34.468941")),
+        (360_196, "33.537803", "30538.901811", 270_179, 151_927),
+    ),
+    "Erdgaskombi": (
+        (717_763, 631_430, 1_366_075, 393_925),
+        (("1001.064156", "880.655509"), ("46.063599", "40.523039"),
+         ("30469.890255", "26804.952057"), ("365638.683054", "321659.424686")),
+        ((703_446, "45.144782"), (717_763, "46.063599")),
+        (321_905, "43.400971", "27292.432974", 280_934, 163_925),
+    ),
+}
+# fmt: on
+
+
+def _mit_a14(referenz: dict, name: str) -> dict:
+    wertverlust = referenz["kennzahlen"]["kosten"]["wertverlust"]
+    if name not in A14_SOLL:  # verkauft: kein Datum der Rate
+        wertverlust["rate_seit"] = None
+        return referenz
+    betraege, je, verlauf, jahr = A14_SOLL[name]
+    kosten = referenz["kennzahlen"]["kosten"]
+    kosten["gesamt_cent"], kosten["unterhalt_cent"] = betraege[:2]
+    wertverlust["restwert_cent"], wertverlust["wertverlust_cent"] = betraege[2:]
+    wertverlust["rate_seit"] = "2025-12-31"
+    for einheit, (gesamt, unterhalt) in zip(ZEITEINHEITEN, je, strict=True):
+        kosten[einheit] |= {"gesamt": gesamt, "unterhalt": unterhalt}
+    punkte = referenz["verlauf"]["eintraege"][-2:]
+    for punkt, (gesamt, je_km) in zip(punkte, verlauf, strict=True):
+        punkt |= {"gesamt_cent": gesamt, "je_km": je_km}
+    felder = ("gesamt_cent", "je_km", "je_monat", "unterhalt_cent", "wertverlust_cent")
+    referenz["kalenderjahre"]["eintraege"][-1] |= dict(zip(felder, jahr, strict=True))
+    return referenz
+
+
 # ----------------------------------------------------- P1 Verbrenner unveraendert
 @pytest.mark.parametrize("name", VERBRENNER)
 async def test_p1_werte_wie_vor_der_umstellung(demo, name):
@@ -64,8 +117,19 @@ async def test_p1_werte_wie_vor_der_umstellung(demo, name):
     referenz = json.loads(
         await demo.hass.async_add_executor_job(REFERENZ.read_text, "utf-8")
     )[name]
+    referenz = _mit_a14(referenz, name)
     for befehl in ABFRAGEN:
         antwort = await demo.ok(befehl, fahrzeug_id=fz)
+        if befehl == "kalenderjahre":
+            # AP10 N-A: zusätzliche Werte ohne Wertverlust; alle übrigen unverändert.
+            for jahr in antwort["eintraege"]:
+                jahr.pop("je_km_ohne_wertverlust", None)
+                jahr.pop("je_monat_ohne_wertverlust", None)
+        if befehl == "tankungsliste":
+            # AP10 A8: Die Liste nennt je Segment den Merker; die Demodaten haben keinen.
+            assert [e.pop("gemerkt") for e in antwort["eintraege"]] == [False] * len(
+                referenz[befehl]["eintraege"]
+            )
         assert _ohne_neue(antwort) == referenz[befehl], befehl
 
 
@@ -250,16 +314,16 @@ SUMMENFELDER = (
     "gefahren",
     "je_monat",
 )
-AB_2026 = ("2026-01-01", 5, 2_368_488, 1_437_756, 457_786, 56_458, "200810.176880")
-AB_26_12 = ("2025-12-26", 5, 2_406_005, 1_464_512, 472_840, 57_286, "200637.745719")
+AB_2026 = ("2026-01-01", 5, 2_361_932, 1_437_756, 457_786, 56_458, "200254.332173")
+AB_26_12 = ("2025-12-26", 5, 2_399_449, 1_464_512, 472_840, 57_286, "200091.038185")
 IM_2025 = ("2025-01-01", 4, 1_564_712, 847_707, 343_394, 39_054, "130481.976712")
 # (Zeitraum, aktive, alle) in der Reihenfolge von SUMMENFELDER
 # fmt: off
 HAUSHALT_SOLL = (
     (
         {},
-        ("2024-12-15", 5, 3_946_195, 2_285_463, 801_180, 95_944, "162094.885712"),
-        ("2023-03-01", 6, 4_490_427, 2_559_695, 964_412, 111_450, "97906.426800"),
+        ("2024-12-15", 5, 3_939_639, 2_285_463, 801_180, 95_944, "161825.589828"),
+        ("2023-03-01", 6, 4_483_871, 2_559_695, 964_412, 111_450, "97763.483927"),
     ),
     ({"von": "2026-01-01"}, AB_2026, AB_2026),
     ({"von": "2025-12-26"}, AB_26_12, AB_26_12),

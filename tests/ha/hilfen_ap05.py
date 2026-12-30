@@ -102,7 +102,7 @@ async def vorschau(client, inhalt) -> dict:
 
 
 def zaehler(bericht: dict, tabelle: str) -> dict:
-    leer = {"neu": 0, "unveraendert": 0, "konflikt": 0, "fehler": 0}
+    leer = {"neu": 0, "unveraendert": 0, "erkannt": 0, "konflikt": 0, "fehler": 0}
     return leer | bericht["tabellen"].get(tabelle, {})
 
 

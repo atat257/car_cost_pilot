@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -55,15 +55,63 @@ def test_fortschreibung_mit_gebrochenem_exponenten():
     assert k.kosten.wertverlust.wertverlust_cent == 568_479
 
 
-def test_fortschreibung_rate_seit_kauf_nicht_seit_vorletztem_punkt():
-    """Messpunkte 01.07.2030 (27.000 €) und 01.01.2031 (25.000 €); Rate 25/30 über 365 Tage,
-    Stichtag 15.03.2032 (439 Tage nach dem letzten Punkt) → 20.077,31 €."""
-    k = wv(
-        [kauf()],
-        [restwert("2030-07-01", 2_700_000), restwert("2031-01-01", 2_500_000)],
-        heute="2032-03-15",
-    )
-    assert k.kosten.wertverlust.restwert_cent == 2_007_731
+def tag(n: int) -> str:
+    """Der n-te Tag nach dem Kauf am 01.01.2030."""
+    return (date(2030, 1, 1) + timedelta(days=n)).isoformat()
+
+
+# (Messpunkte als Tag und Wert, Stichtag, Restwert, Rate seit Tag); Kauf 20.000 €
+RATEN = {
+    "beispiel": ([(1000, 1_000_000), (2000, 900_000)], 3000, 810_000, 1000),
+    "abstand_180": ([(500, 1_500_000), (680, 1_200_000)], 860, 960_000, 500),
+    "abstand_179": ([(500, 1_500_000), (679, 1_200_000)], 1358, 720_000, 0),
+    "drei_zwei_dicht": (
+        [(400, 1_600_000), (700, 1_400_000), (800, 1_300_000)],
+        1200,
+        1_056_250,
+        400,
+    ),
+    "ueber_kaufpreis_aber_fallend": (
+        [(300, 2_400_000), (600, 2_200_000)],
+        900,
+        2_016_667,
+        300,
+    ),
+    "letzter_gleich": ([(300, 1_500_000), (600, 1_500_000)], 900, 1_500_000, None),
+    "letzter_hoeher": ([(300, 1_500_000), (600, 1_600_000)], 900, 1_600_000, None),
+    "eine_schaetzung": ([(1000, 1_000_000)], 2000, 500_000, 0),
+    "wert_null": ([(300, 1_000_000), (600, 0)], 900, 0, None),
+    "am_letzten_punkt": ([(300, 1_500_000), (600, 1_200_000)], 600, 1_200_000, ...),
+    "vor_dem_letzten_punkt": (
+        [(300, 1_600_000), (600, 1_200_000)],
+        450,
+        1_400_000,
+        ...,
+    ),
+}
+
+
+@pytest.mark.parametrize("fall", list(RATEN))
+def test_p13_rate_der_fortschreibung(fall):
+    punkte, stichtag, restwert_cent, seit = RATEN[fall]
+    w = wv(
+        [kauf(kaufpreis_cent=2_000_000)],
+        [restwert(tag(n), wert) for n, wert in punkte],
+        heute=tag(stichtag),
+    ).kosten.wertverlust
+    assert w.restwert_cent == restwert_cent
+    assert w.wertverlust_cent == 2_000_000 - restwert_cent
+    # nach dem letzten Messpunkt: Beginn der Rate; leer, wenn der Wert stehen bleibt
+    if seit is not ...:
+        assert w.rate_seit == (None if seit is None else d(tag(seit)))
+
+
+def test_p13_kaufpreis_null():
+    w = wv(
+        [kauf(kaufpreis_cent=0)], [restwert(tag(300), 500_000)], heute=tag(900)
+    ).kosten.wertverlust
+    assert w.restwert_cent == 500_000
+    assert w.rate_seit is None
 
 
 def test_lineare_interpolation_zwischen_messpunkten():
@@ -137,14 +185,14 @@ def test_messpunkt_gleich_kaufpreis_konstant():
 
 
 def test_steigung_zwischen_messpunkten_dann_konstant():
-    """Erst Verlust, dann Steigerung über dem vorherigen Punkt; letzter Punkt unter dem
-    Kaufpreis → Verlust wird fortgeschrieben (Rate seit Kauf 24/30)."""
+    """Erst Verlust, dann Steigerung: der letzte Punkt liegt 183 Tage nach dem
+    vorherigen und darüber, sein Wert bleibt stehen."""
     rw = [restwert("2030-07-02", 2_000_000), restwert("2031-01-01", 2_400_000)]
     zwischen = wv([kauf()], rw, heute="2030-10-01")
     # 20.000 € + 4.000 € × 91 / 183 = 21.989,07… €
     assert zwischen.kosten.wertverlust.restwert_cent == 2_198_907
     danach = wv([kauf()], rw, heute="2032-01-01")
-    assert danach.kosten.wertverlust.restwert_cent == 1_920_000
+    assert danach.kosten.wertverlust.restwert_cent == 2_400_000
 
 
 def test_restwert_null_bleibt_null():

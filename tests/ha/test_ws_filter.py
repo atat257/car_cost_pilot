@@ -53,6 +53,8 @@ KOSTENFELDER_JAHR = {
     "gesamt_ohne_wertverlust_cent",
     "je_km",
     "je_monat",
+    "je_km_ohne_wertverlust",
+    "je_monat_ohne_wertverlust",
 }
 HINWEISE_FINANZ = {
     "restwert_fehlt",

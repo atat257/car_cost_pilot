@@ -13,7 +13,9 @@ from ..kern.daten import (
     zugriff,
 )
 from ..kern.daten.fehler import NICHT_VORHANDEN, NichtGefunden
+from ..kern.rechnen import kennzahlen
 from . import km_folge, schema
+from .fahrzeugdaten import fahrzeugdaten
 from .grundlagen import Anfrage, Befehl
 
 STANDARD_LAND = "DE"
@@ -320,6 +322,19 @@ def _wirksam(a: Anfrage) -> dict:
 
 
 def checkheft_auswahl(a: Anfrage) -> dict:
+    """Wahl je Kostenkategorie, wie sie gilt.
+
+    Ausnahmen zählen nur, solange ihre Unterart in der Liste steht.
+    """
+    unterarten = _je_gruppe(a, "unterarten", _STANDARD_UNTERARTEN)
+    return {
+        k: wahl
+        | {"ausnahmen": [n for n in wahl["ausnahmen"] if n in unterarten.get(k, ())]}
+        for k, wahl in _checkheft_gespeichert(a).items()
+    }
+
+
+def _checkheft_gespeichert(a: Anfrage) -> dict:
     """Wahl je Kostenkategorie, vollständig; nicht gespeicherte aus den Standardwerten."""
     gespeichert = zugriff.einstellung_lesen(a.v, "auswahl_checkheft", {})
     aus = {"an": False, "ausnahmen": []}
@@ -361,7 +376,7 @@ def _ersetzt(werte: list[str], alt: str, neu: str) -> list[str]:
 
 def _checkheft_umbenennen(a: Anfrage, gruppe: str, alt: str, neu: str) -> None:
     """Der Haken für das Checkheft folgt dem neuen Namen der Unterart."""
-    auswahl = checkheft_auswahl(a)
+    auswahl = _checkheft_gespeichert(a)
     wahl = auswahl.get(gruppe)
     if wahl is None or {alt, neu}.isdisjoint(wahl["ausnahmen"]):
         return
@@ -516,12 +531,19 @@ def _km_rahmen(a: Anfrage, daten: dict) -> dict:
     if "eintrag_id" in daten:
         ausser = (daten["tabelle"], daten["eintrag_id"])
     unten, oben = km_folge.grenzen(a, fahrzeug_id, daten["zeit"], ausser)
-    return {
+    antwort = {
         name: None
         if s is None
         else {"km": s.km, "datum": s.tag.isoformat(), "art": s.art}
         for name, s in (("unten", unten), ("oben", oben))
     }
+    antwort["warnung_ab"] = None
+    if unten is not None:
+        tage = (km_folge.kalendertag(a, daten["zeit"]) - unten.tag).days
+        antwort["warnung_ab"] = kennzahlen.warnung_ab(
+            fahrzeugdaten(a, fahrzeug_id), a.heute, unten.km, tage
+        )
+    return antwort
 
 
 def _ladungen(a: Anfrage, daten: dict) -> dict:

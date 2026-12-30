@@ -1,7 +1,7 @@
 // AP7b Teil B3 und AP7c B5 (Pflichtprüfungen 19 und 20): Navigation, schmal, dunkel, Adressen, Fahrzeuge mit Tank, Fahrzeugwahl.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aufraeumen, aufschiebbar, beobachter,groesse, RECHTE, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
-import { benziner, knopf, schalter, istAn, umschalten } from "./hilfen-erfassung.js";
+import { benziner, feld, knopf, schalter, istAn, umschalten } from "./hilfen-erfassung.js";
 import { adr, ansicht, ELEKTRO, fahrzeugKnoepfe, gedrueckt, navTexte, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { offen } from "./hilfen-kosten.js";
 
@@ -273,6 +273,61 @@ describe("Merken der Fahrzeugwahl", () => {
     setzeRoute(el, adr("tankungen"));
     await ruhe(8);
     expect(gedrueckt(el, "Testwagen 3")).toBe(false);
+  });
+});
+
+describe("Schalter „Inaktive Fahrzeuge anzeigen“ in Kosten und Energie", () => {
+  const NAME = "Inaktive Fahrzeuge anzeigen";
+  const flotte = [benziner(1), benziner(2, {}, { ende: "2025-01-01" }), benziner(3)];
+  const zeigt = (el, name) => fahrzeugKnoepfe(el).some((n) => n.includes(name));
+  const um = async (el) => {
+    umschalten(schalter(el, NAME));
+    await ruhe(8);
+  };
+
+  it.each(["kosten", "tankungen"])("test_p5_%s: aus, an, aus; nichts wird geladen, die Wahl bleibt", async (kennung) => {
+    const { el, aufrufe } = await rahmen({ route: adr(kennung), fahrzeuge: flotte });
+    expect(istAn(schalter(el, NAME))).toBe(false);
+    expect(zeigt(el, "Testwagen 2")).toBe(false);
+    knopf(el, "Testwagen 3").click();
+    await ruhe(8);
+    const vorher = aufrufe.length;
+    await um(el);
+    expect(fahrzeugKnoepfe(el).some((n) => n.includes("Testwagen 2") && n.includes("(inaktiv)"))).toBe(true);
+    expect(gedrueckt(el, "Testwagen 3")).toBe(true);
+    expect(aufrufe).toHaveLength(vorher);
+    await um(el);
+    expect(zeigt(el, "Testwagen 2")).toBe(false);
+  });
+
+  it.each(["kosten", "tankungen"])("test_p5_%s: das gewählte inaktive Fahrzeug bleibt nach dem Ausschalten", async (kennung) => {
+    const { el } = await rahmen({ route: adr(kennung), fahrzeuge: flotte });
+    await um(el);
+    knopf(el, "Testwagen 2 (inaktiv)") ? knopf(el, "Testwagen 2 (inaktiv)").click() : knopf(el, "Testwagen 2").click();
+    await ruhe(8);
+    await um(el);
+    expect(zeigt(el, "Testwagen 2")).toBe(true);
+  });
+
+  it.each([
+    ["kosten", [benziner(1), benziner(3)], false],
+    ["tankungen", [benziner(1), benziner(3)], false],
+    ["kosten", [flotte[1]], true],
+    ["tankungen", [flotte[1]], true],
+    ["tanken", flotte, false],
+    ["fahrzeuge/f1", flotte, false],
+  ])("test_p5_%s: Schalter nur bei inaktiven Fahrzeugen in Kosten und Energie (Fall %#)", async (kennung, fahrzeuge, da) => {
+    const { el } = await rahmen({ route: adr(kennung), fahrzeuge });
+    expect(Boolean(schalter(el, NAME))).toBe(da);
+  });
+
+  it("test_p5_im Auswahlfeld trägt das inaktive Fahrzeug den Zusatz", async () => {
+    const viele = [1, 3, 4, 5, 6, 7].map((n) => benziner(n));
+    const { el } = await rahmen({ route: adr("kosten"), fahrzeuge: [...viele, flotte[1]] });
+    await um(el);
+    feld(el, "Fahrzeug").focus();
+    await ruhe(8);
+    expect(suche(el, '[role="option"]').some((o) => /Testwagen 2.*\(inaktiv\)/.test(o.textContent))).toBe(true);
   });
 });
 

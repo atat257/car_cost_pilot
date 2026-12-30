@@ -2,6 +2,8 @@
 # Start (in Ubuntu/WSL2): export HA_VERSION=<Version des produktiven HA>
 #   docker compose -f dev/compose.yaml up -d
 # Die Konfiguration liegt bewusst außerhalb des Repositorys (~/ha-test/config).
+# Die Testinstanz darf aus dem Heimnetz nicht erreichbar sein: weder
+# `networkingMode=mirrored` in `.wslconfig` noch Portweiterleitungen auf 8123.
 services:
   homeassistant:
     container_name: ha-test

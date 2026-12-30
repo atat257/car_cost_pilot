@@ -9,11 +9,13 @@ from decimal import Decimal
 
 import pytest
 
+from custom_components.car_cost_pilot.kern.rechnen import eingabe, km, typen
 from custom_components.car_cost_pilot.kern.rechnen import kennzahlen as kz
-from custom_components.car_cost_pilot.kern.rechnen import km, typen
 
 from .bausteine import besitz, codes, d, daten, hinweis_paare, posten, tankung
+from .test_eingabe import MEZ, besitz_zeile, fahrzeug_zeile
 from .test_kosten import HEUTE, fall_k
+from .test_strom import ladung_zeile
 
 
 def test_referenzfall_km():
@@ -302,3 +304,68 @@ def test_km_monotonie_ueber_tankungen_und_kostenposten():
     p = posten("2030-02-01", "wartung", 9000, km=11_200)
     k = _k([t], [p])
     assert hinweis_paare(k.hinweise) == {("km_nicht_monoton", t.id)}
+
+
+# ---------------------------------------------------------------- Kilometerverlauf
+
+
+def _punkte(daten_, heute="2030-03-31") -> list:
+    return [(p.datum.isoformat(), p.km) for p in kz.km_verlauf(daten_, d(heute))]
+
+
+@pytest.mark.parametrize(
+    ("ende", "spaetere"),
+    [(None, [("2030-02-20", 11_300)]), ("2030-02-15", [])],
+    ids=["laufend", "beendet"],
+)
+def test_p7_km_verlauf_ein_punkt_je_tag(ende, spaetere):
+    b = besitz(beginn="2030-01-01", km_beginn=10_000, ende=ende)
+    tk = [
+        tankung("2030-02-01", 11_000, 40_000, 7000),
+        tankung("2030-02-01", 11_100, 10_000, 2000),
+        tankung("2030-02-10", 10_500, 40_000, 7000),  # niedriger als zuvor
+        tankung("2030-04-15", 12_000, 40_000, 7000),  # nach heute
+    ]
+    kp = [
+        posten("2030-01-15", "wartung", 1000, km=10_200),
+        posten("2030-01-20", "wartung", 1000),
+        posten("2030-02-20", "wartung", 1000, km=11_300),
+    ]
+    daten_ = daten([b], tk, kp)
+    erwartet = [
+        ("2030-01-01", 10_000),
+        ("2030-01-15", 10_200),
+        ("2030-02-01", 11_100),
+        *spaetere,
+    ]
+    assert _punkte(daten_) == erwartet
+    assert erwartet[-1][1] == kz.kennzahlen(daten_, d("2030-03-31")).km.km_aktuell
+
+
+def test_p7_km_verlauf_nur_uebernahme():
+    b = besitz(beginn="2030-01-01", km_beginn=10_000)
+    assert _punkte(daten([b])) == [("2030-01-01", 10_000)]
+
+
+def test_p7_km_verlauf_mit_ladungen():
+    daten_ = eingabe.fahrzeugdaten_aus_zeilen(
+        fahrzeug_zeile(antrieb="elektro", kraftstoffart="strom", akku_netto_wh=60_000),
+        [besitz_zeile(beginn="2030-01-01", ende=None, km_beginn=9_900)],
+        [],
+        [],
+        [],
+        MEZ,
+        ladungen=[ladung_zeile("2030-02-01", 10_000, 500)],
+    )
+    assert _punkte(daten_) == [("2030-01-01", 9_900), ("2030-02-01", 10_000)]
+
+
+@pytest.mark.parametrize(
+    "besitze",
+    [[], [besitz(beginn="2030-05-01", km_beginn=10_000)]],
+    ids=["ohne_besitz", "besitz_beginnt_spaeter"],
+)
+@pytest.mark.parametrize(("tage", "warnung_ab"), [(1, 11_501), (10, 15_001)])
+def test_p14_warnung_ab_ohne_begonnenen_besitz(besitze, tage, warnung_ab):
+    """100 km je Tag; gewarnt wird über 1.500 km und über dem Fünffachen."""
+    assert kz.warnung_ab(daten(besitze), d("2030-03-31"), 10_000, tage) == warnung_ab

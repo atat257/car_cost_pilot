@@ -10,11 +10,17 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.car_cost_pilot.kern.daten import migrationen
+from custom_components.car_cost_pilot.kern.daten import migrationen, zugriff
 
 from .hilfen_ap05 import METASPALTEN, TABELLEN
-from .hilfen_ha import roh
-from .hilfen_ws import umgebung_fixture  # noqa: F401  (Fixture `umgebung`)
+from .hilfen_ha import kontext, roh
+from .hilfen_ws import (
+    FAHRZEUG,
+    FEHLENDE_ID,
+    anlegen,
+    ergebnis,
+    umgebung_fixture,  # noqa: F401  (Fixture `umgebung`)
+)
 
 
 async def _vorbereiten(umgebung) -> dict:
@@ -177,3 +183,117 @@ async def test_export_ist_deterministisch(umgebung, hass_client_no_auth, freezer
     erste, _ = await _laden(client, (await _vorbereiten(umgebung))["url"])
     zweite, _ = await _laden(client, (await _vorbereiten(umgebung))["url"])
     assert erste == zweite
+
+
+# ------------------------------------------------------------- Einzelne Fahrzeuge
+async def _auswahl(umgebung, client, *fahrzeuge) -> tuple[dict, str]:
+    """Tabellen und Dateiname des Exports der gewählten Fahrzeuge."""
+    antwort = await umgebung.ok("export_vorbereiten", fahrzeuge=list(fahrzeuge))
+    inhalt, kopf = await _laden(client, antwort["url"])
+    treffer = re.fullmatch(
+        r'attachment; filename="([^"]*)"', kopf["Content-Disposition"]
+    )
+    assert treffer, kopf["Content-Disposition"]
+    daten = json.loads(inhalt.decode("utf-8"))
+    assert daten["version"] == 1
+    assert list(daten["tabellen"]) == list(TABELLEN)
+    return daten["tabellen"], treffer[1]
+
+
+async def test_p12_nur_die_gewaehlten_fahrzeuge(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+
+    def fuellen(v):
+        admin = umgebung.benutzer["admin"].id
+        stufen = [{"ab_km": 10000, "aufschlag_cent": 1000}]
+        staffeln = [
+            anlegen(
+                v,
+                "staffel",
+                {"name": name, "gueltig_ab": "2025-01-01", "stufen": stufen},
+                admin,
+            )
+            for name in ("Staffel benutzt", "Staffel frei")
+        ]
+        werte = FAHRZEUG | {"name": "Testwagen Gamma"}
+        fz = anlegen(v, "fahrzeug", werte, admin)
+        besitz = {
+            "fahrzeug_id": fz,
+            "art": "leasing_miete",
+            "bezugsweg": "freier_markt",
+            "beginn": "2025-01-01",
+            "km_beginn": 0,
+            "rate_cent": 30_000,
+            "km_modell": "staffel",
+            "staffel_id": staffeln[0],
+        }
+        anlegen(v, "besitz", besitz, admin)
+        kontext_ = kontext(benutzer=admin)
+        zugriff.einstellung_setzen(v, "papierkorb_tage", 45, kontext_)
+        return fz, staffeln[0]
+
+    gamma, benutzt = await umgebung.db(fuellen)
+    a, b = umgebung.ids["a"], umgebung.ids["b"]
+    alles = await _inhalt(umgebung, client)
+    assert alles["tabellen"]["einstellung"] and alles["tabellen"]["berechtigung"]
+
+    for auswahl in ((a,), (b,), (gamma,), (a, gamma), (a, b, gamma)):
+        tabellen, _ = await _auswahl(umgebung, client, *auswahl)
+        for name, zeilen in alles["tabellen"].items():
+            if name in ("einstellung", "berechtigung"):
+                soll = []
+            elif name == "fahrzeug":
+                soll = [z for z in zeilen if z["id"] in auswahl]
+            elif name == "staffel":
+                soll = [z for z in zeilen if z["id"] == benutzt and gamma in auswahl]
+            else:
+                soll = [z for z in zeilen if z["fahrzeug_id"] in auswahl]
+            assert tabellen[name] == soll, (name, len(auswahl))
+        text = json.dumps(tabellen)
+        for fremd in {a, b, gamma} - set(auswahl):
+            assert fremd not in text
+
+
+async def test_p12_abgelehnte_auswahl(umgebung):
+    a, b = umgebung.ids["a"], umgebung.ids["b"]
+    await umgebung.ok("fahrzeug_loeschen", eintrag_id=b)
+    abweisung = ("invalid_format", "ungueltige_daten", "not_found")
+    for name, fahrzeuge in (
+        ("leer", []),
+        ("doppelt", [a, a]),
+        ("unbekannt", [a, FEHLENDE_ID]),
+        ("geloescht", [b]),
+    ):
+        antwort = await umgebung.ws("admin", "export_vorbereiten", fahrzeuge=fahrzeuge)
+        assert ergebnis(antwort) in abweisung, (name, antwort)
+    antwort = await umgebung.ws("finanz", "export_vorbereiten", fahrzeuge=[a])
+    assert ergebnis(antwort) == "unauthorized"
+
+
+async def test_p12_dateinamen(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    heute = dt_util.now().date().isoformat()
+    admin = umgebung.benutzer["admin"].id
+
+    async def anlegen_(name: str) -> str:
+        werte = FAHRZEUG | {"name": name}
+        return await umgebung.db(lambda v: anlegen(v, "fahrzeug", werte, admin))
+
+    for name, teil in (
+        ("Müller", "mueller_"),
+        ("Äöü-ß9", "aeoeue-ss9_"),
+        ("!!! ???", ""),
+        ("a" * 45, "a" * 40 + "_"),
+    ):
+        _, datei = await _auswahl(umgebung, client, await anlegen_(name))
+        assert datei == f"car_cost_pilot_export_{teil}{heute}.json", name
+
+    _, datei = await _auswahl(umgebung, client, await anlegen_('Wagen/Ö: "Eins"'))
+    assert re.fullmatch(
+        rf"car_cost_pilot_export_[a-z0-9-]{{1,40}}_{heute}\.json", datei
+    )
+    assert "oe" in datei.removeprefix("car_cost_pilot_export_")
+
+    a, b = umgebung.ids["a"], umgebung.ids["b"]
+    _, datei = await _auswahl(umgebung, client, a, b)
+    assert datei == f"car_cost_pilot_export_2_fahrzeuge_{heute}.json"

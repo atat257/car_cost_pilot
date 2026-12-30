@@ -8,7 +8,7 @@
   "kat_leasing_miete", "kat_pflege", "kat_sonstiges", "kat_tanken", "kat_versicherung", "kat_wartung",
   "kategorie", "kaufpreis", "kennzeichen", "km", "km_beginn", "kommentar", "kraftstoff_benzin", "kraftstoff_cng",
   "kraftstoff_diesel", "kraftstoff_lpg", "kraftstoff_strom", "kraftstoffart", "kurs", "ladeart", "ladeart_ac",
-  "ladeart_dc", "land", "leistung_bis", "leistung_von", "material", "menge", "modell", "nummer", "original",
+  "ladeart_dc", "land", "leistung_bis", "leistung_von", "material", "menge", "modell", "noch_nicht", "nummer", "original",
   "position", "preis", "quelle_dat_schwacke", "quelle_haendlerangebot", "quelle_schaetzung", "rate", "soc_nach",
   "soc_vor", "sorte", "stand", "tags", "uhrzeit", "unterart", "verbrauch", "verbrauch_strom", "verkaufspreis",
   "voll", "vor_uebernahme", "waehrung", "wert", "wertquelle", "wertverlust"

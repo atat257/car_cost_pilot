@@ -47,6 +47,8 @@ KOSTENFELDER_JAHR = frozenset(
         "gesamt_ohne_wertverlust_cent",
         "je_km",
         "je_monat",
+        "je_km_ohne_wertverlust",
+        "je_monat_ohne_wertverlust",
     }
 )
 BLEIBT_JAHR = frozenset(

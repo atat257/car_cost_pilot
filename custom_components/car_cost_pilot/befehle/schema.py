@@ -334,6 +334,12 @@ ENDGUELTIG = PAPIERKORB_EINTRAG.extend(
     {vol.Required("bestaetigt"): _regel(lambda w: w is True)}
 )
 IMPORT = _schema({vol.Required("import_id"): TEXT})
+IMPORT_ZIELE = _schema(
+    {vol.Required("import_id"): TEXT, vol.Required("ziele"): ABBILDUNG}
+)
+EXPORT = _schema(
+    {vol.Optional("fahrzeuge"): vol.All(LISTE, vol.Length(min=1, max=100), [KENNUNG])}
+)
 
 # In Blattnamen nicht zulässig
 _BLATTNAME_VERBOTEN = re.compile(r"[\[\]:*?/\\\x00-\x1f]")

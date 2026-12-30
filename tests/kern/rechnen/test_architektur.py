@@ -371,7 +371,7 @@ def _alle_codes_ausloesen():
         "ladung_km_ungueltig": strom_daten(
             [
                 ladung_zeile("2030-02-01", 11_000),
-                ladung_zeile("2030-02-05", 11_000),
+                ladung_zeile("2030-02-05", 10_900),
             ]
         ),
         "tankvolumen_fehlt": daten(

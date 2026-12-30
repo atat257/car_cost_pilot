@@ -14,6 +14,7 @@ from .hilfen_ha import kontext
 from .hilfen_ws import (
     BESITZ,
     ELEKTRO,
+    FAHRZEUG,
     FEHLENDE_ID,
     Abweichungen,
     Umgebung,
@@ -262,16 +263,19 @@ async def test_p2_fremde_kostenposten_bleiben_verborgen(umgebung):
     tanken = {"werte": tankung(fz, "2025-04-01", 13_000)}
     fremd = {"km": 20_000, "datum": "2025-03-15", "art": "kostenposten"}
     eigen_tankung = {"km": 12_000, "datum": "2025-03-01", "art": "tankung"}
-    for profil, unten in (
-        ("admin", fremd),
-        ("finanz", fremd),
-        ("beide", fremd),
-        ("erfassen", eigen_tankung),
+    # warnung_ab: mehr als das Fünffache der bisherigen Fahrleistung
+    # (10.000 km in 65 Tagen) seit dem sichtbaren unteren Stand
+    for profil, unten, warnung_ab in (
+        ("admin", fremd, 33_077),
+        ("finanz", fremd, 33_077),
+        ("beide", fremd, 33_077),
+        ("erfassen", eigen_tankung, 35_847),
     ):
         antwort = await umgebung.ok(
             "km_rahmen", profil, fahrzeug_id=fz, zeit="2025-04-01"
         )
-        a.pruefe("km_rahmen", profil, {"unten": unten, "oben": None}, antwort)
+        erwartet = {"unten": unten, "oben": None, "warnung_ab": warnung_ab}
+        a.pruefe("km_rahmen", profil, erwartet, antwort)
     for profil in ("admin", "beide"):
         await _abgelehnt(
             umgebung, a, "unter fremdem Posten", "tankung_speichern", profil, **tanken
@@ -317,24 +321,40 @@ async def test_p2_km_rahmen_antwort_und_ablehnungen(umgebung):
     uebernahme = {"km": 10_000, "datum": "2025-01-10", "art": "uebernahme"}
     getankt = {"km": 12_000, "datum": "2025-03-01", "art": "tankung"}
     geladen = {"km": 15_000, "datum": "2025-05-01", "art": "ladung"}
+    # Letzte Spalte warnung_ab: kleinster Stand mit mehr als 1.500 km Sprung und
+    # mehr als dem Fünffachen der Fahrleistung (5.000 km in 112 Tagen)
     faelle = (
-        ("Datum", {"zeit": "2025-02-01"}, uebernahme, getankt),
-        ("vor der Übernahme", {"zeit": "2024-12-01"}, None, uebernahme),
-        ("Zeitpunkt davor", {"zeit": "2025-03-01T11:00:00+01:00"}, uebernahme, getankt),
-        ("Zeitpunkt danach", {"zeit": "2025-03-01T13:00:00+01:00"}, getankt, geladen),
-        ("nach allen", {"zeit": "2025-06-01"}, geladen, None),
+        ("Datum", {"zeit": "2025-02-01"}, uebernahme, getankt, 14_911),
+        ("vor der Übernahme", {"zeit": "2024-12-01"}, None, uebernahme, None),
+        (
+            "Zeitpunkt davor",
+            {"zeit": "2025-03-01T11:00:00+01:00"},
+            uebernahme,
+            getankt,
+            21_161,
+        ),
+        (
+            "Zeitpunkt danach",
+            {"zeit": "2025-03-01T13:00:00+01:00"},
+            getankt,
+            geladen,
+            13_501,
+        ),
+        ("nach allen", {"zeit": "2025-06-01"}, geladen, None, 21_920),
         (
             "eigener Eintrag",
             {"zeit": "2025-04-01", "tabelle": "tankung", "eintrag_id": tanke["id"]},
             uebernahme,
             geladen,
+            28_081,
         ),
     )
-    for name, daten, unten, oben in faelle:
+    for name, daten, unten, oben, warnung_ab in faelle:
         antwort = await umgebung.ws("admin", "km_rahmen", fahrzeug_id=fz, **daten)
         a.pruefe(name, "admin", "ok", ergebnis(antwort))
         if antwort["success"]:
-            a.pruefe(name, "admin", {"unten": unten, "oben": oben}, antwort["result"])
+            erwartet = {"unten": unten, "oben": oben, "warnung_ab": warnung_ab}
+            a.pruefe(name, "admin", erwartet, antwort["result"])
 
     for name, profil, daten, codes in (
         ("ohne Recht", "ohne", {"fahrzeug_id": fz}, ("unauthorized",)),
@@ -355,4 +375,43 @@ async def test_p2_km_rahmen_antwort_und_ablehnungen(umgebung):
     ):
         antwort = await umgebung.ws(profil, "km_rahmen", zeit="2025-04-01", **daten)
         a.pruefe(name, profil, True, ergebnis(antwort) in codes)
+    a.melden()
+
+
+async def test_p14_warnung_ab_an_beiden_grenzen(umgebung):
+    """Sprung über 1.500 km und über das Fünffache der Fahrleistung."""
+    a = Abweichungen()
+
+    async def pruefe(name, fz, zeit, erwartet):
+        antwort = await umgebung.ok("km_rahmen", fahrzeug_id=fz, zeit=zeit)
+        a.pruefe(name, "admin", erwartet, antwort["warnung_ab"])
+
+    # 1.000 km in 100 Tagen ab Übernahme: 10 km je Tag.
+    fz = await _wagen(umgebung, ("2025-04-19", 11000))
+    await pruefe("derselbe Tag", fz, "2025-04-19T18:00:00+02:00", 12501)
+    await pruefe("feste Grenze überwiegt", fz, "2025-04-29", 12501)
+    await pruefe("lange Pause", fz, "2025-07-28", 16001)
+
+    # 100.000 km in 100 Tagen: derselbe Tag zählt als ein Tag.
+    viel = await _wagen(umgebung, ("2025-04-19", 110000))
+    await pruefe("mindestens ein Tag", viel, "2025-04-19T18:00:00+02:00", 115001)
+
+    # Unter 28 Tagen Besitz gelten 100 km je Tag (gemessen wären es 9).
+    kurz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    await umgebung.ok(
+        "besitz_speichern",
+        werte=BESITZ | {"fahrzeug_id": kurz, "ende": "2025-01-30"},
+    )
+    await umgebung.ok("tankung_speichern", werte=tankung(kurz, "2025-01-20", 10100))
+    await pruefe("unter 28 Tagen", kurz, "2025-01-30", 15101)
+
+    leer = await _wagen(umgebung)
+    await pruefe("keine Messung", leer, "2025-01-20", 15001)
+
+    alt = await _wagen(umgebung, ("2025-04-19", 11000))
+    admin = umgebung.benutzer["admin"].id
+    await umgebung.db(
+        lambda v: anlegen(v, "tankung", tankung(alt, "2024-12-01", 5000), admin)
+    )
+    await pruefe("Vorbesitzer", alt, "2024-12-11", 6501)
     a.melden()

@@ -286,7 +286,9 @@ _KOSTENFELDER_JAHR = frozenset(
         "gesamt_cent",
         "gesamt_ohne_wertverlust_cent",
         "je_km",
+        "je_km_ohne_wertverlust",
         "je_monat",
+        "je_monat_ohne_wertverlust",
     }
 )
 
@@ -365,6 +367,8 @@ _ERGEBNISFILTER = MappingProxyType(
         "ladungsliste": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeilen),
         "verlauf": (Anforderung.FINANZDETAILS, _zeilen),
         "kalenderjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
+        "besitzjahre": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _kalenderjahre),
+        "km_verlauf": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeilen),
         "haushalt": (Anforderung.FINANZDETAILS, _abbildung),
         "zeitraum": (Anforderung.ERFASSEN_ODER_FINANZDETAILS, _zeitraum),
     }

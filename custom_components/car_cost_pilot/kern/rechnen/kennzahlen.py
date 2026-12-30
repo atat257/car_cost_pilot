@@ -10,6 +10,7 @@ from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from math import floor
 from typing import NamedTuple
 
 from . import kosten, strom, verbrauch
@@ -23,6 +24,7 @@ from .typen import (
     Jahreswerte,
     Kategoriewert,
     Kennzahlen,
+    Kilometerpunkt,
     Kostenposten,
     Ladung,
     Ladungszeile,
@@ -47,6 +49,13 @@ from .zeit import TAGE_JE_JAHR, TAGE_JE_MONAT, besitzmonate, besitztage, tag_im_
 
 # Darunter gibt es im Zeitraum keine hochgerechneten Werte.
 _MINDEST_TAGE = 28
+
+# Warnung bei auffälligem km-Sprung: Mindestsprung, Vielfaches der Fahrleistung und
+# Annahme, solange der Besitz zu kurz ist oder keine Messung vorliegt.
+_WARNUNG_SPRUNG_KM = 1500
+_WARNUNG_FAKTOR = 5
+_WARNUNG_KM_JE_TAG = 100
+_WARNUNG_BESITZTAGE = 28
 
 
 class _Abschnitt(NamedTuple):
@@ -294,6 +303,19 @@ def kennzahlen(
     return auswertung.kennzahlen(bis)
 
 
+def warnung_ab(daten: Fahrzeugdaten, heute: date, unten_km: int, tage: int) -> int:
+    """Kleinster km-Stand, dessen Sprung nach `tage` Tagen auffällt."""
+    je_tag = None
+    if any(b.beginn <= heute for b in daten.besitze):
+        auswertung, stichtag = _massgeblich(daten, heute)
+        if besitztage(auswertung.besitz.beginn, stichtag) >= _WARNUNG_BESITZTAGE:
+            je_tag = auswertung.kilometer.werte(stichtag, None).fahrleistung_tag
+    if je_tag is None:
+        je_tag = _WARNUNG_KM_JE_TAG
+    grenze = max(_WARNUNG_SPRUNG_KM, _WARNUNG_FAKTOR * Fraction(je_tag) * max(tage, 1))
+    return unten_km + floor(grenze) + 1
+
+
 def tankungsliste(daten: Fahrzeugdaten, heute: date) -> list[Tankungszeile]:
     """Tankungen des maßgeblichen Besitzes mit Werten je Zeile."""
     auswertung, stichtag = _massgeblich(daten, heute)
@@ -328,6 +350,7 @@ def tankungsliste(daten: Fahrzeugdaten, heute: date) -> list[Tankungszeile]:
                 abweichung=abweichung,
                 aus_fuellstand=stueck is not None and stueck.aus_fuellstand,
                 ausgeschlossen=None if stueck is None else stueck.ausgeschlossen,
+                gemerkt=segment is not None and segment.gemerkt,
             )
         )
         vorher = t.km
@@ -341,20 +364,28 @@ def ladungsliste(daten: Fahrzeugdaten, heute: date) -> list[Ladungszeile]:
     je_ende = {} if werte is None else {s.ende_id: s for s in werte.segmente}
 
     zeilen = []
-    vorige = None
+    vorher = auswertung.besitz.km_beginn
     ladungen = [lv for lv in auswertung.ladungen if lv.datum <= stichtag]
+    akku_wh = auswertung.fahrzeug.akku_netto_wh
+    # Die Werte eines Ladestopps stehen an seiner letzten Ladung.
+    stopps = strom.ladestopps(ladungen)
+    stopp_je_ende = {s.id: (i, s) for i, s in enumerate(stopps)}
+    ab_reset = strom.abweichungen_ab_reset(
+        ladungen,
+        akku_wh,
+        auswertung.fahrzeug.min_strecke_extremwerte_km,
+        auswertung.besitz.km_beginn,
+    )
     for nummer, lv in enumerate(ladungen, start=1):
         segment = je_ende.get(lv.id)
         abweichung = None
-        if (
-            segment is not None
-            and segment.kwh_100km is not None
-            and segment.start_id == vorige.id
-        ):
-            abweichung = strom.abweichung_ab_laden(
-                vorige, lv, auswertung.fahrzeug.akku_netto_wh
-            )
-        vorher = auswertung.besitz.km_beginn if vorige is None else vorige.km
+        ausgeschlossen = None if segment is None else segment.ausgeschlossen
+        if lv.id not in stopp_je_ende:
+            ausgeschlossen = "ladestopp"
+        elif segment is not None and segment.kwh_100km is not None:
+            i, stopp = stopp_je_ende[lv.id]
+            if segment.start_id == stopps[i - 1].id:
+                abweichung = strom.abweichung_ab_laden(stopps[i - 1], stopp, akku_wh)
         zeilen.append(
             Ladungszeile(
                 nummer=nummer,
@@ -364,10 +395,11 @@ def ladungsliste(daten: Fahrzeugdaten, heute: date) -> list[Ladungszeile]:
                 cent_je_kwh=strom.preis_je_kwh([lv]),
                 kwh_100km=None if segment is None else segment.kwh_100km,
                 abweichung=abweichung,
-                ausgeschlossen=None if segment is None else segment.ausgeschlossen,
+                ausgeschlossen=ausgeschlossen,
+                abweichung_ab_reset=ab_reset.get(lv.id),
             )
         )
-        vorige = lv
+        vorher = lv.km
     return zeilen
 
 
@@ -402,21 +434,49 @@ def verlauf(daten: Fahrzeugdaten, heute: date) -> list[Verlaufspunkt]:
     return punkte
 
 
+def km_verlauf(daten: Fahrzeugdaten, heute: date) -> list[Kilometerpunkt]:
+    """Höchster zählender km-Stand je Tag ab der Übernahme."""
+    auswertung, stichtag = _massgeblich(daten, heute)
+    je_tag = {p.datum: p.km for p in auswertung.kilometer.gueltige(stichtag)}
+    return [Kilometerpunkt(datum, km) for datum, km in je_tag.items()]
+
+
 def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
     """Je Jahr die Differenz der Stände am Anfang und am Ende."""
     auswertung, stichtag = _massgeblich(daten, heute)
     beginn = auswertung.besitz.beginn
-    segmente = auswertung.verbrauch(stichtag)[0].segmente
+    abschnitte = [
+        (jahr, max(date(jahr, 1, 1), beginn), min(date(jahr, 12, 31), stichtag))
+        for jahr in range(beginn.year, stichtag.year + 1)
+    ]
+    return _jahreswerte(auswertung, stichtag, abschnitte)
 
+
+def besitzjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
+    """Wie `kalenderjahre`, aber ab der Übernahme gezählt; `jahr` läuft ab 1."""
+    auswertung, stichtag = _massgeblich(daten, heute)
+    beginn = auswertung.besitz.beginn
+    abschnitte = []
+    nummer, von = 1, beginn
+    while von <= stichtag:
+        naechster = tag_im_monat(beginn.year + nummer, beginn.month, beginn.day)
+        abschnitte.append((nummer, von, min(naechster - timedelta(days=1), stichtag)))
+        nummer, von = nummer + 1, naechster
+    return _jahreswerte(auswertung, stichtag, abschnitte)
+
+
+def _jahreswerte(
+    auswertung: _Auswertung, stichtag: date, abschnitte: list[tuple[int, date, date]]
+) -> list[Jahreswerte]:
+    segmente = auswertung.verbrauch(stichtag)[0].segmente
     jahre = []
-    for jahr in range(beginn.year, stichtag.year + 1):
-        von = max(date(jahr, 1, 1), beginn)
-        bis = min(date(jahr, 12, 31), stichtag)
+    for jahr, von, bis in abschnitte:
         teil = auswertung.abschnitt(von, bis, stichtag, segmente)
         summen = kosten.bloecke(teil.kategorien, teil.wertverlust_cent)
         tage = (bis - von).days + 1
         km = teil.km
         real = teil.real_l_100km
+        gesamt, ohne = summen["gesamt"], summen["gesamt_ohne_wertverlust"]
         jahre.append(
             Jahreswerte(
                 jahr=jahr,
@@ -429,10 +489,12 @@ def kalenderjahre(daten: Fahrzeugdaten, heute: date) -> list[Jahreswerte]:
                 unterhalt_cent=summen["unterhalt"],
                 unterhalt_ohne_wertverlust_cent=summen["unterhalt_ohne_wertverlust"],
                 energie_cent=summen["energie"],
-                gesamt_cent=summen["gesamt"],
-                gesamt_ohne_wertverlust_cent=summen["gesamt_ohne_wertverlust"],
-                je_km=satz(Fraction(summen["gesamt"], km)) if km else None,
-                je_monat=satz(Fraction(summen["gesamt"], tage) * TAGE_JE_MONAT),
+                gesamt_cent=gesamt,
+                gesamt_ohne_wertverlust_cent=ohne,
+                je_km=satz(Fraction(gesamt, km)) if km else None,
+                je_km_ohne_wertverlust=satz(Fraction(ohne, km)) if km else None,
+                je_monat=satz(Fraction(gesamt, tage) * TAGE_JE_MONAT),
+                je_monat_ohne_wertverlust=satz(Fraction(ohne, tage) * TAGE_JE_MONAT),
                 liter_ml=sum(
                     t.menge_ml for t in auswertung.tankungen if von <= t.datum <= bis
                 ),

@@ -47,7 +47,7 @@ TEXTE = frozenset(
             " km km_beginn kommentar kraftstoffart kurs land leistung_bis"
             " leistung_von material menge modell nummer original position"
             " preis rate soc_nach soc_vor sorte stand tags uhrzeit unterart"
-            " verbrauch verbrauch_strom verkaufspreis voll vor_uebernahme"
+            " verbrauch verbrauch_strom verkaufspreis voll vor_uebernahme noch_nicht"
             " waehrung wert wertverlust wertquelle antriebsart ladeart"
         ).split()
     )
@@ -287,9 +287,18 @@ def _jahre(m: _Mappe, d: Mapping[str, Any], einheit: str) -> None:
     m.tabelle("blatt_jahre", spalten, d["kalenderjahre"])
 
 
+def _hinweis(m: _Mappe, d: Mapping[str, Any], tag: str) -> str | None:
+    """Warum die Zeile nicht in den Kennzahlen zählt."""
+    if tag < d["besitz"]["beginn"]:
+        return m.texte["vor_uebernahme"]
+    kennzahlen = d["kennzahlen"]
+    if not kennzahlen["beendet"] and tag > kennzahlen["stichtag"]:
+        return m.texte["noch_nicht"]
+    return None
+
+
 def _kosten(m: _Mappe, d: Mapping[str, Any]) -> None:
     t = m.texte
-    beginn = d["besitz"]["beginn"]
     posten = sorted(d["kostenposten"], key=lambda p: (p["datum"], p["id"]))
     m.tabelle(
         "blatt_kosten",
@@ -306,12 +315,7 @@ def _kosten(m: _Mappe, d: Mapping[str, Any]) -> None:
             ("material", 22, None, lambda p: p["material"]),
             ("kommentar", 40, None, lambda p: p["bemerkung"]),
             ("tags", 16, None, lambda p: _liste(p["tags"])),
-            (
-                "hinweis",
-                16,
-                None,
-                lambda p: t["vor_uebernahme"] if p["datum"] < beginn else None,
-            ),
+            ("hinweis", 16, None, lambda p: _hinweis(m, d, p["datum"])),
         ],
         posten,
     )
@@ -339,6 +343,14 @@ def _belege(m: _Mappe, d: Mapping[str, Any], einheit: str, zone: tzinfo) -> None
         # Excel kennt keine Zeitzonen: Ortszeit von Home Assistant.
         return lambda z: (
             datetime.fromisoformat(z[feld]).astimezone(zone).replace(tzinfo=None)
+        )
+
+    def hinweis(feld: str) -> Spalte:
+        return (
+            "hinweis",
+            16,
+            None,
+            lambda z: _hinweis(m, d, zeit(feld)(z).date().isoformat()),
         )
 
     def gemeinsam(feld: str, je: str) -> list[Spalte]:
@@ -373,10 +385,13 @@ def _belege(m: _Mappe, d: Mapping[str, Any], einheit: str, zone: tzinfo) -> None
             ("anzeige", 16, je100, lambda z: _zahl(z["anzeige_verbrauch"])),
             ("sorte", 14, None, lambda z: z["kraftstoffsorte"]),
             *ende,
+            hinweis("zeitpunkt"),
         ],
         [
             z | {"menge": z["menge_ml"], "je": z.get("cent_je_liter")}
-            for z in _verbunden(d["tankungen"], d["tankungsliste"], "tankung_id")
+            for z in _verbunden(
+                d["tankungen"], d["tankungsliste"], "tankung_id", "zeitpunkt"
+            )
         ],
     )
     m.tabelle(
@@ -410,21 +425,24 @@ def _belege(m: _Mappe, d: Mapping[str, Any], einheit: str, zone: tzinfo) -> None
                 lambda z: _zahl(z["anzeige_ab_laden"]),
             ),
             *ende,
+            hinweis("start"),
         ],
         [
             z | {"menge": z.get("wh", z["wh_gemessen"]), "je": z.get("cent_je_kwh")}
-            for z in _verbunden(d["ladungen"], d["ladungsliste"], "ladung_id")
+            for z in _verbunden(d["ladungen"], d["ladungsliste"], "ladung_id", "start")
         ],
     )
 
 
 def _verbunden(
-    belege: list[dict], zeilen: list[dict], schluessel: str
+    belege: list[dict], zeilen: list[dict], schluessel: str, zeit: str
 ) -> list[Mapping[str, Any]]:
-    """Beleg und errechnete Werte, in der Reihenfolge der Nummern."""
+    """Beleg und errechnete Werte, nach Zeitpunkt und Kilometerstand."""
     werte = {zeile[schluessel]: zeile for zeile in zeilen}
     verbunden = [beleg | werte.get(beleg["id"], {}) for beleg in belege]
-    return sorted(verbunden, key=lambda z: (z.get("nummer", 0), z["km"] or 0))
+    return sorted(
+        verbunden, key=lambda z: (datetime.fromisoformat(z[zeit]), z["km"] or 0)
+    )
 
 
 def erzeugen(daten: Mapping[str, Any], texte: Mapping[str, str], zone: tzinfo) -> bytes:

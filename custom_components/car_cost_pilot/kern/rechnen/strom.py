@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import replace
 from datetime import date
 from fractions import Fraction
-from itertools import pairwise
+from itertools import groupby, pairwise
 
 from . import verbrauch
 from .typen import (
@@ -29,7 +29,42 @@ _AB_LADEN = "laden"
 
 
 def sortiert(ladungen: Iterable[Ladung]) -> list[Ladung]:
-    return sorted(ladungen, key=lambda lv: (lv.zeitpunkt, lv.km, lv.id))
+    """Nach Zeit und Kilometern, bei Gleichstand nach Ladestand (ohne Wert zuerst)."""
+    return sorted(
+        ladungen,
+        key=lambda lv: (
+            lv.zeitpunkt,
+            lv.km,
+            lv.soc_nach is not None,
+            lv.soc_nach or 0,
+            lv.id,
+        ),
+    )
+
+
+def ladestopps(ladungen: Sequence[Ladung]) -> list[Ladung]:
+    """Aufeinanderfolgende Ladungen mit gleichem km-Stand als eine Ladung.
+
+    Sie trägt Kennung und Zeit der letzten, Summen von Energie und Betrag, den
+    Ladestand vorher der ersten und nachher der letzten.
+    """
+    ergebnis = []
+    for _, gruppe in groupby(ladungen, key=lambda lv: lv.km):
+        teile = list(gruppe)
+        anzeigen = [
+            lv.anzeige_verbrauch for lv in teile if lv.anzeige_verbrauch is not None
+        ]
+        ergebnis.append(
+            replace(
+                teile[-1],
+                wh=sum(lv.wh for lv in teile),
+                betrag_cent=sum(lv.betrag_cent for lv in teile),
+                soc_vor=teile[0].soc_vor,
+                anzeige_ab_laden=teile[0].anzeige_ab_laden,
+                anzeige_verbrauch=anzeigen[-1] if anzeigen else None,
+            )
+        )
+    return ergebnis
 
 
 def _ausgleich(a: Ladung, b: Ladung, akku_wh: int | None) -> Fraction | None:
@@ -97,7 +132,7 @@ def verbrauch_im_zeitraum(
     """kWh/100 km über die gültigen Teilstücke, die im Zeitraum enden."""
     stuecke = [
         (km, wh)
-        for _, ende, km, wh, grund in _teilstuecke(ladungen, akku_wh)
+        for _, ende, km, wh, grund in _teilstuecke(ladestopps(ladungen), akku_wh)
         if grund is None and von <= ende.datum <= bis
     ]
     if not stuecke:
@@ -127,17 +162,46 @@ def _segmente(
     return segmente, meldungen
 
 
+def _resets(ladungen: Sequence[Ladung]) -> list[int]:
+    return [lv.anzeige_reset_km for lv in ladungen if lv.anzeige_reset_km is not None]
+
+
+def _zaehlerbeginn(resets: list[int], km: int, km_beginn: int) -> int:
+    return max((reset for reset in resets if reset < km), default=km_beginn)
+
+
+def abweichungen_ab_reset(
+    ladungen: Sequence[Ladung], akku_wh: int | None, min_strecke: int, km_beginn: int
+) -> dict[str, object]:
+    """„ab Reset“ minus berechnetem Verbrauch ab dem Zählerbeginn, je Ladung."""
+    stopps = ladestopps(ladungen)
+    resets = _resets(ladungen)
+    ergebnis = {}
+    for i, lv in enumerate(stopps):
+        if lv.anzeige_verbrauch is None:
+            continue
+        beginn = _zaehlerbeginn(resets, lv.km, km_beginn)
+        erste = next((j for j, s in enumerate(stopps[:i]) if s.km >= beginn), None)
+        if erste is None:
+            continue
+        km = lv.km - stopps[erste].km
+        wh, ausgeglichen = _energie(stopps, erste, i, akku_wh)
+        if ausgeglichen and km >= max(min_strecke, 1) and wh > 0:
+            ergebnis[lv.id] = satz(
+                Fraction(lv.anzeige_verbrauch) - wh / Fraction(10 * km)
+            )
+    return ergebnis
+
+
 def _abdeckung(
-    ladungen: Sequence[Ladung], km_beginn: int
+    ladungen: Sequence[Ladung], resets: list[int], km_beginn: int
 ) -> dict[int, tuple[str, Fraction]]:
     """Je Stück (Index der Ladung am Ende) Herkunft und Wert des Bordcomputers."""
-    resets = [lv.anzeige_reset_km for lv in ladungen if lv.anzeige_reset_km is not None]
     # Je Zählerbeginn gilt nur der späteste „ab Reset“-Wert.
     je_beginn = {}
     for i, lv in enumerate(ladungen):
         if lv.anzeige_verbrauch is not None:
-            beginn = max((km for km in resets if km < lv.km), default=km_beginn)
-            je_beginn[beginn] = i
+            je_beginn[_zaehlerbeginn(resets, lv.km, km_beginn)] = i
 
     abdeckung = {}
     for beginn, ende in je_beginn.items():
@@ -162,10 +226,13 @@ def _stuecke(abdeckung: dict) -> list[list[int]]:
 
 
 def _vergleich(
-    ladungen: Sequence[Ladung], akku_wh: int | None, km_beginn: int
+    ladungen: Sequence[Ladung],
+    resets: list[int],
+    akku_wh: int | None,
+    km_beginn: int,
 ) -> dict[str, object]:
     """Bordcomputer gegen den berechneten Verbrauch derselben Stücke."""
-    abdeckung = _abdeckung(ladungen, km_beginn)
+    abdeckung = _abdeckung(ladungen, resets, km_beginn)
     strecke = 0
     anzeige = wh = Fraction(0)
     naeherung = False
@@ -214,14 +281,15 @@ def stromwerte(
     min_strecke: int,
     km_beginn: int,
 ) -> tuple[Stromwerte, list[Hinweis]]:
-    """Verbrauch eines Elektrofahrzeugs; die erste Ladung ist die Referenz."""
-    segmente, meldungen = _segmente(ladungen, akku_wh)
+    """Verbrauch eines Elektrofahrzeugs; der erste Ladestopp ist die Referenz."""
+    stopps = ladestopps(ladungen)
+    segmente, meldungen = _segmente(stopps, akku_wh)
     gueltig = [s for s in segmente if s.ausgeschlossen is None and s.km >= min_strecke]
     real = None
     naeherung = False
-    if len(ladungen) >= 2:
-        km = ladungen[-1].km - ladungen[0].km
-        wh, ausgeglichen = _energie(ladungen, 0, len(ladungen) - 1, akku_wh)
+    if len(stopps) >= 2:
+        km = stopps[-1].km - stopps[0].km
+        wh, ausgeglichen = _energie(stopps, 0, len(stopps) - 1, akku_wh)
         naeherung = not ausgeglichen
         if km > 0 and wh > 0:
             real = satz(wh / Fraction(10 * km))
@@ -237,7 +305,8 @@ def stromwerte(
             for lv in ladungen
         ),
     )
-    return replace(werte, **_vergleich(ladungen, akku_wh, km_beginn)), meldungen
+    vergleich = _vergleich(stopps, _resets(ladungen), akku_wh, km_beginn)
+    return replace(werte, **vergleich), meldungen
 
 
 def mischwerte(

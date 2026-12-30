@@ -76,7 +76,9 @@ async def test_lesender_befehl_auf_migriertem_bestand(altbestand):
             if befehl == "vergleich":
                 eingabe = {"fahrzeug_ids": [FAHRZEUG_A]}
             antwort = await altbestand.ws("admin", befehl, **eingabe)
-            abweichungen.pruefe(befehl, "admin", "ok", ergebnis(antwort))
+            # Ohne vorheriges Hochladen ist die Kennung unbekannt.
+            erwartet = "ungueltige_daten" if befehl == "import_ziele" else "ok"
+            abweichungen.pruefe(befehl, "admin", erwartet, ergebnis(antwort))
     abweichungen.melden()
 
 
