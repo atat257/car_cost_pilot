@@ -103,7 +103,9 @@ def _vergleichswert(tabelle: str, spalte: str, wert: Any, zone: tzinfo) -> Any:
         return _text(wert)
     if spalte == "positionen" and isinstance(wert, list):
         return [
-            {k: w for k, w in p.items() if k != "name"} if isinstance(p, dict) else p
+            {k: w for k, w in p.items() if k not in _FREITEXTE}
+            if isinstance(p, dict)
+            else p
             for p in wert
         ]
     return wert
@@ -393,6 +395,14 @@ def _vergeben(
         alt = next((a for a in frei if _aehnlich(tabelle, a, zeile, zone)), None)
         if alt is not None:
             abweichungen, _ = _abweichungen(tabelle, alt, zeile, zone)
+            # Jeder andere Besitz ist ein Konflikt, auch wenn nur eine Seite
+            # Kaufpreis oder Rate nennt
+            if tabelle == "besitz" and not abweichungen:
+                abweichungen = [
+                    {"feld": f, "vorhanden": alt[f], "datei": zeile.get(f)}
+                    for f in ("beginn", "km_beginn", "kaufpreis_cent", "rate_cent")
+                    if _text(alt[f]) != _text(zeile.get(f))
+                ]
             if abweichungen:
                 nimm(nummer, zeile, alt, abweichungen, False)
                 continue
