@@ -146,6 +146,24 @@ describe("Checkheft, Ansicht", () => {
     for (const h of hinweise) expect(h).not.toMatch(/\d{2}\.\d{2}\.\d{4}|undefined/);
   });
 
+  it("test_p6_Handy: Beträge und Summe seit Übernahme mit dem Schalter", async () => {
+    const { el } = await oeffnen({ narrow: true });
+    expect(text(el)).not.toContain("€");
+    umschalten(schalter(el, "Kosten zeigen"));
+    await ruhe(4);
+    for (const teil of ["210,00 €", "263,00 €", "120,00 €", "80,00 €"]) expect(text(el)).toContain(teil);
+    expect(text(el)).toMatch(/Summe seit Übernahme\s*463,00\s*€/);
+  });
+
+  it("test_p6_gleiches Datum: nach Kilometerstand, Einträge ohne Kilometerstand bleiben", async () => {
+    const tag = (id, km) => eintrag(id, "2021-06-15", { km });
+    const { el } = await oeffnen({ eintraege: [tag("o1", null), tag("hoch", 30000), tag("o2", null), tag("tief", 20000)] });
+    const t = text(el);
+    for (const id of ["o1", "o2", "hoch", "tief"]) expect(t).toContain(`Arbeit ${id}`);
+    expect(t.indexOf("Arbeit tief")).toBeLessThan(t.indexOf("Arbeit hoch"));
+    expect(t).not.toMatch(/NaN|undefined|null/);
+  });
+
   it.each([[false, true], [true, false]])("test_p6_schmal=%s: Druckschaltfläche nur in der PC-Darstellung", async (narrow, da) => {
     const { el } = await oeffnen({ narrow });
     expect(gezeigt(el)).toEqual(["e1", "e2", "e3", "e4"]);
@@ -201,6 +219,20 @@ describe("Checkheft, Druckansicht", () => {
     for (const teil of ["Testwagen 1", "Maßnahme", "Durchgeführt von"]) expect(t).toContain(teil);
     expect(r.contentDocument.title).toBe(`Checkheft Testwagen 1 ${heute()}`);
     expect(r.contentDocument.documentElement.lang).toBe("de");
+  });
+
+  it.each([
+    ["Von und Bis", "2021-01-01", "2022-12-31", ["01.01.2021", "31.12.2022"]],
+    ["nur Bis", "", "2020-12-31", ["31.12.2020"]],
+  ])("test_p7_Zeitraum %s steht auf dem Ausdruck", async (_, von, bis, angaben) => {
+    const { el } = await oeffnen();
+    if (von) setze(el, "Von", von);
+    setze(el, "Bis", bis);
+    await ruhe(4);
+    const r = await drucke1(el);
+    expect(reihenfolge(listentext(r))).toEqual(gezeigt(el));
+    for (const angabe of angaben) expect(seitentext(r)).toContain(angabe);
+    expect(seitentext(r)).not.toMatch(/\{|undefined/);
   });
 
   it("test_p7_Sprache des Dokuments folgt der Oberfläche", async () => {

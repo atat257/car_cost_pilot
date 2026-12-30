@@ -377,11 +377,13 @@ def test_sicherung_bei_geschlossener_datenbank(db_pfad, uhr):
 
 
 def test_sicherung_endet_nach_hoechstdauer(db):
-    db.sicherung_vorbereiten(hoechstdauer=timedelta(milliseconds=300))
+    # Vor dem Aufruf messen: unter Last läuft die Höchstdauer sonst schon,
+    # bevor der Test die Zeit nimmt.
     beginn = time.monotonic()
+    db.sicherung_vorbereiten(hoechstdauer=timedelta(milliseconds=300))
     future = db.ausfuehren(lambda v: time.monotonic())
     ausgefuehrt = future.result(timeout=WARTEZEIT)
-    assert ausgefuehrt - beginn >= 0.2
+    assert ausgefuehrt - beginn >= 0.25
     db.sicherung_beenden()
 
 

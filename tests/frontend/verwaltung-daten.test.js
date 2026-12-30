@@ -249,6 +249,17 @@ describe("Import", () => {
     expect(knopfMit(el, /^Datei wählen$/).disabled).toBe(false);
   });
 
+  it("test_p10_„Datei wählen“ öffnet die Dateiauswahl für .json", async () => {
+    const { el } = await oeffnen();
+    const geoeffnet = [];
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function () {
+      geoeffnet.push(this);
+    });
+    knopfMit(el, /^Datei wählen$/).click();
+    expect(geoeffnet).toEqual([dateifeld(el)]);
+    expect(dateifeld(el).accept).toContain(".json");
+  });
+
   it("test_p10_dieselbe Datei lässt sich zweimal wählen; Abbrechen der Auswahl ändert nichts", async () => {
     const { el, fetchWithAuth } = await oeffnen();
     const d = datei();

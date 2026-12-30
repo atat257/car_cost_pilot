@@ -639,6 +639,26 @@ describe("Spalte Checkheft", () => {
     expect(stand(kaestchen(el, "Kat 1"))).toBe("leer");
   });
 
+  it("test_p11_der Haken folgt beim Umbenennen dem neuen Namen", async () => {
+    const { el } = await oeffnen({ auswahl: mit() });
+    await unterarten(el, "Kat 3");
+    const eingabe = zeile(el, "AdBlue").querySelector("input:not([type=checkbox])");
+    eingabe.value = "Harnstoff";
+    eingabe.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await ruhe(8);
+    expect(stand(kaestchen(el, "Harnstoff"))).toBe("leer");
+    expect(stand(kaestchen(el, "Reifen"))).toBe("haken");
+  });
+
+  it("test_p11_keine Kästchen bei den Unterarten einer Einnahme", async () => {
+    const auswahl = liste({ unterarten: { einnahme: ["Miete"] }, rest: { checkheft: structuredClone(CHECKHEFT_STANDARD) } });
+    const { el } = await oeffnen({ auswahl });
+    await unterarten(el, "Kat 8");
+    expect(zeile(el, "Miete")).toBeTruthy();
+    expect(kaestchen(el, "Miete")).toBeUndefined();
+    expect(kaestchen(el, "Ohne Unterart, neue Unterarten")).toBeUndefined();
+  });
+
   it.each(["kraftstoffsorten", "tags"])("test_p11_keine Kästchen im Bereich %s", async (bereich) => {
     const { el } = await oeffnen({ auswahl: mit(), bereich });
     const marken = suche(el, "input[type=checkbox]").map((i) => i.getAttribute("aria-label") ?? "");

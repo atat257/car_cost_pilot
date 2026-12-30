@@ -78,9 +78,17 @@ def test_p1_alte_adresse_steht_in_keiner_verfolgten_datei():
 
 
 def test_p1_openpyxl_wird_beim_laden_der_integration_nicht_geladen():
-    """Die Bibliothek wird erst beim Erzeugen eines Berichts geladen."""
+    """Die Bibliothek wird erst beim Erzeugen eines Berichts geladen.
+
+    Alle Module außer dem Berichtsmodul selbst werden importiert; das Einrichten
+    prüft `tests/ha/test_datenbank_lebenszyklus.py`.
+    """
     programm = (
-        "import sys; import custom_components.car_cost_pilot; "
+        "import importlib, pkgutil, sys\n"
+        "import custom_components.car_cost_pilot as paket\n"
+        "for m in pkgutil.walk_packages(paket.__path__, paket.__name__ + '.'):\n"
+        "    if not m.name.endswith('.excel_bericht'):\n"
+        "        importlib.import_module(m.name)\n"
         "sys.exit('openpyxl' in sys.modules)"
     )
     lauf = subprocess.run(
