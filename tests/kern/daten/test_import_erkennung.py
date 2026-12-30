@@ -4,6 +4,7 @@ erfunden."""
 from __future__ import annotations
 
 import logging
+import re
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -541,6 +542,58 @@ def test_p4_zwei_fahrzeuge_der_datei_mit_demselben_treffer(db):
     bericht = vorschau(db, datei([wagenzeile(), zweites]))
     assert not bericht["gueltig"]
     assert [w["ziel"] for w in bericht["fahrzeuge"]] == ["", ""]
+
+
+def test_n4_doppelte_fahrzeugzeilen_lesen_die_belege_nicht_erneut(db):
+    """Dieselbe neue Fahrzeug-ID steht auf vielen Zeilen: Die Zahl der Lesezugriffe
+    auf die Belege hängt nicht davon ab, wie oft."""
+    fz = fahrzeug(db, **WAGEN)
+    vorhanden = eintrag(db, "tankung", fz)
+    belege = {
+        "tankung": [
+            zeile("tankung", 2) | {"id": vorhanden},
+            zeile("tankung", 3, km=1900),
+        ],
+        "kostenposten": [zeile("kostenposten", 4)],
+    }
+    muster = re.compile(
+        r"\bFROM\s+\W?(besitz|regel|restwert|tankung|kostenposten|ladung|bordcomputer)\b",
+        re.IGNORECASE,
+    )
+
+    def gemessen(zeilen: int) -> tuple[dict, int]:
+        anweisungen: list[str] = []
+        inhalt = datei([wagenzeile() for _ in range(zeilen)], **belege)
+
+        def lauf(v):
+            v.set_trace_callback(anweisungen.append)
+            try:
+                k = kontext(quelle="import")
+                return export_import.vorschau(v, inhalt, k, BERLIN)
+            finally:
+                v.set_trace_callback(None)
+
+        bericht = rufe(db, lauf)
+        return bericht, sum(bool(muster.search(a)) for a in anweisungen)
+
+    wenige, gelesen_wenige = gemessen(2)
+    viele, gelesen_viele = gemessen(20)
+
+    for bericht, zeilen in ((wenige, 2), (viele, 20)):
+        assert not bericht["gueltig"]
+        assert bericht["fahrzeuge"] == [
+            {
+                "id": DATEIWAGEN,
+                "name": WAGEN["name"],
+                "ziel": "",
+                "ziel_name": None,
+                "grund": "",
+                "moeglich": [{"id": fz, "name": WAGEN["name"]}],
+                "fest": True,
+            }
+        ] * zeilen
+    assert gelesen_wenige > 0
+    assert gelesen_viele == gelesen_wenige
 
 
 def test_p4_zielwahl_fuer_fahrzeug_ausserhalb_der_datei(db):
