@@ -432,9 +432,9 @@ export class FahrzeugDetail extends DialogeBasis {
     // Gleich breite Einheiten halten die Zahlen an einer Kante.
     const breit = Math.max(2, ...werte.flat().map((w) => w?.einheit.length ?? 0));
     const zelle = (w) => {
-      if (!w) return "–";
-      const paar = html`<span class="zahl">${w.zahl}</span> <span class="masseinheit" style="width:${breit}ch">${w.einheit}</span>`;
-      return w.naeherung ? html`<span class="nur-leser">${t.naeherung} </span><span title=${t.naeherung}>${paar}</span>` : paar;
+      // Ein fehlender Wert steht an der Zahlenkante, die Einheitenspalte bleibt leer.
+      const paar = html`<span class="zahl">${w ? w.zahl : "–"}</span> <span class="masseinheit" style="width:${breit}ch">${w?.einheit}</span>`;
+      return w?.naeherung ? html`<span class="nur-leser">${t.naeherung} </span><span title=${t.naeherung}>${paar}</span>` : paar;
     };
     // Angebrochene Kalenderjahre nennen ihren ersten oder letzten Tag, Besitzjahre ihren Zeitraum.
     const rand = (j) => {

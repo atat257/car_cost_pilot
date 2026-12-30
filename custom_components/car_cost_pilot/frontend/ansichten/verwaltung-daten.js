@@ -10,7 +10,12 @@ const HOECHSTENS = 20 * 1024 * 1024;
 const MELDUNGEN = 100;
 const SPALTEN = ["neu", "unveraendert", "erkannt", "konflikt", "fehler"];
 /** Gespeicherte Ganzzahl in Cent bzw. Tausendsteln und ihr Teiler. */
-const TEILER = { _cent: 100, _ml: 1000, _wh: 1000 };
+const TEILER = [
+  [/_cent$/, 100],
+  [/_ml$|_wh$|^wh_/, 1000],
+];
+/** Felder, die als 0 oder 1 gespeichert sind. */
+const JA_NEIN = new Set(["voll", "ende_geplant", "versicherung_inklusive", "leistungszeitraum"]);
 
 export class VerwaltungDaten extends VerwaltungBasis {
   static properties = {
@@ -286,7 +291,7 @@ export class VerwaltungDaten extends VerwaltungBasis {
     if (m.km != null) kopf += `, ${zahl(m.km, this.sprache)} km`;
     const werte = m.abweichungen.map((a) =>
       t.vergleich
-        .replace("{feld}", t.feld[a.feld] ?? a.feld)
+        .replace("{feld}", t.feld[a.feld])
         .replace("{vorhanden}", this._wert(a.feld, a.vorhanden))
         .replace("{datei}", this._wert(a.feld, a.datei)),
     );
@@ -295,7 +300,8 @@ export class VerwaltungDaten extends VerwaltungBasis {
 
   _wert(feld, wert) {
     if (wert === null || wert === undefined) return "–";
-    const teiler = Object.entries(TEILER).find(([ende]) => feld.endsWith(ende))?.[1];
+    if (JA_NEIN.has(feld)) return wert ? this.t.daten.wahr : this.t.daten.falsch;
+    const teiler = TEILER.find(([muster]) => muster.test(feld))?.[1];
     if (teiler) return dezimal(wert / teiler, 2, teiler === 1000 ? 3 : 2, this.sprache);
     if (/^\d{4}-\d{2}-\d{2}/.test(wert)) return datum(wert.slice(0, 10), this.sprache);
     return typeof wert === "number" ? zahl(wert, this.sprache) : String(wert);

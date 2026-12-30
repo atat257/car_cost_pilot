@@ -129,9 +129,6 @@ function anzeige(k, w, stellen, sprache) {
   return `${w < 0 ? "−" : "+"}${zahl}`;
 }
 
-/** Summe eines Säulenpunkts: die vorgegebene, sonst die der gezeichneten Reihen. */
-const punktsumme = (k, p) => p.gesamt ?? p.werte.reduce((s, w, j) => (k.reihen[j].nurText ? s : s + w), 0);
-
 function gemeinsam(k, breite, lo, hi, sprache, art) {
   // `konfig.nulllinie`: 0 liegt immer im Bereich.
   const { marken, stellen: s } = werteachse(k.nulllinie ? Math.min(0, lo) : lo, k.nulllinie ? Math.max(0, hi) : hi, HOEHE, art);
@@ -385,7 +382,7 @@ export class Diagramm extends LitElement {
       <b>${p.text}</b>
       ${this._reihenwerte(p).map(([name, w]) => html`<div>${name}: ${w}</div>`)}
       ${p.marke ? html`<div>${p.quelle}</div>` : ""}${k.art === "saeulen"
-        ? html`<p class="gesamt"><b>${uebersetzer(this.sprache)("gesamt")}: ${this._wert(punktsumme(k, p))}</b></p>`
+        ? html`<p class="gesamt"><b>${uebersetzer(this.sprache)("gesamt")}: ${this._wert(p.gesamt)}</b></p>`
         : ""}</div>`;
   }
 
@@ -444,7 +441,7 @@ export class Diagramm extends LitElement {
           )}
           <tr class="summe">
             <td class="fest">${t("gesamt")}</td>
-            ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(punktsumme(k, p)))}</td>`)}
+            ${k.punkte.map((p) => html`<td class="r">${mitEinheit(this._wert(p.gesamt))}</td>`)}
           </tr>
         </tbody>
       </table>
