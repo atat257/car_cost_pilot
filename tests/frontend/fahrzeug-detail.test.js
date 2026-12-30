@@ -1681,6 +1681,21 @@ describe("Alle Jahre und Gesamtbetrag im Jahresdiagramm", () => {
     expect(saeulen[0]).toMatch(/Gesamt: 9\.999(,00)? €$/);
   });
 
+  it("test_p9_Säulen ohne Angabe „gesamt“: Zeile „Gesamt“ ist die Summe der Werte", async () => {
+    const d = document.createElement("ccp-diagramm");
+    d.sprache = "de";
+    d.konfig = {
+      art: "saeulen", titel: "Kosten", kopf: "Jahr", einheit: "€", stellen: 0,
+      punkte: [{ datum: "2025-01-01", text: "2025", werte: [1200, 345], quelle: "Quelle" }],
+      reihen: [{ name: "Tanken", farbe: "--ccp-akzent" }, { name: "Werkstatt", farbe: "--ccp-leise" }],
+      quelle: "Quelle",
+    };
+    document.body.appendChild(d);
+    await ruhe(3);
+    const [kasten] = await kaestchen(d);
+    expect(kasten).toMatch(/Gesamt: 1\.545 €$/);
+  });
+
   it("test_p9_Einnahmen als eigene Zeile mit Minus in Kästchen und Tabelle, die Säule zeigt nur die Kosten", async () => {
     const jahre = (einnahme) => {
       const eintraege = jahreswerte(2, { gesamt_cent: 455000 });

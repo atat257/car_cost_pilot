@@ -463,6 +463,20 @@ def test_p3_freitext_der_positionen_ist_nur_ein_hinweis(db, schluessel):
     assert [h["grund"] for h in bericht["hinweise"]] == ["freitext"]
 
 
+def test_p3_notiz_des_fahrzeugs_ist_nur_ein_hinweis(db):
+    fz = fahrzeug(db, **WAGEN, notiz="steht in der Garage")
+    inhalt = datei([wagenzeile(notiz="Winterreifen im Keller")])
+    bericht = vorschau(db, inhalt)
+    assert bericht["gueltig"], bericht["meldungen"]
+    assert zahl(bericht, "fahrzeug") == {"erkannt": 1}
+    assert [(h["tabelle"], h["grund"]) for h in bericht["hinweise"]] == [
+        ("fahrzeug", "freitext")
+    ]
+    ausfuehren(db, inhalt)
+    (wagen,) = bestand(db, "fahrzeug")
+    assert wagen["id"] == fz and wagen["notiz"] == "steht in der Garage"
+
+
 @pytest.mark.parametrize(
     ("tabelle", "abweichung"),
     [

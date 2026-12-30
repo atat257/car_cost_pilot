@@ -210,6 +210,61 @@ describe("Import: erkannte Einträge, Abweichungen und Hinweise", () => {
     expect(roh).toEqual([]);
   });
 
+  // Die eine Zeile der Konfliktliste, erkennbar am Kilometerstand.
+  async function konfliktzeile(tabelle, feld, vorhanden, inDatei, language) {
+    const { el } = await geprueft(
+      ungueltig([{ grund: "aehnlich", tabelle, zeile: 4, id: "x1", datum: "2026-05-03", km: 45210, abweichungen: [{ feld, vorhanden, datei: inDatei }] }]),
+      { language },
+    );
+    const eintrag = punkte(el).find((t) => /45\D?210 km/.test(t)) ?? "";
+    aufraeumen();
+    return eintrag;
+  }
+
+  it("test_p3_zusammengesetzte Werte sind im Konflikt lesbar", async () => {
+    const felder = [
+      ["kostenposten", "positionen", [{ bezeichnung: "Öl", betrag_cent: 10000 }, { bezeichnung: "Filter", betrag_cent: 15000 }], [{ bezeichnung: "Öl", betrag_cent: 20000 }, { bezeichnung: "Filter", betrag_cent: 5000 }], ["100,00", "150,00", "200,00", "50,00"]],
+      ["regel", "betraege", [{ ab: "2026-01-01", betrag_cent: 50000 }], [{ ab: "2026-01-01", betrag_cent: 65000 }], ["500,00", "650,00"]],
+      ["fahrzeug", "pflichtfelder", { wartung: ["km"] }, { wartung: ["km", "durchgefuehrt_von"] }, []],
+      ["fahrzeug", "quelle_kraftstoff", { typ: "manuell" }, { typ: "integration", domain: "beispiel_tank", fahrzeug_id: "v1" }, []],
+      ["fahrzeug", "quelle_strom", { typ: "manuell" }, { typ: "integration", domain: "beispiel_lader", fahrzeug_id: "v2" }, []],
+    ];
+    const maengel = [];
+    for (const language of ["de", "en"]) {
+      for (const [tabelle, feld, vorhanden, inDatei, betraege] of felder) {
+        const t = await konfliktzeile(tabelle, feld, vorhanden, inDatei, language);
+        const fehlt = language === "de" ? betraege.filter((b) => !t.includes(b)) : [];
+        const roh = t.match(/\[object Object\]|[{}[\]"]|betrag_cent|durchgefuehrt_von|fahrzeug_id|\bmanuell\b|undefined|\bnull\b|NaN/);
+        // Beide Seiten müssen sich lesbar unterscheiden.
+        const seiten = t.match(/(?:vorhanden|existing|present|stored|current)[:]? (.*), (?:Datei|file|in file)[:]? (.*)$/i);
+        const gleich = seiten ? seiten[1] === seiten[2] : false;
+        if (!t || roh || fehlt.length || gleich) maengel.push(`${language}:${feld}: ${t}`);
+      }
+    }
+    expect(maengel).toEqual([]);
+  });
+
+  it("test_p3_Codewerte stehen im Konflikt als Beschriftung", async () => {
+    const felder = [
+      ["besitz", "art", "leasing_miete", "dienstwagen"],
+      ["besitz", "bezugsweg", "haendlerkauf", "privatkauf"],
+      ["besitz", "finanzierung", "netto", "gehaltsumwandlung"],
+      ["fahrzeug", "antrieb", "verbrenner", "elektro"],
+      ["fahrzeug", "kraftstoffart", "benzin", "diesel"],
+      ["restwert", "quelle_art", "schaetzung", "haendlerangebot"],
+      ["ladung", "ladeart", "ac", "dc"],
+    ];
+    const maengel = [];
+    for (const language of ["de", "en"]) {
+      for (const [tabelle, feld, vorhanden, inDatei] of felder) {
+        const t = await konfliktzeile(tabelle, feld, vorhanden, inDatei, language);
+        const roh = [vorhanden, inDatei].filter((code) => new RegExp(`(^|[^\\p{L}_])${code}($|[^\\p{L}_])`, "u").test(t));
+        if (!t || roh.length || /undefined|\bnull\b|\{|\}/.test(t)) maengel.push(`${language}:${feld}: ${t}`);
+      }
+    }
+    expect(maengel).toEqual([]);
+  });
+
   it("test_p3_Konflikt ohne Datum und Kilometerstand nennt keine", async () => {
     const { el } = await geprueft(
       ungueltig([{ grund: "aehnlich", tabelle: "fahrzeug", zeile: 2, id: "f1", datum: null, km: null, abweichungen: [{ feld: "betrag_cent", vorhanden: 100, datei: 200 }] }]),
