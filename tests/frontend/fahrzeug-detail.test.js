@@ -1147,7 +1147,11 @@ describe("Stromwerte in der Detailansicht", () => {
     ["Benziner", {}, () => kennzahlen("f1")],
   ])("test_p7_kein „Bordcomputer“: %s", async (_n, felder, k) => {
     const { el } = await seite(felder, k());
-    expect(text(el)).not.toContain("Bordcomputer");
+    // Die Karte „Abweichung Bordcomputer“ steht immer da (mit Leertext); sonst kommt das Wort nicht vor.
+    const ohneKarte = text(el)
+      .replace("Abweichung Bordcomputer", "")
+      .replace("Noch keine Bordcomputerwerte zum Vergleichen", "");
+    expect(ohneKarte).not.toContain("Bordcomputer");
   });
 
   it("test_p7_„Laden“ in den Balken und in der Tabelle zum Kalenderjahr", async () => {

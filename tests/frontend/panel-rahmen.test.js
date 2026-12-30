@@ -1,7 +1,7 @@
 // AP7b Teil B3 und AP7c B5 (Pflichtprüfungen 19 und 20): Navigation, schmal, dunkel, Adressen, Fahrzeuge mit Tank, Fahrzeugwahl.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { aufraeumen, aufschiebbar, beobachter,groesse, RECHTE, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
-import { benziner, knopf, schalter, istAn, umschalten } from "./hilfen-erfassung.js";
+import { benziner, feld, knopf, schalter, istAn, umschalten } from "./hilfen-erfassung.js";
 import { adr, ansicht, ELEKTRO, fahrzeugKnoepfe, gedrueckt, navTexte, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 import { offen } from "./hilfen-kosten.js";
 
@@ -325,7 +325,9 @@ describe("Schalter „Inaktive Fahrzeuge anzeigen“ in Kosten und Energie", () 
     const viele = [1, 3, 4, 5, 6, 7].map((n) => benziner(n));
     const { el } = await rahmen({ route: adr("kosten"), fahrzeuge: [...viele, flotte[1]] });
     await um(el);
-    expect(suche(el, "option").some((o) => /Testwagen 2.*\(inaktiv\)/.test(o.textContent))).toBe(true);
+    feld(el, "Fahrzeug").focus();
+    await ruhe(8);
+    expect(suche(el, '[role="option"]').some((o) => /Testwagen 2.*\(inaktiv\)/.test(o.textContent))).toBe(true);
   });
 });
 

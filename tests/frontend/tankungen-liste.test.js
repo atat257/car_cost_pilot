@@ -779,8 +779,10 @@ describe("Energie mit Ladevorgängen", () => {
     await ruhe(8);
     await oeffneEintrag(el);
     await klick(knopf(el, "Bearbeiten"));
+    setze(el, "Kommentar", "Nachtrag");
     await klick(knopf(el, "Speichern"));
     expect(aufrufeVon(aufrufe, "tankung_speichern")).toHaveLength(1);
+    expect(aufrufeVon(aufrufe, "tankung_speichern")[0]).toMatchObject({ werte: { kommentar: "Nachtrag" } });
   });
 
   it("Plug-in-Hybrid: eine Liste nach Datum mit Art je Eintrag, Filter und kein Hinweis zu fehlenden Stromkosten", async () => {
