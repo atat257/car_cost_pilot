@@ -1008,6 +1008,7 @@ async def test_p4_zielwahl_bei_mehreren_treffern(leer):
         ("gelöscht", weg),
         ("anderer Antrieb", strom),
         ("anderer Kraftstoff", diesel),
+        ("keine Kennung", 5),
     ):
         antwort = await umgebung.ws(
             "admin",

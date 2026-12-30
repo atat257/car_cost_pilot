@@ -305,6 +305,35 @@ FAELLE = {
         {"start": "2030-02-01", "betraege": [{"ab": "2030-02-01", "betrag_cent": 5}]},
         "neu",
     ),
+    "ladung_anderer_stand": ("ladung", {}, {"km": 1600}, "neu"),
+    "ladung_energie_nur_abgerechnet": (
+        "ladung",
+        {},
+        {"wh_gemessen": None, "wh_abgerechnet": 30125},
+        "erkannt",
+    ),
+    "posten_andere_positionsbetraege": (
+        "kostenposten",
+        {
+            "positionen": [
+                {"bezeichnung": "Öl", "betrag_cent": 10_000},
+                {"bezeichnung": "Filter", "betrag_cent": 15_000},
+            ]
+        },
+        {
+            "positionen": [
+                {"bezeichnung": "Öl", "betrag_cent": 20_000},
+                {"bezeichnung": "Filter", "betrag_cent": 5_000},
+            ]
+        },
+        "konflikt",
+    ),
+    "besitz_rate_nur_in_datei": (
+        "besitz",
+        {"art": "dienstwagen", "kaufpreis_cent": None},
+        {"art": "dienstwagen", "kaufpreis_cent": None, "rate_cent": 30_000},
+        "konflikt",
+    ),
 }
 
 
@@ -418,3 +447,55 @@ def test_p3_pruefbericht_nennt_hoechstens_hundert_erkannte(db):
     assert bericht["tabellen"]["kostenposten"]["erkannt"] == 101
     assert len(bericht["erkannte"]) == 100
     assert all({"tabelle", "zeile"} <= set(e) for e in bericht["erkannte"])
+
+
+@pytest.mark.parametrize("schluessel", ["bezeichnung", "material"])
+def test_p3_freitext_der_positionen_ist_nur_ein_hinweis(db, schluessel):
+    position = {"bezeichnung": "Öl", "material": "Sorte A", "betrag_cent": 25_000}
+    fz = fahrzeug(db, **WAGEN)
+    eintrag(db, "kostenposten", fz, positionen=[position])
+    anders = position | {schluessel: "anderer Text"}
+    bericht = vorschau(
+        db, datei(kostenposten=[zeile("kostenposten", 2, positionen=[anders])])
+    )
+    assert bericht["gueltig"], bericht["meldungen"]
+    assert zahl(bericht, "kostenposten") == {"erkannt": 1}
+    assert [h["grund"] for h in bericht["hinweise"]] == ["freitext"]
+
+
+@pytest.mark.parametrize(
+    ("tabelle", "abweichung"),
+    [
+        ("tankung", {"zeitpunkt": "kein Datum"}),
+        ("tankung", {"spalte_unbekannt": 1}),
+    ],
+    ids=["zeitpunkt_unlesbar", "unbekannte_spalte"],
+)
+def test_p3_ungueltige_zeile_zum_vorhandenen_fahrzeug(db, tabelle, abweichung):
+    fz = fahrzeug(db, **WAGEN)
+    eintrag(db, tabelle, fz)
+    vorher = bestand(db, tabelle, fz)
+    bericht = vorschau(db, datei(**{tabelle: [zeile(tabelle, 2, **abweichung)]}))
+    assert not bericht["gueltig"]
+    assert bestand(db, tabelle, fz) == vorher
+
+
+def test_p3_fahrzeugzeile_ohne_kennung_ist_ungueltig(db):
+    fahrzeug(db, **WAGEN)
+    ohne = {k: w for k, w in wagenzeile().items() if k != "id"}
+    bericht = vorschau(db, datei([ohne]))
+    assert not bericht["gueltig"]
+
+
+def test_p4_zwei_fahrzeuge_der_datei_mit_demselben_treffer(db):
+    fahrzeug(db, **WAGEN)
+    zweites = wagenzeile() | {"id": kennung(50)}
+    bericht = vorschau(db, datei([wagenzeile(), zweites]))
+    assert not bericht["gueltig"]
+    assert [w["ziel"] for w in bericht["fahrzeuge"]] == ["", ""]
+
+
+def test_p4_zielwahl_fuer_fahrzeug_ausserhalb_der_datei(db):
+    k = kontext(quelle="import")
+    with pytest.raises(export_import.UngueltigeDaten):
+        rufe(db, export_import.vorschau, datei(), k, BERLIN, {kennung(99): "neu"})

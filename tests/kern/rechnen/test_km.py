@@ -358,3 +358,14 @@ def test_p7_km_verlauf_mit_ladungen():
         ladungen=[ladung_zeile("2030-02-01", 10_000, 500)],
     )
     assert _punkte(daten_) == [("2030-01-01", 9_900), ("2030-02-01", 10_000)]
+
+
+@pytest.mark.parametrize(
+    "besitze",
+    [[], [besitz(beginn="2030-05-01", km_beginn=10_000)]],
+    ids=["ohne_besitz", "besitz_beginnt_spaeter"],
+)
+@pytest.mark.parametrize(("tage", "warnung_ab"), [(1, 11_501), (10, 15_001)])
+def test_p14_warnung_ab_ohne_begonnenen_besitz(besitze, tage, warnung_ab):
+    """100 km je Tag; gewarnt wird über 1.500 km und über dem Fünffachen."""
+    assert kz.warnung_ab(daten(besitze), d("2030-03-31"), 10_000, tage) == warnung_ab
