@@ -27,6 +27,19 @@ export function teilung(min, max) {
   return Array.from({ length: letzte - erste + 1 }, (_, i) => Number(((erste + i) * schritt).toPrecision(12)));
 }
 
+/** Achse um die Nulllinie: Stufen 1, 2, 5, höchstens 6 und mindestens 4 Marken, 0 ist eine davon. */
+function teilungUmNull(min, max) {
+  // Gleiche Grenzen heißt hier: alle Werte sind 0.
+  const [von, bis] = min === max ? [-1, 1] : [min, max];
+  const stufe = 10 ** Math.floor(Math.log10((bis - von) / 5));
+  const grenzen = (s) => [Math.floor(von / s + 1e-9), Math.ceil(bis / s - 1e-9)];
+  const schritt = [1, 2, 5, 10, 20].map((f) => f * stufe).find((s) => grenzen(s)[1] - grenzen(s)[0] <= 5);
+  let [erste, letzte] = grenzen(schritt);
+  // Nach dem Sprung von 2 auf 5 können es nur 3 Marken sein.
+  if (letzte - erste < 3) letzte += 1;
+  return Array.from({ length: letzte - erste + 1 }, (_, i) => Number(((erste + i) * schritt).toPrecision(12)));
+}
+
 /** Nachkommastellen, die der Abstand der Marken braucht. */
 function stellenFuer(marken) {
   const schritt = marken[1] - marken[0];
@@ -36,11 +49,14 @@ function stellenFuer(marken) {
 /**
  * Werteachse: Marken in schönen Schritten. Säulen beginnen bei 0; Linien beziehen 0 nur ein, wenn das
  * Minimum höchstens 40 % des Maximums beträgt, sonst enger Ausschnitt mit 8 % Rand (konstant: ± 5 %).
+ * `art` "nulllinie": Abweichungen um 0, siehe `teilungUmNull`.
  */
 export function werteachse(min, max, hoehe, art) {
   const mitNull = art === "saeulen" || 5 * min <= 2 * max;
   const rand = max > min ? 0.08 * (max - min) : 0.05 * Math.abs(max);
-  const marken = mitNull ? teilung(Math.min(0, min), Math.max(0, max)) : teilung(min - rand, max + rand);
+  let marken;
+  if (art === "nulllinie") marken = teilungUmNull(Math.min(0, min), Math.max(0, max));
+  else marken = mitNull ? teilung(Math.min(0, min), Math.max(0, max)) : teilung(min - rand, max + rand);
   return { marken, stellen: stellenFuer(marken) };
 }
 
@@ -134,7 +150,7 @@ const punktsumme = (p) => p.gesamt ?? p.werte.reduce((s, w) => s + w, 0);
 
 function gemeinsam(k, breite, lo, hi, sprache, art) {
   // `konfig.nulllinie`: 0 liegt immer im Bereich.
-  const { marken, stellen: s } = werteachse(k.nulllinie ? Math.min(0, lo) : lo, k.nulllinie ? Math.max(0, hi) : hi, HOEHE, art);
+  const { marken, stellen: s } = werteachse(lo, hi, HOEHE, k.nulllinie ? "nulllinie" : art);
   const unten = marken[0];
   const oben = marken.at(-1);
   const innenH = HOEHE - OBEN - UNTEN;

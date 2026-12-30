@@ -42,6 +42,7 @@ export class FahrzeugDetail extends DialogeBasis {
     _fe: { state: true },
     _laeuft: { state: true },
     _excel: { state: true },
+    _mitWertverlust: { state: true },
   };
 
   static styles = [
@@ -60,6 +61,7 @@ export class FahrzeugDetail extends DialogeBasis {
       :host([schmal]) .kopfblock { flex-direction: column; }
       :host([schmal]) .foto { order: -1; width: 100%; }
       :host([schmal]) .verweise { flex-basis: 100%; }
+      .wertverlustwahl { margin-top: 12px; }
       .gross { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
       .karte h2 { margin: 0 0 8px; font-size: 14px; }
       .hinweise { list-style: none; margin: 0; padding: 0; }
@@ -96,6 +98,16 @@ export class FahrzeugDetail extends DialogeBasis {
     this._foto = null;
     this._w = null;
     this._fe = {};
+    this._mitWertverlust = true;
+  }
+
+  /** „Mit/Ohne Wertverlust“ gibt es nur bei Kauf und mit Finanzdetails; sonst gilt „mit“. */
+  _wertverlustWaehlbar(f) {
+    return istKauf(f) && !!this.rechte?.finanzdetails;
+  }
+
+  _mit(f) {
+    return !this._wertverlustWaehlbar(f) || this._mitWertverlust;
   }
 
   updated(geaendert) {
@@ -112,6 +124,7 @@ export class FahrzeugDetail extends DialogeBasis {
       this._daten = null;
       this._b = {};
       this._foto = null;
+      this._mitWertverlust = true;
       this.lade();
     }
   }
@@ -276,7 +289,7 @@ export class FahrzeugDetail extends DialogeBasis {
         ${this._hinweiskarte(k)}
         ${k?.kosten ? html`<section class="karte ganz">${this._kmKosten(f, k)}</section>` : nothing}
         ${fin ? html`<section class="karte">${this._kmVerlauf(f)}</section>` : nothing}
-        ${fin ? html`<section class="karte">${this._jahre()}</section>` : nothing}
+        ${fin ? html`<section class="karte">${this._jahre(f)}</section>` : nothing}
         <section class="karte">${this._kmStand()}</section>
         ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
@@ -315,13 +328,24 @@ export class FahrzeugDetail extends DialogeBasis {
     const energie = k.kosten?.je_km.energie;
     if ((elektro || phev) && energie != null) zeilen.push(this._kz(t.energiekosten, dezimal(energie, 2, 2, this.sprache), "€/100 km"));
     if (elektro && k.strom?.anzeige_vorhanden) zeilen.push(this._bordcomputer(k.strom));
-    if (k.kosten) zeilen.push(this._kz(t.kosten, mitEinheit(k.kosten.je_monat.gesamt == null ? "–" : `${dezimal(k.kosten.je_monat.gesamt / 100, 2, 2, this.sprache)} ${t.euro_monat}`)));
+    if (k.kosten) {
+      const jeMonat = k.kosten.je_monat[this._mit(f) ? "gesamt" : "gesamt_ohne_wertverlust"];
+      zeilen.push(this._kz(t.kosten, mitEinheit(jeMonat == null ? "–" : `${dezimal(jeMonat / 100, 2, 2, this.sprache)} ${t.euro_monat}`)));
+    }
     if (k.km.prognose_ende != null) zeilen.push(this._kz(t.prognose, km(k.km.prognose_ende, this.sprache), "km"));
     if (f.besitz?.vereinbarte_laufleistung_km != null) {
       const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
       zeilen.push(this._kz(t.km_vereinbart, km(f.besitz.vereinbarte_laufleistung_km, this.sprache), `km ${bezug}`.trim()));
     }
-    return html`<dl class="kennzahlen">${zeilen}</dl>`;
+    return html`<dl class="kennzahlen">${zeilen}</dl>
+      ${this._wertverlustWaehlbar(f)
+        ? html`<div class="wertverlustwahl">${umschaltgruppe({
+            eintraege: [{ wert: "mit", text: t.mit_wertverlust }, { wert: "ohne", text: t.ohne_wertverlust }],
+            gewaehlt: this._mitWertverlust ? "mit" : "ohne",
+            bei: (w) => (this._mitWertverlust = w === "mit"),
+            beschriftung: t.kat_wertverlust,
+          })}</div>`
+        : nothing}`;
   }
 
   // ---- Hinweise ----
@@ -421,11 +445,12 @@ export class FahrzeugDetail extends DialogeBasis {
     }
     zeilen.unshift({ name: t.jahre_km, wert: (j) => zahlen(j.km, 0, "km") });
     if (this.rechte?.finanzdetails) {
+      const ohne = this._mit(f) ? "" : "_ohne_wertverlust";
       zeilen.push(
         { name: t.jahre_energie, wert: (j) => zahlen(j.energie_cent, 2, "€", 100) },
-        { name: t.jahre_gesamt, wert: (j) => zahlen(j.gesamt_cent, 2, "€", 100) },
-        { name: t.jahre_ct, wert: (j) => zahlen(j.je_km, 1, t.cent_km_kurz) },
-        { name: t.jahre_monat, wert: (j) => zahlen(j.je_monat, 2, "€", 100) },
+        { name: t.jahre_gesamt, wert: (j) => zahlen(j[`gesamt${ohne}_cent`], 2, "€", 100) },
+        { name: t.jahre_ct, wert: (j) => zahlen(j[`je_km${ohne}`], 1, t.cent_km_kurz) },
+        { name: t.jahre_monat, wert: (j) => zahlen(j[`je_monat${ohne}`], 2, "€", 100) },
       );
     }
     const werte = zeilen.map((z) => jahre.map((j) => z.wert(j)));
@@ -491,6 +516,7 @@ export class FahrzeugDetail extends DialogeBasis {
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
       .kosten=${k.kosten}
+      .mit=${this._mit(f)}
       .gefahren=${k.km.gefahren}
       .besitzart=${f.besitz?.art}
       .hinweise=${hinweise}
@@ -531,13 +557,14 @@ export class FahrzeugDetail extends DialogeBasis {
     });
   }
 
-  _jahre() {
+  _jahre(f) {
     const t = this.t;
+    const mit = this._mit(f);
     return this._bereich(t.kosten_je_jahr, "kalenderjahre", (w) => {
       const jahre = [...w.eintraege].sort((a, b) => a.jahr - b.jahr);
       const namen = [...new Set(jahre.flatMap((j) => Object.keys(j.kategorien)))].filter((n) => n !== "einnahme");
       const wert = (j, n) => n === "wertverlust" ? j.wertverlust_cent : (j.kategorien[n]?.angerechnet_cent ?? 0);
-      const alle = [...namen, "wertverlust"].filter((n) => jahre.some((j) => wert(j, n) > 0));
+      const alle = [...namen, ...(mit ? ["wertverlust"] : [])].filter((n) => jahre.some((j) => wert(j, n) > 0));
       if (!alle.length) return this._leer(t.kosten_je_jahr, t.keine_daten_bereich);
       const einnahme = (j) => Math.abs(j.kategorien.einnahme?.angerechnet_cent ?? 0);
       const nurText = jahre.some((j) => einnahme(j) > 0) ? [{ name: kategorieName(t, "einnahme"), nurText: true }] : [];
@@ -553,7 +580,7 @@ export class FahrzeugDetail extends DialogeBasis {
           punkte: jahre.map((j) => ({
             text: String(j.jahr),
             werte: [...alle.map((n) => wert(j, n) / 100), ...nurText.map(() => einnahme(j) / 100)],
-            gesamt: j.gesamt_cent / 100,
+            gesamt: (mit ? j.gesamt_cent : j.gesamt_ohne_wertverlust_cent) / 100,
           })),
           reihen: [
             ...alle.map((n) => ({ name: n === "wertverlust" ? t.kat_wertverlust : kategorieName(t, n), farbe: `--ccp-d-${n}` })),

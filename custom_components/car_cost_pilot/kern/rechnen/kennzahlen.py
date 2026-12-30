@@ -476,6 +476,7 @@ def _jahreswerte(
         tage = (bis - von).days + 1
         km = teil.km
         real = teil.real_l_100km
+        gesamt, ohne = summen["gesamt"], summen["gesamt_ohne_wertverlust"]
         jahre.append(
             Jahreswerte(
                 jahr=jahr,
@@ -488,10 +489,12 @@ def _jahreswerte(
                 unterhalt_cent=summen["unterhalt"],
                 unterhalt_ohne_wertverlust_cent=summen["unterhalt_ohne_wertverlust"],
                 energie_cent=summen["energie"],
-                gesamt_cent=summen["gesamt"],
-                gesamt_ohne_wertverlust_cent=summen["gesamt_ohne_wertverlust"],
-                je_km=satz(Fraction(summen["gesamt"], km)) if km else None,
-                je_monat=satz(Fraction(summen["gesamt"], tage) * TAGE_JE_MONAT),
+                gesamt_cent=gesamt,
+                gesamt_ohne_wertverlust_cent=ohne,
+                je_km=satz(Fraction(gesamt, km)) if km else None,
+                je_km_ohne_wertverlust=satz(Fraction(ohne, km)) if km else None,
+                je_monat=satz(Fraction(gesamt, tage) * TAGE_JE_MONAT),
+                je_monat_ohne_wertverlust=satz(Fraction(ohne, tage) * TAGE_JE_MONAT),
                 liter_ml=sum(
                     t.menge_ml for t in auswertung.tankungen if von <= t.datum <= bis
                 ),

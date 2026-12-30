@@ -373,7 +373,9 @@ class Jahreswerte:
     gesamt_cent: int
     gesamt_ohne_wertverlust_cent: int
     je_km: Decimal | None
+    je_km_ohne_wertverlust: Decimal | None
     je_monat: Decimal
+    je_monat_ohne_wertverlust: Decimal
     liter_ml: int
     real_l_100km: Decimal | None
     geladen_wh: int
