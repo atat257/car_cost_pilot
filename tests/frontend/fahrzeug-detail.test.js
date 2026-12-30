@@ -1605,6 +1605,22 @@ describe("Karte „Abweichung Bordcomputer“", () => {
     expect(text(el).includes("Enthält Ladeverluste.")).toBe(mitLaden || mitReset);
   });
 
+  it("test_p8_Elektro, jede Linie nur mit ihren Werten: fehlende bleiben leer statt 0", async () => {
+    const ladungen = [1, 2].map((n) => ({ id: `l${n}`, fahrzeug_id: "f1", start: `2026-0${n}-10T10:00:00`, km: 1000 * n, wh_gemessen: 20000, betrag_cent: 600, soc_vor: null, soc_nach: null }));
+    const ladungsliste = {
+      eintraege: [
+        { ladung_id: "l1", abweichung: -1.2, abweichung_ab_reset: null },
+        { ladung_id: "l2", abweichung: null, abweichung_ab_reset: 0.8 },
+      ],
+    };
+    const { el } = await seite({ fahrzeuge: [benziner(1, ELEKTRISCH)], k: elektroKennzahlen(), antworten: { ladungen: { eintraege: ladungen }, ladungsliste } });
+    const tabelle = (await tabellenDialoge(el)).map((d) => d.tabellen).find((t) => t.includes("ab Reset"));
+    expect(eng(tabelle)).toContain("−1,2");
+    expect(eng(tabelle)).toContain("+0,8");
+    expect(tabelle).toContain("–");
+    expect(tabelle).not.toMatch(/NaN|null|undefined|[+−-]0,0/);
+  });
+
   async function diagramm(werte, extra) {
     const d = document.createElement("ccp-diagramm");
     d.sprache = "de";
@@ -1663,6 +1679,39 @@ describe("Alle Jahre und Gesamtbetrag im Jahresdiagramm", () => {
     expect(saeulen).toHaveLength(1);
     expect(saeulen[0]).toContain(jahre[0]);
     expect(saeulen[0]).toMatch(/Gesamt: 9\.999(,00)? €$/);
+  });
+
+  it("test_p9_Einnahmen als eigene Zeile mit Minus in Kästchen und Tabelle, die Säule zeigt nur die Kosten", async () => {
+    const jahre = (einnahme) => {
+      const eintraege = jahreswerte(2, { gesamt_cent: 455000 });
+      if (einnahme) {
+        eintraege.forEach((e, i) => {
+          e.kategorien = { ...e.kategorien, einnahme: { ...e.kategorien.tanken, angerechnet_cent: i === 0 ? -25000 : 0 } };
+        });
+      }
+      return eintraege;
+    };
+    const zeigen = async (einnahme) => {
+      const { el } = await seite({ antworten: { kalenderjahre: { eintraege: jahre(einnahme) } } });
+      const grafik = suche(el, '[role="img"][tabindex="0"]').at(-1);
+      const saeulen = [...grafik.querySelectorAll("rect"), ...suche(grafik, "rect")].map((r) => `${r.getAttribute("y")}/${r.getAttribute("height")}`);
+      return { el, saeulen };
+    };
+    const ohne = await zeigen(false);
+    const leer = (await kaestchen(ohne.el)).filter((t) => t.includes("Gesamt"));
+    expect(leer).toHaveLength(1);
+    expect(leer[0]).not.toContain("Einnahme");
+    aufraeumen();
+    const mit = await zeigen(true);
+    expect(ohne.saeulen.length).toBeGreaterThan(0);
+    expect(mit.saeulen).toEqual(ohne.saeulen);
+    const saeulen = (await kaestchen(mit.el)).filter((t) => t.includes("Gesamt"));
+    expect(saeulen).toHaveLength(1);
+    expect(saeulen[0]).toMatch(/Einnahmen?\D*[−-]250/);
+    expect(saeulen[0]).toContain("Gesamt: 4.550");
+    const tabelle = (await tabellenDialoge(mit.el)).map((d) => d.tabellen).find((t) => t.includes("Einnahme"));
+    expect(eng(tabelle)).toMatch(/[−-]250/);
+    expect(eng(tabelle)).not.toMatch(/[−-]0(,00)? €/);
   });
 });
 

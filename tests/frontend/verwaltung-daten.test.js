@@ -172,6 +172,59 @@ describe("Import: erkannte Einträge, Abweichungen und Hinweise", () => {
     expect(einspielKnopf(el)).toBeFalsy();
   });
 
+  it("test_p3_Datum, Zahl und Text je Feld in der Schreibweise der Sprache", async () => {
+    const { el } = await geprueft(
+      abweichung([
+        { feld: "leistung_von", vorhanden: "2026-01-01", datei: "2026-02-01" },
+        { feld: "soc_vor", vorhanden: 55, datei: 60 },
+        { feld: "waehrung", vorhanden: "EUR", datei: "CHF" },
+      ]),
+    );
+    const t = glatt(text(el));
+    expect(t).toContain("vorhanden 01.01.2026, Datei 01.02.2026");
+    expect(t).toContain("vorhanden 55, Datei 60");
+    expect(t).toContain("vorhanden EUR, Datei CHF");
+  });
+
+  it("test_p3_jedes verglichene Feld hat einen Namen, Ja/Nein steht nicht als 1/0", async () => {
+    const felder = {
+      voll: [1, 0],
+      soc_vor: [55, 60],
+      soc_nach: [80, 90],
+      waehrung: ["EUR", "CHF"],
+      land: ["DE", "CH"],
+      unterart: ["haftpflicht", "vollkasko"],
+      leistung_von: ["2026-01-01", "2026-02-01"],
+      leistung_bis: ["2026-03-01", "2026-04-01"],
+    };
+    const roh = [];
+    for (const language of ["de", "en"]) {
+      for (const [feld, [vorhanden, inDatei]] of Object.entries(felder)) {
+        const { el } = await geprueft(abweichung([{ feld, vorhanden, datei: inDatei }]), { language });
+        const t = glatt(text(el));
+        if (new RegExp(`(^|[^\\p{L}])${feld} (vorhanden|existing|present|stored)`, "u").test(t)) roh.push(`${language}:${feld}`);
+        if (feld === "voll" && /\b1, \w+ 0\b/.test(t)) roh.push(`${language}:voll=1/0`);
+        aufraeumen();
+      }
+    }
+    expect(roh).toEqual([]);
+  });
+
+  it("test_p3_Konflikt ohne Datum und Kilometerstand nennt keine", async () => {
+    const { el } = await geprueft(
+      ungueltig([{ grund: "aehnlich", tabelle: "fahrzeug", zeile: 2, id: "f1", datum: null, km: null, abweichungen: [{ feld: "betrag_cent", vorhanden: 100, datei: 200 }] }]),
+    );
+    const eintrag = punkte(el).concat(suche(el, "p").map((p) => glatt(p.textContent))).find((t) => t.includes("Betrag vorhanden 1,00, Datei 2,00"));
+    expect(eintrag).toMatch(/^Fahrzeug: Betrag/);
+    expect(eintrag).not.toMatch(/ vom | km|null|undefined|NaN/);
+  });
+
+  it("test_p3_ein erkannter Eintrag steht in der Einzahl", async () => {
+    const { el } = await geprueft(bericht({ tabellen: { tankung: { ...zahlen(3), erkannt: 1 } }, erkannte: [{ tabelle: "tankung", zeile: 5 }], hinweise: [] }));
+    expect(glatt(text(el))).toContain("1 Eintrag ist schon erfasst und wird nicht noch einmal angelegt");
+    expect(text(el)).not.toMatch(/1 Einträge/);
+  });
+
   it("test_p3_ein Wert fehlt auf einer Seite", async () => {
     const { el } = await geprueft(abweichung([{ feld: "betrag_cent", vorhanden: null, datei: 6900 }]));
     expect(text(el)).toContain("69,00");
@@ -203,6 +256,41 @@ describe("Import: Zielfahrzeug", () => {
   it("test_p4_ohne Ziel steht die Aufforderung", async () => {
     const { el } = await geprueft(mit({ ziel: "" }));
     expect(text(el)).toContain("Bitte das Zielfahrzeug wählen");
+  });
+
+  it("test_p4_Ziel ohne Grund: keine leere Klammer", async () => {
+    const { el } = await geprueft(mit({ ziel: "f1", ziel_name: "Testwagen 1", grund: "" }));
+    const t = glatt(text(el));
+    expect(t).toMatch(/vorhandenes Fahrzeug ‚Testwagen 1‘/);
+    expect(t).not.toMatch(/‘ \(|undefined/);
+  });
+
+  it.each([
+    ["abgelaufen", wirfFehler("ungueltige_daten", "Servertext"), /noch einmal wählen/],
+    ["Verbindungsabbruch", wirfOhneCode(), /Verbindung/],
+  ])("test_p4_Auswahl scheitert (%s): Meldung, der alte Prüfbericht wird nicht eingespielt", async (_, antwort, satz) => {
+    const { el, aufrufe } = await geprueft(mit(), { antworten: { import_ziele: antwort } });
+    const s = wahl(el)[0];
+    s.value = [...s.options].find((o) => glatt(o.textContent) === "Testwagen 1").value;
+    s.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await ruhe(8);
+    expect(meldungen(el).join(" ")).toMatch(satz);
+    expect(text(el)).not.toContain("Servertext");
+    expect(einspielKnopf(el)).toBeFalsy();
+    expect(aufrufeVon(aufrufe, "import_ausfuehren")).toHaveLength(0);
+  });
+
+  it("test_p4_Rückfrage geschlossen: nichts wird eingespielt, sie lässt sich wieder öffnen", async () => {
+    const { el, aufrufe } = await geprueft(mit());
+    einspielKnopf(el).click();
+    await ruhe(4);
+    suche(el, "ccp-dialog")[0].dispatchEvent(new CustomEvent("ccp-schliessen", { bubbles: true, composed: true }));
+    await ruhe(4);
+    expect(knopf(el, "Ja, einspielen")).toBeFalsy();
+    expect(aufrufeVon(aufrufe, "import_ausfuehren")).toHaveLength(0);
+    einspielKnopf(el).click();
+    await ruhe(4);
+    expect(knopf(el, "Ja, einspielen")).toBeTruthy();
   });
 
   it("test_p4_ohne „fahrzeuge“ im Bericht kein Abschnitt", async () => {
@@ -287,6 +375,41 @@ describe("Export einzelner Fahrzeuge", () => {
     knopf(el, "Export herunterladen").click();
     await ruhe(6);
     expect(aufrufeVon(aufrufe, "export_vorbereiten").map((a) => a.fahrzeuge)).toEqual([["f1"]]);
+  });
+
+  it("test_p12_Häkchen entfernt sperrt wieder; zurück auf „Alle“ ohne Schlüssel „fahrzeuge“", async () => {
+    const { el, aufrufe } = await export_();
+    knopf(el, "Einzelne Fahrzeuge").click();
+    await ruhe(4);
+    kaesten(el)[0].click();
+    await ruhe(4);
+    expect(knopf(el, "Export herunterladen").disabled).toBe(false);
+    kaesten(el)[0].click();
+    await ruhe(4);
+    expect(knopf(el, "Export herunterladen").disabled).toBe(true);
+    knopf(el, "Alle").click();
+    await ruhe(4);
+    expect(kaesten(el)).toHaveLength(0);
+    knopf(el, "Export herunterladen").click();
+    await ruhe(6);
+    expect(aufrufeVon(aufrufe, "export_vorbereiten")).toHaveLength(1);
+    expect(aufrufeVon(aufrufe, "export_vorbereiten")[0]).not.toHaveProperty("fahrzeuge");
+  });
+
+  it("test_p12_Fahrzeugliste nicht ladbar: Meldung in der Karte Export, nichts wird exportiert", async () => {
+    let gestoert = false;
+    const { el, aufrufe } = await oeffnen({
+      antworten: { fahrzeuge: (a) => (gestoert ? wirfOhneCode()(a) : { eintraege: [wagen(1)] }) },
+    });
+    gestoert = true;
+    knopf(el, "Einzelne Fahrzeuge").click();
+    await ruhe(6);
+    expect(meldungen(el).join(" ")).toMatch(/Verbindung/);
+    const t = text(el);
+    expect(t.indexOf("Verbindung")).toBeLessThan(t.indexOf("Daten importieren"));
+    expect(kaesten(el)).toHaveLength(0);
+    expect(knopf(el, "Export herunterladen").disabled).toBe(true);
+    expect(aufrufeVon(aufrufe, "export_vorbereiten")).toHaveLength(0);
   });
 });
 

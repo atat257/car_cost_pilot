@@ -767,6 +767,14 @@ describe("Energie mit Ladevorgängen", () => {
     expect(text(el)).not.toContain("ladestopp");
   });
 
+  it("test_p6_Eintrag einer Ladung im Ladestopp: Verbrauch „– (zusammen mit der nächsten Ladung)“", async () => {
+    const { el } = await nurStrom([ladung(1)], { werte: { l1: { ausgeschlossen: "ladestopp" } } });
+    await oeffneEintrag(el);
+    const dialog = suche(el, "ccp-dialog").at(-1);
+    expect(text(dialog).replace(/\s+/g, " ")).toContain("– (zusammen mit der nächsten Ladung)");
+    expect(text(dialog)).not.toContain("ladestopp");
+  });
+
   it("test_p5_Eintrag eines inaktiven Fahrzeugs öffnen, bearbeiten und speichern", async () => {
     const alt = benziner(2, {}, { ende: "2025-01-01" });
     const { el, aufrufe } = await liste([tankung(1, { fahrzeug_id: "f2", zeitpunkt: "2024-11-05T08:00:00+01:00" })], {

@@ -118,6 +118,14 @@ describe("Rückfrage zum Kilometerstand vor dem Speichern", () => {
   const gesendet = (r, f) => aufrufeVon(r.aufrufe, f.befehl);
   const gefragt = (el) => SATZ.test(text(el).replace(/\s+/g, " "));
 
+  it("test_p14_ein Tag Abstand steht in der Einzahl", async () => {
+    const f = FORMULARE[0][1];
+    const unten = { ...RAHMEN.unten, datum: "2026-05-16" };
+    const r = await f.oeffne({ km_rahmen: { ...RAHMEN, unten } }, "100000");
+    await f.speichern(r.el);
+    expect(text(r.el).replace(/\s+/g, " ")).toContain("in 1 Tag seit der Tankung vom 16.05.2026");
+  });
+
   describe.each(FORMULARE)("%s", (_n, f) => {
     it.each([false, true])("test_p14_Rückfrage, „Trotzdem speichern“ speichert genau einmal (schmal=%s)", async (narrow) => {
       const r = await f.oeffne({ km_rahmen: RAHMEN }, "100000", narrow);
@@ -160,6 +168,19 @@ describe("Rückfrage zum Kilometerstand vor dem Speichern", () => {
       await f.speichern(r.el);
       expect(text(r.el)).toContain("Bitte Kilometerstand oder Datum ändern.");
       expect(text(r.el)).not.toContain("Stimmt der Kilometerstand?");
+    });
+
+    it("test_p14_Ablehnung nach „Trotzdem speichern“ nennt den inzwischen erfassten Beleg", async () => {
+      let rahmen = RAHMEN;
+      const r = await f.oeffne({ km_rahmen: () => rahmen, [f.befehl]: wirfFehler("ungueltige_daten", "km_folge") }, "100000");
+      await f.speichern(r.el);
+      rahmen = { ...RAHMEN, oben: { km: 500, datum: "2026-06-01", art: "tankung" } };
+      knopf(r.el, "Trotzdem speichern").click();
+      await ruhe(10);
+      const t = text(r.el).replace(/\s+/g, " ");
+      expect(t).toContain("Bitte Kilometerstand oder Datum ändern.");
+      expect(t).toContain("01.06.2026");
+      expect(gesendet(r, f)).toHaveLength(1);
     });
   });
 });
