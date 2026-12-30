@@ -371,7 +371,7 @@ def _vergeben(
         else:
             treffer = Treffer("erkannt")
             if hinweis:
-                _hinweis(plan, tabelle, nummer, "Freitext oder Uhrzeit weichen ab.")
+                _hinweis(plan, tabelle, nummer, "freitext")
         plan.treffer[(tabelle, nummer)] = treffer
 
     # Genaue Treffer zuerst, unter ihnen die ohne Widerspruch
@@ -397,11 +397,11 @@ def _vergeben(
                 nimm(nummer, zeile, alt, abweichungen, False)
                 continue
         if tabelle == "ladung" and any(a["km"] == zeile.get("km") for a in vorhanden):
-            _hinweis(plan, tabelle, nummer, "Weitere Ladung am selben Stand.")
+            _hinweis(plan, tabelle, nummer, "gleicher_stand")
 
 
-def _hinweis(plan: Plan, tabelle: str, nummer: int, text: str) -> None:
-    plan.hinweise.append({"tabelle": tabelle, "zeile": nummer, "text": text})
+def _hinweis(plan: Plan, tabelle: str, nummer: int, grund: str) -> None:
+    plan.hinweise.append({"tabelle": tabelle, "zeile": nummer, "grund": grund})
 
 
 def planen(
@@ -430,7 +430,7 @@ def planen(
         else:
             treffer = Treffer("erkannt")
             if hinweis:
-                _hinweis(plan, "fahrzeug", nummer, "Freitexte weichen ab.")
+                _hinweis(plan, "fahrzeug", nummer, "freitext")
         plan.treffer[("fahrzeug", nummer)] = treffer
 
     # Auch ein Fahrzeug mit gleicher ID kann neue Belege mitbringen.
