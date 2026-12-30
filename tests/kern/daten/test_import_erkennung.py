@@ -604,3 +604,81 @@ def test_p4_zielwahl_fuer_fahrzeug_ausserhalb_der_datei(db):
     k = kontext(quelle="import")
     with pytest.raises(export_import.UngueltigeDaten):
         rufe(db, export_import.vorschau, datei(), k, BERLIN, {kennung(99): "neu"})
+
+
+# ------------------------------------------------------------- Dezimaltexte
+
+FREMD = {"waehrung": "CHF", "original_betrag_cent": 7850, "kurs_eur": "1.05"}
+# Alle als Dezimaltext gespeicherten Spalten der wiedererkannten Belege
+DEZIMALFELDER = [
+    ("tankung", "anzeige_verbrauch", {}),
+    ("tankung", "kurs_eur", FREMD),
+    ("ladung", "anzeige_verbrauch", {}),
+    ("ladung", "anzeige_ab_laden", {}),
+    ("ladung", "kurs_eur", FREMD),
+    ("besitz", "zinssatz", {}),
+    ("besitz", "satz_mehr_eur_km", {}),
+    ("besitz", "satz_minder_eur_km", {}),
+]
+dezimalfelder = pytest.mark.parametrize(
+    ("tabelle", "spalte", "weitere"),
+    DEZIMALFELDER,
+    ids=[f"{t}_{s}" for t, s, _ in DEZIMALFELDER],
+)
+
+
+def mit_dezimalwert(db, tabelle, spalte, weitere, wert) -> str:
+    fz = fahrzeug(db, **WAGEN)
+    eintrag(db, tabelle, fz, **weitere | {spalte: wert})
+    return fz
+
+
+def dezimaldatei(tabelle, spalte, weitere, wert) -> dict:
+    return datei(**{tabelle: [zeile(tabelle, 2, **weitere | {spalte: wert})]})
+
+
+@dezimalfelder
+@pytest.mark.parametrize(
+    ("vorhanden", "in_datei"),
+    [("8.1", "8.10"), ("8.10", "8.1")],
+    ids=["null_in_datei", "null_vorhanden"],
+)
+def test_gleiche_zahl_in_anderer_schreibweise_ist_erkannt(
+    db, tabelle, spalte, weitere, vorhanden, in_datei
+):
+    fz = mit_dezimalwert(db, tabelle, spalte, weitere, vorhanden)
+    vorher = bestand(db, tabelle, fz)
+    inhalt = dezimaldatei(tabelle, spalte, weitere, in_datei)
+    bericht = vorschau(db, inhalt)
+    assert bericht["gueltig"], bericht["meldungen"]
+    assert zahl(bericht, tabelle) == {"erkannt": 1}
+    assert bericht["meldungen"] == []
+    assert bericht["hinweise"] == []
+    ausfuehren(db, inhalt)
+    assert bestand(db, tabelle, fz) == vorher
+
+
+@dezimalfelder
+def test_andere_zahl_ist_konflikt_mit_beiden_werten(db, tabelle, spalte, weitere):
+    mit_dezimalwert(db, tabelle, spalte, weitere, "8.1")
+    bericht = vorschau(db, dezimaldatei(tabelle, spalte, weitere, "8.2"))
+    assert not bericht["gueltig"]
+    assert zahl(bericht, tabelle) == {"konflikt": 1}
+    (meldung,) = bericht["meldungen"]
+    assert meldung["abweichungen"] == [
+        {"feld": spalte, "vorhanden": "8.1", "datei": "8.2"}
+    ]
+
+
+@dezimalfelder
+def test_unlesbarer_dezimalwert_der_datei_bricht_nicht_ab(db, tabelle, spalte, weitere):
+    fz = mit_dezimalwert(db, tabelle, spalte, weitere, "8.1")
+    vorher = bestand(db, tabelle, fz)
+    for wert in ("acht", "8,1", "NaN", "sNaN", "Infinity", ["8.1"], {"wert": "8.1"}):
+        inhalt = dezimaldatei(tabelle, spalte, weitere, wert)
+        bericht = vorschau(db, inhalt)
+        assert not bericht["gueltig"], wert
+        assert bericht["meldungen"], wert
+        with pytest.raises(export_import.UngueltigeDaten):
+            ausfuehren(db, inhalt)
+        assert bestand(db, tabelle, fz) == vorher, wert
