@@ -265,6 +265,15 @@ describe("Import: erkannte Einträge, Abweichungen und Hinweise", () => {
     expect(maengel).toEqual([]);
   });
 
+  it("test_p3_unbekannte Werte aus der Datei stehen im Konflikt, wie sie sind", async () => {
+    const code = await konfliktzeile("besitz", "bezugsweg", "haendlerkauf", "tauschboerse", "de");
+    expect(code).toMatch(/tauschboerse/i);
+    const felder = await konfliktzeile("fahrzeug", "pflichtfelder", { wartung: [] }, { zubehoer: ["sonderfeld"] }, "de");
+    expect(felder).toContain("zubehoer: sonderfeld");
+    expect(felder).toContain("–");
+    for (const t of [code, felder]) expect(t).not.toMatch(/undefined|\bnull\b|NaN|\[object/);
+  });
+
   it("test_p3_Konflikt ohne Datum und Kilometerstand nennt keine", async () => {
     const { el } = await geprueft(
       ungueltig([{ grund: "aehnlich", tabelle: "fahrzeug", zeile: 2, id: "f1", datum: null, km: null, abweichungen: [{ feld: "betrag_cent", vorhanden: 100, datei: 200 }] }]),
