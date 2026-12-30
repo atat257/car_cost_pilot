@@ -480,6 +480,16 @@ def test_p3_ungueltige_zeile_zum_vorhandenen_fahrzeug(db, tabelle, abweichung):
     assert bestand(db, tabelle, fz) == vorher
 
 
+def test_p3_fehlender_wert_ist_kein_konflikt(db):
+    """Gleicher Stand, ohne Betrag: nichts widerspricht, die Zeile ist nur ungültig."""
+    fz = fahrzeug(db, **WAGEN)
+    eintrag(db, "tankung", fz)
+    bericht = vorschau(db, datei(tankung=[zeile("tankung", 2, betrag_cent=None)]))
+    assert not bericht["gueltig"]
+    assert zahl(bericht, "tankung") == {"fehler": 1}, bericht["meldungen"]
+    assert [m["grund"] for m in bericht["meldungen"]] == ["zeile"]
+
+
 def test_p3_fahrzeugzeile_ohne_kennung_ist_ungueltig(db):
     fahrzeug(db, **WAGEN)
     ohne = {k: w for k, w in wagenzeile().items() if k != "id"}
