@@ -1,0 +1,15 @@
+[
+  "abschnitt_fahrzeug", "abschnitt_kosten", "abschnitt_nutzung", "angerechnet", "antrieb_elektro", "antrieb_hev",
+  "antrieb_phev", "antrieb_verbrenner", "antriebsart", "anzeige", "anzeige_laden", "baujahr", "beginn", "betrag",
+  "bezeichnung", "blatt_jahre", "blatt_kosten", "blatt_ladungen", "blatt_positionen", "blatt_tankungen",
+  "blatt_uebersicht", "blatt_werte", "datum", "durchgefuehrt_von", "ende", "fahrleistung", "fin", "fuellstand",
+  "gefahren", "gesamt", "gesamt_ohne", "gezahlt", "hersteller", "hinweis", "ja", "jahr", "je_100km", "je_jahr",
+  "je_monat", "kat_behoerde", "kat_dienstwagen", "kat_einnahme", "kat_einnahme_energie", "kat_laden",
+  "kat_leasing_miete", "kat_pflege", "kat_sonstiges", "kat_tanken", "kat_versicherung", "kat_wartung",
+  "kategorie", "kaufpreis", "kennzeichen", "km", "km_beginn", "kommentar", "kraftstoff_benzin", "kraftstoff_cng",
+  "kraftstoff_diesel", "kraftstoff_lpg", "kraftstoff_strom", "kraftstoffart", "kurs", "ladeart", "ladeart_ac",
+  "ladeart_dc", "land", "leistung_bis", "leistung_von", "material", "menge", "modell", "nummer", "original",
+  "position", "preis", "quelle_dat_schwacke", "quelle_haendlerangebot", "quelle_schaetzung", "rate", "soc_nach",
+  "soc_vor", "sorte", "stand", "tags", "uhrzeit", "unterart", "verbrauch", "verbrauch_strom", "verkaufspreis",
+  "voll", "vor_uebernahme", "waehrung", "wert", "wertquelle", "wertverlust"
+]
