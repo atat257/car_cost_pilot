@@ -71,6 +71,99 @@ function inReihenfolge(el, namen) {
 
 const paar = (el, ...namen) => namen.map((n) => feld(el, n));
 
+import { kostenDialog } from "./hilfen-ap7b.js";
+import { kategorieWaehlen } from "./hilfen-kosten.js";
+import { wirfFehler } from "./hilfen.js";
+
+describe("Rückfrage zum Kilometerstand vor dem Speichern", () => {
+  const RAHMEN = { unten: { km: 12000, datum: "2026-05-03", art: "tankung" }, oben: null, warnung_ab: 100000 };
+  const SATZ = /Das wären 88\.000 km in 14 Tagen seit der Tankung vom 03\.05\.2026\. Stimmt der Kilometerstand\?/;
+  const WERTE = { Menge: "10", Gesamtpreis: "12" };
+  const energie = (art, fahrzeug, befehl) => ({
+    befehl,
+    speichern: sichern,
+    async oeffne(antworten, km, narrow) {
+      if (narrow) window.innerWidth = 390;
+      const r = await oeffneForm(art, { fahrzeug, antworten });
+      await ausfuellen(r.el, { Kilometerstand: km, ...WERTE });
+      setze(r.el, "Datum", "2026-05-17");
+      await ruhe(4);
+      return r;
+    },
+  });
+  const FORMULARE = [
+    ["Tanken", energie("Tankung", "benzin", "tankung_speichern")],
+    ["Laden", energie("Ladevorgang", "elektro", "ladung_speichern")],
+    ["AdBlue", energie("AdBlue", "diesel", "adblue_speichern")],
+    ["Kostenposten", {
+      befehl: "kostenposten_speichern",
+      async speichern(el) {
+        knopf(el, "Speichern").click();
+        await ruhe(10);
+      },
+      async oeffne(antworten, km, narrow) {
+        if (narrow) window.innerWidth = 390;
+        const r = await kostenDialog({ antworten: { kostenposten_speichern: { id: "k1" }, ...antworten } });
+        kategorieWaehlen(r.el, "pflege");
+        await ruhe(4);
+        setze(r.el, "Bezeichnung", "Testposten");
+        setze(r.el, "Betrag", "10");
+        setze(r.el, "Kilometerstand", km);
+        setze(r.el, "Datum", "2026-05-17");
+        await ruhe(4);
+        return r;
+      },
+    }],
+  ];
+  const gesendet = (r, f) => aufrufeVon(r.aufrufe, f.befehl);
+  const gefragt = (el) => SATZ.test(text(el).replace(/\s+/g, " "));
+
+  describe.each(FORMULARE)("%s", (_n, f) => {
+    it.each([false, true])("test_p14_Rückfrage, „Trotzdem speichern“ speichert genau einmal (schmal=%s)", async (narrow) => {
+      const r = await f.oeffne({ km_rahmen: RAHMEN }, "100000", narrow);
+      await f.speichern(r.el);
+      expect(gefragt(r.el)).toBe(true);
+      expect(gesendet(r, f)).toHaveLength(0);
+      knopf(r.el, "Trotzdem speichern").click();
+      await ruhe(10);
+      expect(gesendet(r, f)).toHaveLength(1);
+    });
+
+    it("test_p14_„Korrigieren“ speichert nicht, ein neuer hoher Wert fragt wieder", async () => {
+      const r = await f.oeffne({ km_rahmen: RAHMEN }, "100000");
+      await f.speichern(r.el);
+      knopf(r.el, "Korrigieren").click();
+      await ruhe(6);
+      expect(gefragt(r.el)).toBe(false);
+      expect(gesendet(r, f)).toHaveLength(0);
+      setze(r.el, "Kilometerstand", "120000");
+      await ruhe(4);
+      await f.speichern(r.el);
+      expect(text(r.el)).toContain("Stimmt der Kilometerstand?");
+      expect(gesendet(r, f)).toHaveLength(0);
+    });
+
+    it.each([
+      ["unter der Schwelle", RAHMEN, "99999"],
+      ["keine Schwelle", { ...RAHMEN, warnung_ab: null }, "100000"],
+      ["km_rahmen scheitert", wirfFehler("nicht_bereit", "x"), "100000"],
+    ])("test_p14_ohne Rückfrage: %s", async (_fall, km_rahmen, km) => {
+      const r = await f.oeffne({ km_rahmen }, km);
+      await f.speichern(r.el);
+      expect(text(r.el)).not.toContain("Stimmt der Kilometerstand?");
+      expect(gesendet(r, f)).toHaveLength(1);
+    });
+
+    it("test_p14_die Ablehnung der Kilometerfolge geht vor", async () => {
+      const oben = { km: 500, datum: "2026-06-01", art: "tankung" };
+      const r = await f.oeffne({ km_rahmen: { ...RAHMEN, oben }, [f.befehl]: wirfFehler("ungueltige_daten", "km_folge") }, "100000");
+      await f.speichern(r.el);
+      expect(text(r.el)).toContain("Bitte Kilometerstand oder Datum ändern.");
+      expect(text(r.el)).not.toContain("Stimmt der Kilometerstand?");
+    });
+  });
+});
+
 describe("Arten je Fahrzeug", () => {
   it.each([
     ["benzin", []],
