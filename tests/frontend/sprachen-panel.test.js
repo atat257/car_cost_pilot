@@ -183,6 +183,30 @@ describe("AP11 P9 Sprachen im Panel", () => {
     expect(text(el)).not.toContain(de[`fehler_${code}`]);
   });
 
+  it.each([2, 3])("test_B_a_Kostenliste auf Englisch: %s line items, klein geschrieben", async (anzahl) => {
+    const positionen = Array.from({ length: anzahl }, (_, i) => ({ bezeichnung: `Teil ${i + 1}`, betrag_cent: 100 }));
+    const { el } = await oeffne("en", { route: "/kosten", extra: { kostenposten: { eintraege: [posten(1, { positionen })] } } });
+    expect(text(el)).toContain(`${anzahl} line items`);
+  });
+
+  it.each([
+    ["en", "Years at a glance", "Year"],
+    ["de", de.jahre_titel, "Jahr"],
+  ])("test_B_b_%s: erster Spaltenkopf der Jahresübersicht ist groß geschrieben", async (language, titel, kopf) => {
+    const { el } = await oeffne(language, { route: "/fahrzeuge/f1" });
+    const [bereich] = suche(el, `[role=region][aria-label="${titel}"]`);
+    expect(bereich).toBeDefined();
+    expect(bereich.querySelector("thead th").textContent.trim()).toBe(kopf);
+  });
+
+  it.each(["berechnet_aus_gesamt", "berechnet_aus_je", "hinweis_menge"])(
+    "test_B_c_%s nennt auf Englisch wie das Feld „Quantity“ die quantity, nicht amount",
+    (schluessel) => {
+      expect(en[schluessel]).toMatch(/\bquantity\b/i);
+      expect(en[schluessel]).not.toMatch(/\bamount\b/i);
+    },
+  );
+
   it("test_p9_Druckansicht des Checkhefts in der gewählten Sprache", async () => {
     const fenster = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, "contentWindow").get;
     vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockImplementation(function () {
