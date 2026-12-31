@@ -190,6 +190,15 @@ describe("AP11 P9 Sprachen im Panel", () => {
   });
 
   it.each([
+    ["en", /\b1 line item\b/],
+    ["de", /\b1 Position\b/],
+  ])("test_B_a_Kostenliste_%s: eine einzelne Position steht in der Einzahl", async (language, einzahl) => {
+    const positionen = [{ bezeichnung: "Teil 1", betrag_cent: 100 }];
+    const { el } = await oeffne(language, { route: "/kosten", extra: { kostenposten: { eintraege: [posten(1, { positionen })] } } });
+    expect(text(el)).toMatch(einzahl);
+  });
+
+  it.each([
     ["en", "Years at a glance", "Year"],
     ["de", de.jahre_titel, "Jahr"],
   ])("test_B_b_%s: erster Spaltenkopf der Jahresübersicht ist groß geschrieben", async (language, titel, kopf) => {
