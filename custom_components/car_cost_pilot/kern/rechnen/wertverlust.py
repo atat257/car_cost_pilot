@@ -106,7 +106,7 @@ class Restwertkurve:
         """Restwert und Wertverlust zum Stichtag."""
         restwert = cent(self._wert(stichtag))
         rate_seit = None
-        if self.verkauf is None and stichtag > self.daten[-1]:
+        if self.verkauf is None:
             i = self._vergleichspunkt()
             rate_seit = None if i is None else self.daten[i]
         return Wertverlustwerte(

@@ -6,8 +6,8 @@ import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, inaktivSchalter, umschaltgruppe, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import "../bausteine/tankung-formular.js";
-
-const SEITE = 50;
+import { SEITE, Jahresstand, jahresbalken, jahresStile } from "../bausteine/jahresgruppen.js";
+import { datumUhrzeitAus } from "../eingabe.js";
 
 export class Tankungen extends DialogeBasis {
   static properties = {
@@ -15,6 +15,7 @@ export class Tankungen extends DialogeBasis {
     inaktivAnzeigen: { type: Boolean },
     fahrzeugwahl: {},
     fahrzeugFest: {},
+    jahre: { type: Boolean },
     unterpfad: {},
     _art: { state: true },
     _neuArt: { state: true },
@@ -26,6 +27,7 @@ export class Tankungen extends DialogeBasis {
 
   static styles = [
     DialogeBasis.styles,
+    jahresStile,
     css`
       .tabelle {
         container-type: inline-size;
@@ -52,6 +54,8 @@ export class Tankungen extends DialogeBasis {
     this._anzahl = SEITE;
     this._lnr = 0;
     this._art = "";
+    this.jahre = false;
+    this._jahresstand = new Jahresstand(this);
     this._neuArt = "tankung";
   }
 
@@ -90,6 +94,7 @@ export class Tankungen extends DialogeBasis {
     this._zeilen = new Map();
     this._anzahl = SEITE;
     this._art = "";
+    this._jahresstand.neu();
     this.schliesse();
     this._meldung = null;
     return this._ladeListe(id);
@@ -408,10 +413,11 @@ export class Tankungen extends DialogeBasis {
     </button>`;
   }
 
-  _tabelle(sichtbar) {
+  _tabelle(sichtbar, gruppen) {
     const t = this.t;
     const [tanken, laden] = this._arten(this._fahrzeug);
     const preisJe = !laden ? this._preisJe : tanken ? t.en_preis_je_einheit : t.preis_je.replace("{einheit}", "kWh");
+    const spalten = laden ? 10 : 9;
     return html`<div class="tabelle">
       <table>
         <thead>
@@ -428,57 +434,78 @@ export class Tankungen extends DialogeBasis {
             <th>${t.spalte_aktionen}</th>
           </tr>
         </thead>
-        <tbody>
-          ${sichtbar.map((e) => {
-            const w = this._werte(e);
-            return html`<tr
-              tabindex="0"
-              @click=${() => this.oeffne("details", e)}
-              @keydown=${(ev) => this._eintragTaste(ev, e)}
-            >
-              <td>${this._artSymbol(e)} ${w.datum}</td>
-              <td class="r">${mitEinheit(w.km)}${w.gefahren ? html`<small>+${w.gefahren}</small>` : nothing}</td>
-              <td class="r">${mitEinheit(w.menge)}</td>
-              <td class="r">${mitEinheit(w.je_liter)}</td>
-              <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
-              <td class="r">${this._verbrauch(w) || "–"}</td>
-              ${laden ? html`<td class="r">${w.ladestand || "–"}</td>` : nothing}
-              <td class="r breit">${mitEinheit(w.anzeige || "–")}${w.abweichung || w.zusatz ? html`<small>${w.abweichung || w.zusatz}</small>` : nothing}</td>
-              <td>${w.sorte} ${this._marken(e, w)}</td>
-              <td class="aktionen">
-                ${this.darfAendern(e)
-                  ? html`${this._symbolknopf("stift", t.bearbeiten, () => this.oeffne("aendern", e))}${this._symbolknopf(
-                      "korb",
-                      t.loeschen,
-                      () => this.oeffne("details", e, true),
-                    )}`
-                  : nothing}
-              </td>
-            </tr>`;
-          })}
-        </tbody>
+        ${gruppen
+          ? gruppen.map(
+              (g) => html`<tbody>
+                <tr class="jahrzeile"><td colspan=${spalten}>${jahresbalken(g, t)}</td></tr>
+                ${g.sichtbar.map((e) => this._zeile(e, laden))}
+                ${g.weitere ? html`<tr class="mehrzeile"><td colspan=${spalten}>${this._mehrKnopf(g.mehr)}</td></tr>` : nothing}
+              </tbody>`,
+            )
+          : html`<tbody>
+              ${sichtbar.map((e) => this._zeile(e, laden))}
+            </tbody>`}
       </table>
     </div>`;
   }
 
-  _eintraege(sichtbar) {
+  _zeile(e, laden) {
+    const t = this.t;
+    const w = this._werte(e);
+    return html`<tr
+      tabindex="0"
+      @click=${() => this.oeffne("details", e)}
+      @keydown=${(ev) => this._eintragTaste(ev, e)}
+    >
+      <td>${this._artSymbol(e)} ${w.datum}</td>
+      <td class="r">${mitEinheit(w.km)}${w.gefahren ? html`<small>+${w.gefahren}</small>` : nothing}</td>
+      <td class="r">${mitEinheit(w.menge)}</td>
+      <td class="r">${mitEinheit(w.je_liter)}</td>
+      <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
+      <td class="r">${this._verbrauch(w) || "–"}</td>
+      ${laden ? html`<td class="r">${w.ladestand || "–"}</td>` : nothing}
+      <td class="r breit">${mitEinheit(w.anzeige || "–")}${w.abweichung || w.zusatz ? html`<small>${w.abweichung || w.zusatz}</small>` : nothing}</td>
+      <td>${w.sorte} ${this._marken(e, w)}</td>
+      <td class="aktionen">
+        ${this.darfAendern(e)
+          ? html`${this._symbolknopf("stift", t.bearbeiten, () => this.oeffne("aendern", e))}${this._symbolknopf(
+              "korb",
+              t.loeschen,
+              () => this.oeffne("details", e, true),
+            )}`
+          : nothing}
+      </td>
+    </tr>`;
+  }
+
+  _mehrKnopf(mehr) {
+    return html`<button type="button" class="knopf" @click=${mehr}>${this.t.weitere_anzeigen}</button>`;
+  }
+
+  _eintraege(sichtbar, gruppen) {
     return html`<div class="eintraege">
-      ${sichtbar.map((e) => {
-        const w = this._werte(e);
-        return html`<div
-          class="eintrag"
-          role="button"
-          tabindex="0"
-          @click=${() => this.oeffne("details", e)}
-          @keydown=${(ev) => this._eintragTaste(ev, e)}
-        >
-          <b>${this._artSymbol(e)} ${w.datum}</b>
-          <b class="r zahl">${mitEinheit(w.betrag)}</b>
-          <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
-          <span class="r zahl leise">${e.art === "ladung" && !w.stopp ? w.verbrauch : this._verbrauch(w)}</span>
-          <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>
-        </div>`;
-      })}
+      ${gruppen
+        ? gruppen.map(
+            (g) => html`${jahresbalken(g, this.t)}${g.sichtbar.map((e) => this._karte(e))}${g.weitere ? this._mehrKnopf(g.mehr) : nothing}`,
+          )
+        : sichtbar.map((e) => this._karte(e))}
+    </div>`;
+  }
+
+  _karte(e) {
+    const w = this._werte(e);
+    return html`<div
+      class="eintrag"
+      role="button"
+      tabindex="0"
+      @click=${() => this.oeffne("details", e)}
+      @keydown=${(ev) => this._eintragTaste(ev, e)}
+    >
+      <b>${this._artSymbol(e)} ${w.datum}</b>
+      <b class="r zahl">${mitEinheit(w.betrag)}</b>
+      <span class="leise zahl">${[w.km, w.menge].filter(Boolean).join(", ")}</span>
+      <span class="r zahl leise">${e.art === "ladung" && !w.stopp ? w.verbrauch : this._verbrauch(w)}</span>
+      <span>${e.art === "ladung" ? [w.sorte, w.ladestand].filter(Boolean).join(", ") : w.sorte} ${this._marken(e, w)}</span>
     </div>`;
   }
 
@@ -504,11 +531,11 @@ export class Tankungen extends DialogeBasis {
       else if (gefiltert.length === 0) liste = html`<p>${tanken && this._art !== "ladung" ? t.keine_tankungen : t.en_keine_ladungen}</p>`;
       else {
         const sortiert = [...gefiltert].sort((a, b) => zeit(b) - zeit(a));
+        const jahrVon = (e) => datumUhrzeitAus(e.art === "ladung" ? e.start : e.zeitpunkt, this.zeitzone).datum.slice(0, 4);
+        const gruppen = this.jahre ? this._jahresstand.gruppen(sortiert, jahrVon, this.heute.slice(0, 4), false) : null;
         const sichtbar = sortiert.slice(0, this._anzahl);
-        liste = html`${this.schmal ? this._eintraege(sichtbar) : this._tabelle(sichtbar)}
-        ${sortiert.length > this._anzahl
-          ? html`<button type="button" class="knopf" @click=${() => (this._anzahl += SEITE)}>${t.weitere_anzeigen}</button>`
-          : nothing}`;
+        liste = html`${this.schmal ? this._eintraege(sichtbar, gruppen) : this._tabelle(sichtbar, gruppen)}
+        ${!gruppen && sortiert.length > this._anzahl ? this._mehrKnopf(() => (this._anzahl += SEITE)) : nothing}`;
       }
     }
     return html`<div class="werkzeuge">
@@ -526,6 +553,7 @@ export class Tankungen extends DialogeBasis {
               bei: (w) => {
                 this._art = w;
                 this._anzahl = SEITE;
+                this._jahresstand.filterGeaendert();
               },
               beschriftung: t.en_art,
             })

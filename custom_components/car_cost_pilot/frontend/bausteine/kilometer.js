@@ -27,10 +27,13 @@ export function kmSprung({ unten, oben, warnung_ab }, km, tag, sprache) {
   if (warnung_ab == null || km < warnung_ab || (oben && km > oben.km)) return null;
   const t = texte(sprache);
   const tage = Math.round((Date.parse(tag) - Date.parse(unten.datum)) / 86400000);
-  return (tage === 1 ? t.km_sprung_tag : t.km_sprung)
+  // Am selben Tag steht der Bezug im Nominativ („wie die Tankung“).
+  const [muster, bezug] =
+    tage === 0 ? [t.km_sprung_selber_tag, t.km_bezug_selber_tag] : [tage === 1 ? t.km_sprung_tag : t.km_sprung, t.km_bezug];
+  return muster
     .replace("{km}", zahl(km - unten.km, sprache))
     .replace("{tage}", zahl(tage, sprache))
-    .replace("{seit}", t.km_bezug[unten.art])
+    .replace("{seit}", bezug[unten.art])
     .replace("{datum}", datum(unten.datum, sprache));
 }
 

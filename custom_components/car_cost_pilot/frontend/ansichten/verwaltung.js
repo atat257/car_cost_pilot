@@ -58,6 +58,7 @@ export class Verwaltung extends AnsichtBasis {
     unterpfad: {},
     zeitzone: { attribute: false },
     _darstellung: { state: true },
+    _jahre: { state: true },
     _land: { state: true },
     _waehrung: { state: true },
     _auswahl: { state: true },
@@ -284,6 +285,7 @@ export class Verwaltung extends AnsichtBasis {
     this._auswahl = null;
     this._abschnitt = "darstellung";
     this._darstellung = "auto";
+    this._jahre = false;
     this._land = "";
     this._waehrung = "";
     this._kat = null;
@@ -315,6 +317,7 @@ export class Verwaltung extends AnsichtBasis {
     if (geaendert.has("_daten") && this._daten) {
       const { eigene, einst, auswahl } = this._daten;
       this._darstellung = DARSTELLUNGEN.includes(eigene?.darstellung) ? eigene.darstellung : "auto";
+      this._jahre = eigene?.jahre_zusammenfassen === "an";
       if (!einst) return;
       this._land = einst.standard_land;
       this._waehrung = einst.standard_waehrung;
@@ -551,6 +554,24 @@ export class Verwaltung extends AnsichtBasis {
     this.dispatchEvent(new CustomEvent("ccp-darstellung", { detail: { wert }, bubbles: true, composed: true }));
   }
 
+  /** Wirkt sofort wie die Darstellung. */
+  async _waehleJahre(an) {
+    const alt = this._jahre;
+    this._meldung = null;
+    this._setzeJahre(an);
+    try {
+      await this.api.eigeneEinstellungSpeichern("jahre_zusammenfassen", an ? "an" : "aus");
+    } catch (fehler) {
+      this._setzeJahre(alt);
+      this._fehlerMelden(fehler);
+    }
+  }
+
+  _setzeJahre(wert) {
+    this._jahre = wert;
+    this.dispatchEvent(new CustomEvent("ccp-jahre", { detail: { wert }, bubbles: true, composed: true }));
+  }
+
   async _speichereStandardwerte() {
     this._meldung = null;
     try {
@@ -572,6 +593,19 @@ export class Verwaltung extends AnsichtBasis {
           bei: (wert) => this._waehleDarstellung(wert),
           beschriftung: t.darstellung,
         })}
+      </section>
+      <section class="karte">
+        <h3>${t.listen_titel}</h3>
+        <label class="schalter">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-describedby="jahre-hinweis"
+            .checked=${live(this._jahre)}
+            @change=${(ev) => this._waehleJahre(ev.target.checked)}
+          />${t.jahre_zusammenfassen}
+        </label>
+        <p class="hinweis" id="jahre-hinweis">${t.jahre_zusammenfassen_hinweis}</p>
       </section>
       ${this.rechte?.verwalten ? this._standardwerte() : nothing}`;
   }

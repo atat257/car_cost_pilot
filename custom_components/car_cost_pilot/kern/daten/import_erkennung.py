@@ -196,6 +196,19 @@ def _erkannt(
     return [], ""
 
 
+def ohne_fahrzeug(tabellen: Mapping[str, list]) -> dict[tuple[str, int], str | None]:
+    """Belege, deren Fahrzeug nicht in der Datei steht: ID je Tabelle und Zeile."""
+    bekannt = {kennung(zeile) for zeile in tabellen.get("fahrzeug", ())}
+    return {
+        (tabelle, nummer): kennung(zeile)
+        for tabelle in (*_BELEGE, "bordcomputer")
+        for nummer, zeile in enumerate(tabellen.get(tabelle, ()), start=1)
+        if isinstance(zeile, dict)
+        and isinstance(zeile.get("fahrzeug_id"), str)
+        and zeile["fahrzeug_id"] not in bekannt
+    }
+
+
 def _gruppen(tabellen: Mapping[str, list]) -> dict[tuple[str, str], list]:
     """Belege mit ID je Tabelle und Fahrzeug, mit ihrer Zeilennummer."""
     gruppen: dict[tuple[str, str], list] = {}
