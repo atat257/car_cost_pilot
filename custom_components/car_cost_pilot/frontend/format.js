@@ -1,6 +1,6 @@
 // Anzeigeformate: Beträge, Zahlen, Daten und der Zustand eines Besitzes.
 import { datumUhrzeitAus } from "./eingabe.js";
-import { texte } from "./texte.js";
+import { aktiveSprache, texte } from "./texte.js";
 
 export function betrag(cent, sprache) {
   return new Intl.NumberFormat(sprache, { style: "currency", currency: "EUR" }).format(cent / 100);
@@ -29,12 +29,22 @@ export function tageZurueck(iso, tage) {
   return new Date(Date.UTC(jahr, monat - 1, tag - tage)).toISOString().slice(0, 10);
 }
 
-/** Zeitpunkt als `TT.MM.JJJJ HH:MM` in der Zeitzone von Home Assistant. */
-export function zeitpunktAnzeige(zeitpunkt, zeitzone) {
+/** Dezimaltrenner der Eingabefelder nach der Sprache: Punkt, sonst Komma. */
+export function dezimaltrenner(sprache) {
+  return zahl(1.5, sprache).includes(".") ? "." : ",";
+}
+
+/** Zeitpunkt in der Zeitzone von Home Assistant: deutsch `TT.MM.JJJJ HH:MM`, sonst nach der Sprache mit 24-Stunden-Zeit. */
+export function zeitpunktAnzeige(zeitpunkt, zeitzone, sprache = aktiveSprache()) {
   const f = datumUhrzeitAus(zeitpunkt, zeitzone);
   if (!f) return "";
-  const [jahr, monat, tag] = f.datum.split("-");
-  return `${tag}.${monat}.${jahr} ${f.uhrzeit}`;
+  if (sprache === "de") {
+    const [jahr, monat, tag] = f.datum.split("-");
+    return `${tag}.${monat}.${jahr} ${f.uhrzeit}`;
+  }
+  return new Intl.DateTimeFormat(sprache, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: zeitzone }).format(
+    new Date(zeitpunkt),
+  );
 }
 
 /** Reines Datum `JJJJ-MM-TT`; die Zeitzone verschiebt es nie. */

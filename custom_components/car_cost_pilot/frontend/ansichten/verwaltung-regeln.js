@@ -2,7 +2,7 @@
 import { html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText } from "../formular.js";
 import { betragZuCent } from "../eingabe.js";
-import { betrag, datum } from "../format.js";
+import { betrag, datum, dezimaltrenner } from "../format.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
 import { EINNAHMEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
 
@@ -31,7 +31,7 @@ export class VerwaltungRegeln extends VerwaltungBasis {
   }
 
   _oeffnen(r) {
-    const komma = this.sprache === "en" ? "." : ",";
+    const komma = dezimaltrenner(this.sprache);
     const { fahrzeuge } = this._daten;
     this._info = {};
     this.formularOeffnen(r ? "aendern" : "neu", r, {

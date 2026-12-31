@@ -115,7 +115,7 @@ export class VerwaltungProtokoll extends VerwaltungBasis {
         ? html`<div class="eintraege">
             ${eintraege.map(
               (e) => html`<button type="button" class="eintrag" @click=${() => this.oeffne("details", e)}>
-                <b>${zeitpunktAnzeige(e.zeitpunkt, this.zeitzone)}</b>
+                <b>${zeitpunktAnzeige(e.zeitpunkt, this.zeitzone, this.sprache)}</b>
                 <span class="r">${this._name(e)}</span>
                 <span class="ganz">${t.vw.aktionen[e.aktion.replace(/^import$/, "einfuhr")]} · ${t.vw.tabellen[e.tabelle]}</span>
                 <span class="ganz">${this._eintragsname(e)}</span>
@@ -135,7 +135,7 @@ export class VerwaltungProtokoll extends VerwaltungBasis {
         <tbody>
           ${eintraege.map(
             (e) => html`<tr @click=${() => this.oeffne("details", e)}>
-              <td><button type="button" class="zeilenknopf">${zeitpunktAnzeige(e.zeitpunkt, this.zeitzone)}</button></td>
+              <td><button type="button" class="zeilenknopf">${zeitpunktAnzeige(e.zeitpunkt, this.zeitzone, this.sprache)}</button></td>
               <td>${this._name(e)}</td>
               <td>${t.vw.aktionen[e.aktion.replace(/^import$/, "einfuhr")]}</td>
               <td>${t.vw.tabellen[e.tabelle]}</td>

@@ -201,7 +201,7 @@ export class Tankungen extends DialogeBasis {
       verbrauch = t.grund_tankvolumen;
     }
     return {
-      datum: zeitpunktAnzeige(e.zeitpunkt, this.zeitzone),
+      datum: zeitpunktAnzeige(e.zeitpunkt, this.zeitzone, this.sprache),
       km: e.km === null || e.km === undefined ? "" : `${zahl(e.km, s)} km`,
       gefahren: z && z.gefahren !== null ? `${dezimal(z.gefahren, 0, 0, s)} km` : "",
       menge: `${dezimal(e.menge_ml / 1000, 2, 3, s)} ${this._einheit}`,
@@ -241,7 +241,7 @@ export class Tankungen extends DialogeBasis {
     const abLaden = elektro && hat(e.anzeige_ab_laden);
     const bordcomputer = abLaden ? e.anzeige_ab_laden : e.anzeige_verbrauch;
     return {
-      datum: zeitpunktAnzeige(e.start, this.zeitzone),
+      datum: zeitpunktAnzeige(e.start, this.zeitzone, this.sprache),
       km: hat(e.km) ? `${zahl(e.km, s)} km` : "",
       gefahren: hat(z?.gefahren) ? `${dezimal(z.gefahren, 0, 0, s)} km` : "",
       menge: hat(z?.wh) ? `${dezimal(z.wh / 1000, 2, 3, s)} kWh` : "",

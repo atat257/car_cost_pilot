@@ -7,7 +7,8 @@ import { beobachteBreite, einmalNeuLaden, menueUmschalten, navigiere, neuLaden, 
 import { heute } from "./format.js";
 import { grundstile, knoepfe, rahmen, variablen } from "./stile.js";
 import { symbol } from "./symbole.js";
-import { sprachcode, uebersetzer } from "./texte.js";
+import { setzeSprache, sprachcode, uebersetzer } from "./texte.js";
+import { ladeSprache } from "./sprachen/index.js";
 
 const RECHTE = ["verwalten", "erfassen", "finanzdetails", "admin"];
 const SCHMAL_BREITE = 760;
@@ -114,6 +115,10 @@ class CarCostPilotPanel extends LitElement {
     const wiederVerbunden = this._hass?.connected === false && hass.connected === true;
     this._hass = hass;
     if (wiederVerbunden) this._frageStand();
+    if (hass.language !== this._language) {
+      this._language = hass.language;
+      this._ladeTexte();
+    }
     const sprache = sprachcode(hass.language);
     const versteckt = hass.dockedSidebar === "always_hidden";
     if (sprache !== this._sprache || versteckt !== this._versteckt) {
@@ -130,6 +135,18 @@ class CarCostPilotPanel extends LitElement {
       this._offen = 0;
       this._ladeRechte(false);
     }
+  }
+
+  /** Lädt die Sprachtabelle zu `hass.language`; es gilt die zuletzt gewählte Sprache. */
+  async _ladeTexte() {
+    const language = this._language;
+    const wahl = await ladeSprache(language);
+    if (language !== this._language) return;
+    setzeSprache(wahl);
+    const sprache = sprachcode(language);
+    if (sprache === this._sprache) return;
+    this._sprache = sprache;
+    this.requestUpdate();
   }
 
   /** `dunkel` gilt für die Datenfarben; eigene Farben nur, wenn die Wahl vom Thema abweicht. */
