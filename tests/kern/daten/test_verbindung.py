@@ -377,13 +377,21 @@ def test_sicherung_bei_geschlossener_datenbank(db_pfad, uhr):
 
 
 def test_sicherung_endet_nach_hoechstdauer(db):
-    # Vor dem Aufruf messen: unter Last läuft die Höchstdauer sonst schon,
-    # bevor der Test die Zeit nimmt.
-    beginn = time.monotonic()
+    # Vor dem Aufruf messen, sonst läuft die Höchstdauer schon. Ohne
+    # `sem_clockwait` wartet Python gegen die Systemzeit; stellt sich diese vor,
+    # ist die Frist auf der monotonen Uhr zu früh um. Deshalb zählen beide Uhren.
+    def uhren():
+        return time.monotonic(), time.time()
+
+    beginn = uhren()
     db.sicherung_vorbereiten(hoechstdauer=timedelta(milliseconds=300))
-    future = db.ausfuehren(lambda v: time.monotonic())
+    future = db.ausfuehren(lambda v: uhren())
     ausgefuehrt = future.result(timeout=WARTEZEIT)
-    assert ausgefuehrt - beginn >= 0.25
+    assert (
+        max(ende - start for start, ende in zip(beginn, ausgefuehrt, strict=True))
+        >= 0.25
+    )
+    assert not db.pausiert
     db.sicherung_beenden()
 
 
