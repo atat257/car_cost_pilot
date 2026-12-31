@@ -2073,3 +2073,121 @@ describe("Checkheft und Excel-Bericht in der Detailansicht", () => {
     }
   });
 });
+
+import { JAHRE_AN, jahre } from "./hilfen-jahre.js";
+
+describe("Fenster „Kosten“ und „Energie“: Suche und Jahresgruppen", () => {
+  const offen = async (name, antworten) => {
+    const { el } = await detail({ fahrzeuge: [benziner(1)], antworten });
+    kopfKnopf(el, name).click();
+    await ruhe(12);
+    return { el, fenster: suche(el, "ccp-dialog")[0] };
+  };
+  const KOSTEN = () => kostenAntwort([posten(1, { bezeichnung: "Zielposten" }), posten(2, { bezeichnung: "Gegenprobe" })]);
+
+  it("test_p1_Suche im Fenster „Kosten“ der Fahrzeugansicht", async () => {
+    const { fenster } = await offen("Kosten", { kostenposten: KOSTEN() });
+    const feldSuche = suche(fenster, "input").find((i) => i.getAttribute("aria-label") === "Suche");
+    feldSuche.value = "zielp";
+    feldSuche.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await ruhe(8);
+    expect(text(fenster)).toContain("Zielposten");
+    expect(text(fenster)).not.toContain("Gegenprobe");
+  });
+
+  it.each([
+    ["Kosten", { kostenposten: KOSTEN() }],
+    ["Energie", { tankungen: tankungenAntwort([tankungMit(1, 1)]) }],
+  ])("test_p2_Jahresbalken im Fenster „%s“ der Fahrzeugansicht", async (name, antworten) => {
+    const { fenster } = await offen(name, { ...JAHRE_AN, ...antworten });
+    expect(jahre(fenster)).toHaveLength(1);
+  });
+});
+
+describe("Wertverlauf: Vergleichspunkt bei Schätzung von heute", () => {
+  it("test_p4_liegt der letzte Messpunkt heute, nennt der Dialog trotzdem das Datum des Vergleichspunkts", async () => {
+    const k = kennzahlen("f1");
+    k.kosten = { ...k.kosten, wertverlust: { ...k.kosten.wertverlust, rate_seit: "2025-05-04" } };
+    const { el } = await seite({ k, antworten: { restwerte: { eintraege: [restwert(1, "2026-12-15", 1500000)] } } });
+    knopf(el, "Details").click();
+    await ruhe(8);
+    expect(eng(text(suche(el, "ccp-dialog")[0]))).toContain("Danach rechnet die App mit dem Verlust seit 04.05.2025 weiter.");
+  });
+});
+
+describe("Diagramme nehmen den Tag der Zeitzone von Home Assistant", () => {
+  const hass = (zone) => ({ config: { time_zone: zone } });
+  const tank = (nr, zeitpunkt, extra = {}) => tankungMit(nr, 1, { zeitpunkt, ...extra });
+  const lade = (nr, start, extra = {}) => ({
+    id: `l${nr}`, fahrzeug_id: "f1", start, km: 1000 * nr, wh_gemessen: 20000, betrag_cent: 900, cent_je_kwh: 45,
+    soc_vor: null, soc_nach: null, erstellt_von: "u1", tags: [], ...extra,
+  });
+  const inTabellen = async (el) => (await tabellenDialoge(el)).map((t) => t.tabellen).join(" ");
+  const anzahl = (s, teil) => s.split(teil).length - 1;
+  const segment = { start_id: "t1", ende_id: "t2", l_100km: 6.5, anzeige: null, ausgeschlossen: null };
+
+  it.each([
+    ["Europe/Berlin", "23:30", ["2026-01-10T23:30:00+00:00", "2026-02-01T23:30:00+00:00"], "02.02.2026", "01.02.2026"],
+    ["America/New_York", "02:00", ["2026-01-10T12:00:00+00:00", "2026-02-02T02:00:00+00:00"], "01.02.2026", "02.02.2026"],
+  ])("test_p6_Benzin in %s (%s UTC): Preis, Verbrauch und Abweichung", async (zone, _z, zeiten, tag, falsch) => {
+    const { el } = await detail({
+      hass: hass(zone),
+      k: kennzahlen("f1", { verbrauch: { segmente: [segment], real_l_100km: 6.5, anzeige_l_100km: null, preis_je_liter_cent: 170 } }),
+      antworten: {
+        tankungen: tankungenAntwort(zeiten.map((z, i) => tank(i + 1, z))),
+        tankungsliste: { eintraege: [{ tankung_id: "t2", nummer: 1, abweichung: 0.4, gemerkt: false }] },
+      },
+    });
+    const tabellen = await inTabellen(el);
+    expect(anzahl(tabellen, tag)).toBeGreaterThanOrEqual(3);
+    expect(tabellen).not.toContain(falsch);
+  });
+
+  it("test_p6_Strom: Preis, Verbrauch und Abweichung", async () => {
+    const { el } = await detail({
+      hass: hass("Europe/Berlin"),
+      fahrzeuge: [benziner(1, ELEKTRISCH)],
+      k: elektroKennzahlen({ segmente: [{ start_id: "l1", ende_id: "l2", km: 200, wh: 36000, kwh_100km: 18, ausgeschlossen: null }] }),
+      antworten: {
+        ladungen: { eintraege: [lade(1, "2026-01-10T23:30:00+00:00"), lade(2, "2026-02-01T23:30:00+00:00")] },
+        ladungsliste: { eintraege: [{ ladung_id: "l2", abweichung: 0.4, abweichung_ab_reset: 0.4 }] },
+      },
+    });
+    const tabellen = await inTabellen(el);
+    expect(anzahl(tabellen, "02.02.2026")).toBeGreaterThanOrEqual(3);
+    expect(tabellen).not.toContain("01.02.2026");
+  });
+
+  it.each([
+    ["tankung_vor_referenz", "Tankung vom 02.02.2026"],
+    ["segment_km_ungueltig", "Tankung vom 02.02.2026"],
+    ["ladung_km_ungueltig", "Ladung vom 02.02.2026"],
+  ])("test_p6_Hinweis %s nennt den Tag wie die Liste", async (code, erwartet) => {
+    const strom = code.startsWith("ladung");
+    const extra = { hinweise: [{ code, bezug_id: strom ? "l1" : "t1" }] };
+    const { el } = await detail({
+      hass: hass("Europe/Berlin"),
+      fahrzeuge: [benziner(1, strom ? ELEKTRISCH : {})],
+      k: strom ? elektroKennzahlen({}, extra) : kennzahlen("f1", extra),
+      antworten: strom
+        ? { ladungen: { eintraege: [lade(1, "2026-02-01T23:30:00+00:00")] } }
+        : { tankungen: tankungenAntwort([tank(1, "2026-02-01T23:30:00+00:00")]) },
+    });
+    expect(eng(text(el))).toContain(erwartet);
+  });
+
+  it("test_p6_zwei Tankungen am selben Tag stehen in der Reihenfolge ihrer Uhrzeit", async () => {
+    const { el } = await detail({
+      hass: hass("Europe/Berlin"),
+      antworten: {
+        tankungen: tankungenAntwort([
+          tank(2, "2026-02-01T22:40:00+00:00", { betrag_cent: 8000, menge_ml: 40000 }),
+          tank(1, "2026-02-01T22:10:00+00:00", { betrag_cent: 4000, menge_ml: 40000 }),
+        ]),
+      },
+    });
+    const tabellen = await inTabellen(el);
+    expect(tabellen).toContain("1,000");
+    expect(tabellen.indexOf("1,000")).toBeLessThan(tabellen.indexOf("2,000"));
+  });
+});

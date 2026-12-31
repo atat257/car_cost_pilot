@@ -81,12 +81,12 @@ RATEN = {
     "letzter_hoeher": ([(300, 1_500_000), (600, 1_600_000)], 900, 1_600_000, None),
     "eine_schaetzung": ([(1000, 1_000_000)], 2000, 500_000, 0),
     "wert_null": ([(300, 1_000_000), (600, 0)], 900, 0, None),
-    "am_letzten_punkt": ([(300, 1_500_000), (600, 1_200_000)], 600, 1_200_000, ...),
+    "am_letzten_punkt": ([(300, 1_500_000), (600, 1_200_000)], 600, 1_200_000, 300),
     "vor_dem_letzten_punkt": (
         [(300, 1_600_000), (600, 1_200_000)],
         450,
         1_400_000,
-        ...,
+        300,
     ),
 }
 
@@ -101,14 +101,83 @@ def test_p13_rate_der_fortschreibung(fall):
     ).kosten.wertverlust
     assert w.restwert_cent == restwert_cent
     assert w.wertverlust_cent == 2_000_000 - restwert_cent
-    # nach dem letzten Messpunkt: Beginn der Rate; leer, wenn der Wert stehen bleibt
-    if seit is not ...:
-        assert w.rate_seit == (None if seit is None else d(tag(seit)))
+    # Vergleichspunkt der Rate; leer, wenn der Wert stehen bleibt
+    assert w.rate_seit == (None if seit is None else d(tag(seit)))
+
+
+# (Messpunkte, Stichtag, heute, Restwert, Rate seit Tag); Kauf 20.000 €
+VERGLEICHSPUNKTE = {
+    "schaetzung_von_heute": ([(1000, 1_000_000)], None, 1000, 1_000_000, 0),
+    "stichtag_vor_einziger_schaetzung": (
+        [(1000, 1_000_000)],
+        500,
+        1000,
+        1_500_000,
+        0,
+    ),
+    "schaetzung_liegt_nach_heute": ([(1000, 1_000_000)], None, 500, 1_500_000, 0),
+    "vergleich_ist_voriger_punkt": (
+        [(300, 1_500_000), (600, 1_200_000)],
+        None,
+        600,
+        1_200_000,
+        300,
+    ),
+    "letzter_gleich_am_punkt": (
+        [(300, 1_500_000), (600, 1_500_000)],
+        None,
+        600,
+        1_500_000,
+        None,
+    ),
+    "letzter_hoeher_davor": (
+        [(300, 1_500_000), (600, 1_600_000)],
+        450,
+        900,
+        1_550_000,
+        None,
+    ),
+    "wert_null_am_punkt": ([(300, 1_000_000), (600, 0)], None, 600, 0, None),
+    "wert_null_davor": ([(300, 1_000_000), (600, 0)], 450, 900, 500_000, None),
+    "nur_kauf": ([], None, 900, 2_000_000, None),
+}
+
+
+@pytest.mark.parametrize("fall", list(VERGLEICHSPUNKTE))
+def test_p4_vergleichspunkt_um_den_letzten_messpunkt(fall):
+    punkte, stichtag, heute, restwert_cent, seit = VERGLEICHSPUNKTE[fall]
+    w = wv(
+        [kauf(kaufpreis_cent=2_000_000)],
+        [restwert(tag(n), wert) for n, wert in punkte],
+        heute=tag(heute),
+        stichtag=None if stichtag is None else tag(stichtag),
+    ).kosten.wertverlust
+    assert w.restwert_cent == restwert_cent
+    assert w.rate_seit == (None if seit is None else d(tag(seit)))
+
+
+@pytest.mark.parametrize("schaetzung", [600, 900])
+def test_p4_verkauf_ohne_vergleichspunkt(schaetzung):
+    w = wv(
+        [kauf(kaufpreis_cent=2_000_000, ende=tag(600), verkaufspreis_cent=1_100_000)],
+        [restwert(tag(300), 1_500_000), restwert(tag(schaetzung), 1_200_000)],
+        heute=tag(900),
+    ).kosten.wertverlust
+    assert w.restwert_cent == 1_100_000
+    assert w.rate_seit is None
 
 
 def test_p13_kaufpreis_null():
     w = wv(
         [kauf(kaufpreis_cent=0)], [restwert(tag(300), 500_000)], heute=tag(900)
+    ).kosten.wertverlust
+    assert w.restwert_cent == 500_000
+    assert w.rate_seit is None
+
+
+def test_p4_kaufpreis_null_schaetzung_von_heute():
+    w = wv(
+        [kauf(kaufpreis_cent=0)], [restwert(tag(300), 500_000)], heute=tag(300)
     ).kosten.wertverlust
     assert w.restwert_cent == 500_000
     assert w.rate_seit is None

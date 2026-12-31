@@ -1,7 +1,7 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { verbrauchstext } from "../bausteine/verbrauch.js";
 import { abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, tagMonat, zahl, zustand } from "../format.js";
-import { betragZuCent } from "../eingabe.js";
+import { betragZuCent, datumUhrzeitAus } from "../eingabe.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
 import { aktuellerWert, formular, karten, tabellen } from "../stile.js";
 import { symbol } from "../symbole.js";
@@ -35,6 +35,7 @@ export class FahrzeugDetail extends DialogeBasis {
   static properties = {
     ...DialogeBasis.properties,
     unterpfad: { type: String },
+    jahre: { type: Boolean },
     _b: { state: true },
     _foto: { state: true },
     _bearbeiten: { state: true },
@@ -207,9 +208,9 @@ export class FahrzeugDetail extends DialogeBasis {
     const id = this._daten.fahrzeug.id;
     return art === "kosten"
       ? html`<ccp-kosten .api=${this.api} .sprache=${this.sprache} .rechte=${this.rechte} .benutzer=${this.benutzer}
-          .zeitzone=${this.zeitzone} ?schmal=${this.schmal} .fahrzeugFest=${id} @ccp-daten-geaendert=${geaendert}></ccp-kosten>`
+          .zeitzone=${this.zeitzone} .heute=${this.heute} .jahre=${this.jahre} ?schmal=${this.schmal} .fahrzeugFest=${id} @ccp-daten-geaendert=${geaendert}></ccp-kosten>`
       : html`<ccp-tankungen .api=${this.api} .sprache=${this.sprache} .rechte=${this.rechte} .benutzer=${this.benutzer}
-          .zeitzone=${this.zeitzone} ?schmal=${this.schmal} .fahrzeugFest=${id} @ccp-daten-geaendert=${geaendert}></ccp-tankungen>`;
+          .zeitzone=${this.zeitzone} .heute=${this.heute} .jahre=${this.jahre} ?schmal=${this.schmal} .fahrzeugFest=${id} @ccp-daten-geaendert=${geaendert}></ccp-tankungen>`;
   }
 
   kopf() {
@@ -334,6 +335,11 @@ export class FahrzeugDetail extends DialogeBasis {
         : nothing}`;
   }
 
+  /** Tag eines Zeitpunkts in der Zeitzone von Home Assistant. */
+  _tag(zeitpunkt) {
+    return datumUhrzeitAus(zeitpunkt, this.zeitzone).datum;
+  }
+
   // ---- Hinweise ----
   /** Datum des Eintrags, auf den sich ein Hinweis bezieht; ohne Fundstelle null. */
   _bezug(ref) {
@@ -346,7 +352,10 @@ export class FahrzeugDetail extends DialogeBasis {
     // Die Kennungen gelten je Tabelle; der Code grenzt ein, welche Quelle gemeint sein kann.
     for (const [bereich, art, feld] of quellen.filter(([, art]) => ref.arten.includes(art))) {
       const eintrag = this._b[bereich]?.w?.eintraege.find((e) => e.id === ref.id);
-      if (eintrag) return this.t.hinweis_bezug[art].replace("{datum}", datum(eintrag[feld].slice(0, 10), this.sprache));
+      // Nur Zeitpunkte haben eine Uhrzeit; ein reines Datum bleibt, wie es ist.
+      if (!eintrag) continue;
+      const tag = feld === "datum" ? eintrag.datum : this._tag(eintrag[feld]);
+      return this.t.hinweis_bezug[art].replace("{datum}", datum(tag, this.sprache));
     }
     return null;
   }
@@ -464,7 +473,7 @@ export class FahrzeugDetail extends DialogeBasis {
     return html`<div class="rollt" data-rollt tabindex="0" role="region" aria-label=${t.jahre_titel}>
       <table class="jahre">
         <thead><tr>
-          <th class="fest" scope="col">${t.einheit.jahr[0]}</th>
+          <th class="fest" scope="col">${t.jahr_spalte}</th>
           ${spalten.map((x) => html`<th class="r" scope="col">${x.name} <small>${x.einheit}</small></th>`)}
         </tr></thead>
         <tbody>
@@ -562,7 +571,7 @@ export class FahrzeugDetail extends DialogeBasis {
         .konfig=${{
           art: "saeulen",
           titel: t.kosten_je_jahr,
-          kopf: t.einheit.jahr[0],
+          kopf: t.jahr_spalte,
           einheit: "€",
           stellen: 0,
           punkte: jahre.map((j) => ({
@@ -607,7 +616,7 @@ export class FahrzeugDetail extends DialogeBasis {
     return this._bereich(t.kraftstoffpreis, "tankungen", (w) => {
       const p = this._sortiert(w)
         .filter((x) => x.menge_ml > 0 && x.betrag_cent != null)
-        .map((x) => ({ tag: String(x.zeitpunkt).slice(0, 10), wert: (x.betrag_cent * 10) / x.menge_ml }));
+        .map((x) => ({ tag: this._tag(x.zeitpunkt), wert: (x.betrag_cent * 10) / x.menge_ml }));
       return this._linie(t.kraftstoffpreis, p, `€/${mengeneinheit(f.kraftstoffart)}`, 3);
     });
   }
@@ -618,7 +627,7 @@ export class FahrzeugDetail extends DialogeBasis {
       const punkte = [...w.eintraege]
         .sort((a, b) => String(a.start).localeCompare(String(b.start)))
         .filter((x) => x.cent_je_kwh != null)
-        .map((x) => ({ tag: String(x.start).slice(0, 10), wert: x.cent_je_kwh / 100 }));
+        .map((x) => ({ tag: this._tag(x.start), wert: x.cent_je_kwh / 100 }));
       return this._linie(titel, punkte, "€/kWh", 3, ganz);
     });
   }
@@ -627,7 +636,7 @@ export class FahrzeugDetail extends DialogeBasis {
   _stromverbrauch(k) {
     const titel = this.t.verbrauch;
     return this._bereich(titel, "ladungen", (w) => {
-      const tage = new Map(w.eintraege.map((x) => [x.id, String(x.start).slice(0, 10)]));
+      const tage = new Map(w.eintraege.map((x) => [x.id, this._tag(x.start)]));
       const punkte = (k?.strom?.segmente ?? [])
         .filter((s) => !s.ausgeschlossen && tage.has(s.ende_id))
         .map((s) => ({ tag: tage.get(s.ende_id), wert: Number(s.kwh_100km) }))
@@ -641,7 +650,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const t = this.t;
     const titel = f.antrieb === "phev" ? t.kraftstoffverbrauch : t.verbrauch;
     return this._bereich(titel, "tankungen", (w) => {
-      const tage = new Map(w.eintraege.map((x) => [x.id, String(x.zeitpunkt).slice(0, 10)]));
+      const tage = new Map(w.eintraege.map((x) => [x.id, this._tag(x.zeitpunkt)]));
       const alle = k?.verbrauch.segmente ?? [];
       const segmente = alle.filter((s) => s.l_100km !== null && tage.has(s.ende_id));
       // Zwischenstücke aus dem Füllstand (R5a), soweit dort kein Segment endet.
@@ -689,7 +698,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const titel = this.t.abweichung_karte;
     return this._bereich(titel, "tankungsliste", (liste) =>
       this._bereich(titel, "tankungen", (w) => {
-        const tage = new Map(w.eintraege.map((x) => [x.id, String(x.zeitpunkt).slice(0, 10)]));
+        const tage = new Map(w.eintraege.map((x) => [x.id, this._tag(x.zeitpunkt)]));
         const punkte = liste.eintraege
           .filter((z) => z.abweichung != null && !z.gemerkt && tage.has(z.tankung_id))
           .map((z) => ({ tag: tage.get(z.tankung_id), werte: [Number(z.abweichung)] }));
@@ -708,7 +717,7 @@ export class FahrzeugDetail extends DialogeBasis {
       ].filter((r) => w.eintraege.some((x) => x[r.feld] != null));
       const punkte = w.eintraege
         .filter((x) => reihen.some((r) => x[r.feld] != null))
-        .map((x) => ({ tag: String(x.start).slice(0, 10), werte: reihen.map((r) => (x[r.feld] == null ? null : Number(x[r.feld]))) }));
+        .map((x) => ({ tag: this._tag(x.start), werte: reihen.map((r) => (x[r.feld] == null ? null : Number(x[r.feld]))) }));
       return this._abweichungBild(punkte, reihen, "kWh/100 km", 1, k?.strom?.abweichung_kwh_100km, t.abweichung_ladeverluste);
     });
   }

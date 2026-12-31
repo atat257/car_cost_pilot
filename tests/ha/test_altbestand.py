@@ -97,7 +97,10 @@ async def test_schreibbefehl_ap07c_auf_migriertem_bestand(altbestand, befehl):
     # Die Wirkung ist über den zugehörigen lesenden Befehl sichtbar.
     a = altbestand.ids["a"]
     if befehl == "eigene_einstellung_speichern":
-        assert await altbestand.ok("eigene_einstellungen") == {"darstellung": "dunkel"}
+        assert await altbestand.ok("eigene_einstellungen") == {
+            "darstellung": "dunkel",
+            "jahre_zusammenfassen": "aus",
+        }
     elif befehl == "fahrzeugbild_speichern":
         bild = await altbestand.ok("fahrzeugbild", fahrzeug_id=a)
         assert bild["gross"].endswith(eingabe["gross"])

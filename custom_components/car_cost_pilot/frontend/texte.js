@@ -4,7 +4,7 @@ import enFlach from "./sprachen/en.js";
 
 let aktiv = { code: "de", tabelle: deFlach };
 
-/** Setzt die Sprache für `t()`; `wahl` ist `{code, tabelle}` aus `ladeSprache`. */
+/** Setzt die gewählte Sprache; `wahl` ist `{code, tabelle}` aus `ladeSprache`. */
 export function setzeSprache(wahl) {
   aktiv = wahl;
 }
@@ -27,7 +27,7 @@ export function t(schluessel, werte) {
   return uebersetze(aktiv.code, aktiv.tabelle, schluessel, werte);
 }
 
-/** Übersetzer für die Sprache `sprache` (`de`, sonst Englisch), unabhängig von `setzeSprache`. */
+/** Übersetzer für die Sprache `sprache`: die gewählte Tabelle, sonst Deutsch (`de`) oder Englisch. */
 export function uebersetzer(sprache) {
   const wahl = sprache === aktiv.code ? aktiv : { code: sprache, tabelle: sprache === "de" ? deFlach : enFlach };
   return (schluessel, werte) => uebersetze(wahl.code, wahl.tabelle, schluessel, werte);
@@ -57,13 +57,18 @@ function verschachtelt(flach) {
 export const de = verschachtelt(deFlach);
 export const en = verschachtelt(enFlach);
 
-/** Sprachcode für Texte und Formate: `de…` ergibt Deutsch, alles andere Englisch. */
+/** Sprachcode für Texte und Formate: `de…` ergibt Deutsch, sonst die dazu geladene Sprache, bis dahin Englisch. */
 export function sprachcode(language) {
-  return String(language).startsWith("de") ? "de" : "en";
+  const wunsch = String(language).toLowerCase();
+  if (wunsch.startsWith("de")) return "de";
+  return wunsch === aktiv.code || wunsch.startsWith(`${aktiv.code}-`) ? aktiv.code : "en";
 }
 
+/** Verschachtelte Texte zu `sprache`, Auswahl wie bei `uebersetzer`. */
 export function texte(sprache) {
-  return sprache === "de" ? de : en;
+  if (sprache === "de") return de;
+  if (sprache === "en" || sprache !== aktiv.code) return en;
+  return (aktiv.sicht ??= verschachtelt(aktiv.tabelle));
 }
 
 const DURCHGEREICHT = ["invalid_format", "ungueltige_daten"];

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { datum, betrag } from "../../custom_components/car_cost_pilot/frontend/format.js";
+import { datum, betrag, zeitpunktAnzeige } from "../../custom_components/car_cost_pilot/frontend/format.js";
 import * as deModul from "../../custom_components/car_cost_pilot/frontend/sprachen/de.js";
 import * as enModul from "../../custom_components/car_cost_pilot/frontend/sprachen/en.js";
 import { ladeSprache } from "../../custom_components/car_cost_pilot/frontend/sprachen/index.js";
@@ -158,6 +158,73 @@ describe("P25 Formate folgen der Sprache", () => {
   it("P25 Datum in Deutsch und Englisch", () => {
     expect(datum("2026-03-05", "de")).toContain("05.03.2026");
     expect(datum("2026-03-05", "en")).toContain("Mar 5, 2026");
+  });
+});
+
+describe("AP11 P8 englische Begriffe", () => {
+  const ERSETZT = [
+    "takeover", "on-board", "trash", "refuelling", "refueling", "subtype", "state of charge", "single vehicles",
+  ];
+  // Britische Schreibweisen und Ausdrücke; die englischen Texte sind US-Englisch.
+  const BRITISCH = [
+    /\b\w*(metre|litre)s?\b/i,
+    /\b(licence|defence|offence|practise)[sd]?\b/i,
+    /\binstalments?\b/i,
+    /\b\w*(colour|favour|behaviour|honour|neighbour|flavour)\w*/i,
+    /\b(recogni|organi|initiali|synchroni|authori|optimi|summari|categori|customi|minimi|maximi|utili|finali|normali|visuali|prioriti)s(e[sd]?|ing|ations?)\b/i,
+    /\banalys(e|ed|ing)\b/i,
+    /\b(travel|cancel|label|model|fuel)l(ed|ing)\b/i,
+    /\b(tyres?|kerb|petrol|lorry|motorway|number plate|car park|windscreen|fortnight|aluminium|cheque|grey|catalogue|dialogue)\b/i,
+    /\b(programmes?|centres?|enrol|fulfil|judgement|ageing|whilst|amongst)\b/i,
+    /\b(towards|afterwards|forwards|backwards)\b/i,
+    /\b(half-yearly|working days?|ticked|salary sacrifice|hire purchase|estate car|saloon)\b/i,
+  ];
+  const komponente = path.join(FRONTEND, "..");
+  const werte = (knoten, pfad) =>
+    typeof knoten === "string" ? [[pfad, knoten]] : Object.entries(knoten).flatMap(([k, v]) => werte(v, `${pfad}.${k}`));
+  const json = (datei) => werte(JSON.parse(fs.readFileSync(path.join(komponente, datei), "utf-8")), datei);
+  const englisch = () => [
+    ...werte(en, "en.js"),
+    ...json("translations/en.json"),
+    ...json("strings.json"),
+    ...fs.readFileSync(path.join(komponente, "services.yaml"), "utf-8").split("\n").map((z, i) => [`services.yaml:${i + 1}`, z]),
+  ];
+  const britisch = (wert) => BRITISCH.map((muster) => muster.exec(wert)?.[0]).filter(Boolean);
+
+  it("test_p8_die englischen Dateien enthalten keine ersetzten Wörter", () => {
+    const texte = englisch();
+    expect(texte.length).toBeGreaterThan(300);
+    const funde = texte.flatMap(([ort, wert]) =>
+      ERSETZT.filter((w) => wert.toLowerCase().includes(w)).map((w) => `${ort}: ${w}`),
+    );
+    expect(funde).toEqual([]);
+  });
+
+  it("test_p8_die englischen Dateien sind US-Englisch", () => {
+    expect(britisch("Licence plate, kilometres, litre, instalment, colour, tyre, recognised")).not.toEqual([]);
+    expect(britisch("License plate, kilometers, liter, installment, color, tire, recognized, analyses")).toEqual([]);
+    const funde = englisch().flatMap(([ort, wert]) => britisch(wert).map((w) => `${ort}: ${w}`));
+    expect(funde).toEqual([]);
+  });
+});
+
+describe("AP11 P9 Zeitpunkte", () => {
+  const zeige = (wert, sprache) => zeitpunktAnzeige(wert, "Europe/Berlin", sprache);
+
+  it.each([
+    ["2026-03-04T23:05:00+00:00", "05.03.2026 00:05", "Mar 5, 2026", "00:05"],
+    ["2026-07-15T15:30:00+00:00", "15.07.2026 17:30", "Jul 15, 2026", "17:30"],
+  ])("test_p9_Zeitpunkt %s in Deutsch und Englisch", (wert, deutsch, tag, uhr) => {
+    expect(zeige(wert, "de")).toBe(deutsch);
+    const englisch = zeige(wert, "en");
+    expect(englisch).toContain(tag);
+    expect(englisch.endsWith(uhr)).toBe(true);
+    expect(englisch).not.toMatch(/[AP]M|24:/);
+  });
+
+  it.each(["", null, undefined])("test_p9_leerer Zeitpunkt %s bleibt leer", (wert) => {
+    expect(zeige(wert, "de")).toBe("");
+    expect(zeige(wert, "en")).toBe("");
   });
 });
 

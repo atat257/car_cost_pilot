@@ -2,7 +2,7 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText, schalterfeld } from "../formular.js";
 import { betragZuCent, dezimalText, kilometer, mengeZuMl } from "../eingabe.js";
-import { betrag, datum, mengeneinheit, zustand } from "../format.js";
+import { betrag, datum, dezimaltrenner, mengeneinheit, zustand } from "../format.js";
 import { fotoLesen, fotoZuschneiden, inSpeicher } from "../bausteine/foto.js";
 import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
@@ -139,7 +139,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   _zahlText(n, stellen) {
-    return n == null ? "" : festText(n, stellen, this.sprache === "en" ? "." : ",", true);
+    return n == null ? "" : festText(n, stellen, dezimaltrenner(this.sprache), true);
   }
 
   _fahrzeugOeffnen(f) {
@@ -458,8 +458,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   /** Zweiter Dialog über dem Fahrzeug; die Eingaben darunter bleiben erhalten. */
   _besitzOeffnen(f) {
     const b = f?.besitz ?? {};
-    const geld = (c) => (c == null ? "" : festText(c, 2, this.sprache === "en" ? "." : ","));
-    const komma = (s) => (s == null ? "" : this.sprache === "en" ? String(s) : String(s).replace(".", ","));
+    const geld = (c) => (c == null ? "" : festText(c, 2, dezimaltrenner(this.sprache)));
+    const komma = (s) => (s == null ? "" : String(s).replace(".", dezimaltrenner(this.sprache)));
     const text = (v) => (v == null ? "" : String(v));
     this._besitz = { altWeg: wegOffen(this._besitzNeu?.werte ?? b), geaendert: this._geaendert, fehler: this._f };
     const gespeichert = {

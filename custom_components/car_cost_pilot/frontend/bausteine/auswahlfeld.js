@@ -12,7 +12,7 @@ const ZEILE = 44;
 let zaehler = 0;
 
 /** Kleinschreibung ohne Akzente, damit „osterreich“ auch „Österreich“ findet. */
-const normal = (text) => String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const normal = (text) => String(text).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** Treffer für `frage`: Wortanfang (oder Code-Anfang) vor Wortmitte, sonst in der Reihenfolge der Liste. */
 function filtere(eintraege, frage) {

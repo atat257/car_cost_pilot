@@ -1,14 +1,14 @@
 // Ansicht „Kosten“: Kostenposten je Fahrzeug mit Einzelansicht, Neu, Bearbeiten und Löschen in Dialogen.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { betrag, datum, zahl, zustand } from "../format.js";
-import "../bausteine/auswahlfeld.js";
+import { normal } from "../bausteine/auswahlfeld.js";
+import { SEITE, Jahresstand, jahresbalken, jahresStile } from "../bausteine/jahresgruppen.js";
 import { symbol } from "../symbole.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, inaktivSchalter, waehlbareFahrzeuge } from "../bausteine/wahl.js";
 import { KATEGORIEN } from "../bausteine/kosten-formular.js";
 
-const SEITE = 50;
 const OFFEN_ADRESSE = "/car_cost_pilot/offen";
 
 export class Kosten extends DialogeBasis {
@@ -19,14 +19,17 @@ export class Kosten extends DialogeBasis {
     unterpfad: {},
     offen: { type: Number },
     fahrzeugFest: {},
+    jahre: { type: Boolean },
     _wahl: { state: true },
     _liste: { state: true },
     _anzahl: { state: true },
     _filter: { state: true },
+    _suche: { state: true },
   };
 
   static styles = [
     DialogeBasis.styles,
+    jahresStile,
     css`
       .werkzeuge {
         align-items: flex-end;
@@ -56,6 +59,33 @@ export class Kosten extends DialogeBasis {
       }
       :host([schmal]) .werkzeuge ccp-auswahlfeld {
         width: 100%;
+      }
+      .suche {
+        display: flex;
+        align-items: center;
+        flex: 0 1 220px;
+        min-width: 150px;
+        height: var(--ccp-hoehe);
+        border: 1px solid var(--ccp-rand);
+        border-radius: 8px;
+        background: var(--ccp-flaeche);
+      }
+      .suche:focus-within {
+        outline: 2px solid var(--ccp-akzent);
+      }
+      .suche input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0 12px;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+      }
+      :host([schmal]) .suche {
+        flex-basis: 100%;
       }
       .tabelle {
         container-type: inline-size;
@@ -101,6 +131,9 @@ export class Kosten extends DialogeBasis {
     this._liste = null;
     this._anzahl = SEITE;
     this._filter = "";
+    this._suche = "";
+    this.jahre = false;
+    this._jahresstand = new Jahresstand(this);
     this._lnr = 0;
   }
 
@@ -133,6 +166,7 @@ export class Kosten extends DialogeBasis {
     this._wahl = id;
     this._liste = null;
     this._anzahl = SEITE;
+    this._jahresstand.neu();
     this.schliesse();
     this._meldung = null;
     return this._ladeListe(id);
@@ -199,7 +233,7 @@ export class Kosten extends DialogeBasis {
       betrag: hat(e.betrag_cent) ? betrag(e.betrag_cent, s) : "",
       von: e.durchgefuehrt_von ?? "",
       zeitraum: e.leistung_von && e.leistung_bis ? `${datum(e.leistung_von, s)} – ${datum(e.leistung_bis, s)}` : "",
-      anzahl: (e.positionen ?? []).length ? `${e.positionen.length} ${t.positionen}` : "",
+      anzahl: (e.positionen ?? []).length ? t.anzahl_positionen[e.positionen.length === 1 ? 0 : 1].replace("{n}", e.positionen.length) : "",
       vorher: !!(fahrzeug?.besitz?.beginn && e.datum < fahrzeug.besitz.beginn),
     };
   }
@@ -286,7 +320,63 @@ export class Kosten extends DialogeBasis {
     </button>`;
   }
 
-  _tabelle(sichtbar, fahrzeug) {
+  /** Alles, worin gesucht wird, so wie angezeigt; Zahlen auch ohne Tausenderzeichen. */
+  _suchtext(e) {
+    const w = this._werte(e);
+    const ohneTausender = (text) => text.replace(/[.,’\u202f\u00a0](?=\d{3})/g, "");
+    return normal(
+      [
+        e.bezeichnung, w.kategorie, w.unterart, w.von, e.material, e.bemerkung, ...(e.tags ?? []),
+        ...(e.positionen ?? []).flatMap((p) => [p.bezeichnung, p.material]),
+        w.datum, w.betrag, ohneTausender(w.betrag), w.km, ohneTausender(w.km),
+      ].join("\n"),
+    );
+  }
+
+  /** Kategorie und Suche gelten zusammen; jedes Wort muss vorkommen. */
+  _gefiltert() {
+    const worte = normal(this._suche).split(/\s+/).filter(Boolean);
+    return this._liste.filter((e) => {
+      if (this._filter && e.kategorie !== this._filter) return false;
+      if (!worte.length) return true;
+      const text = this._suchtext(e);
+      return worte.every((wort) => text.includes(wort));
+    });
+  }
+
+  _sucheSetzen(text) {
+    this._suche = text;
+    this._anzahl = SEITE;
+    this._jahresstand.sucheGeaendert();
+  }
+
+  _suchfeld() {
+    const t = this.t;
+    return html`<span class="suche">
+      <input
+        type="text"
+        aria-label=${t.suche}
+        placeholder=${t.suche}
+        .value=${this._suche}
+        @input=${(ev) => this._sucheSetzen(ev.target.value)}
+      />
+      ${this._suche
+        ? html`<button
+            type="button"
+            class="symbolknopf"
+            aria-label=${t.suche_leeren}
+            @click=${() => {
+              this._sucheSetzen("");
+              this.renderRoot.querySelector(".suche input").focus();
+            }}
+          >
+            ${symbol("zu")}
+          </button>`
+        : nothing}
+    </span>`;
+  }
+
+  _tabelle(sichtbar, fahrzeug, gruppen) {
     const t = this.t;
     return html`<div class="tabelle">
       <table>
@@ -301,53 +391,76 @@ export class Kosten extends DialogeBasis {
             <th>${t.spalte_aktionen}</th>
           </tr>
         </thead>
-        <tbody>
-          ${sichtbar.map((e) => {
-            const w = this._werte(e, fahrzeug);
-            return html`<tr
-              tabindex="0"
-              @click=${() => this.oeffne("details", e)}
-              @keydown=${(ev) => this._eintragTaste(ev, e)}
-            >
-              <td>${w.datum}</td>
-              <td>${this._bezeichnung(e, w)}</td>
-              <td>${w.kategorie}${w.unterart ? html`<small>${w.unterart}</small>` : nothing}</td>
-              <td class="r">${mitEinheit(w.km)}</td>
-              <td class="breit">${w.von}</td>
-              <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
-              <td class="aktionen">
-                ${this.darfAendern(e)
-                  ? html`${this._symbolknopf("stift", t.bearbeiten, () => this.oeffne("aendern", e))}${this._symbolknopf(
-                      "korb",
-                      t.loeschen,
-                      () => this.oeffne("details", e, true),
-                    )}`
-                  : nothing}
-              </td>
-            </tr>`;
-          })}
-        </tbody>
+        ${gruppen
+          ? gruppen.map(
+              (g) => html`<tbody>
+                <tr class="jahrzeile"><td colspan="7">${jahresbalken(g, t)}</td></tr>
+                ${g.sichtbar.map((e) => this._zeile(e, fahrzeug))}
+                ${g.weitere ? html`<tr class="mehrzeile"><td colspan="7">${this._mehrKnopf(g.mehr)}</td></tr>` : nothing}
+              </tbody>`,
+            )
+          : html`<tbody>
+              ${sichtbar.map((e) => this._zeile(e, fahrzeug))}
+            </tbody>`}
       </table>
     </div>`;
   }
 
-  _eintraege(sichtbar, fahrzeug) {
+  _zeile(e, fahrzeug) {
+    const t = this.t;
+    const w = this._werte(e, fahrzeug);
+    return html`<tr
+      tabindex="0"
+      @click=${() => this.oeffne("details", e)}
+      @keydown=${(ev) => this._eintragTaste(ev, e)}
+    >
+      <td>${w.datum}</td>
+      <td>${this._bezeichnung(e, w)}</td>
+      <td>${w.kategorie}${w.unterart ? html`<small>${w.unterart}</small>` : nothing}</td>
+      <td class="r">${mitEinheit(w.km)}</td>
+      <td class="breit">${w.von}</td>
+      <td class="r"><b>${mitEinheit(w.betrag)}</b></td>
+      <td class="aktionen">
+        ${this.darfAendern(e)
+          ? html`${this._symbolknopf("stift", t.bearbeiten, () => this.oeffne("aendern", e))}${this._symbolknopf(
+              "korb",
+              t.loeschen,
+              () => this.oeffne("details", e, true),
+            )}`
+          : nothing}
+      </td>
+    </tr>`;
+  }
+
+  _mehrKnopf(mehr) {
+    return html`<button type="button" class="knopf" @click=${mehr}>${this.t.weitere_anzeigen}</button>`;
+  }
+
+  _eintraege(sichtbar, fahrzeug, gruppen) {
     return html`<div class="eintraege">
-      ${sichtbar.map((e) => {
-        const w = this._werte(e, fahrzeug);
-        return html`<div
-          class="eintrag"
-          role="button"
-          tabindex="0"
-          @click=${() => this.oeffne("details", e)}
-          @keydown=${(ev) => this._eintragTaste(ev, e)}
-        >
-          <span class="leise zahl">${w.datum}</span>
-          <b class="r zahl">${mitEinheit(w.betrag)}</b>
-          <span class="ganz">${this._bezeichnung(e, w)}</span>
-          <span class="leise ganz">${w.kategorie}${w.unterart ? ` / ${w.unterart}` : ""}</span>
-        </div>`;
-      })}
+      ${gruppen
+        ? gruppen.map(
+            (g) => html`${jahresbalken(g, this.t)}${g.sichtbar.map((e) => this._karte(e, fahrzeug))}${g.weitere
+              ? this._mehrKnopf(g.mehr)
+              : nothing}`,
+          )
+        : sichtbar.map((e) => this._karte(e, fahrzeug))}
+    </div>`;
+  }
+
+  _karte(e, fahrzeug) {
+    const w = this._werte(e, fahrzeug);
+    return html`<div
+      class="eintrag"
+      role="button"
+      tabindex="0"
+      @click=${() => this.oeffne("details", e)}
+      @keydown=${(ev) => this._eintragTaste(ev, e)}
+    >
+      <span class="leise zahl">${w.datum}</span>
+      <b class="r zahl">${mitEinheit(w.betrag)}</b>
+      <span class="ganz">${this._bezeichnung(e, w)}</span>
+      <span class="leise ganz">${w.kategorie}${w.unterart ? ` / ${w.unterart}` : ""}</span>
     </div>`;
   }
 
@@ -359,18 +472,22 @@ export class Kosten extends DialogeBasis {
     const waehlbar = waehlbareFahrzeuge(fahrzeuge, { inaktivAnzeigen: this.inaktivAnzeigen, gewaehlt: this._wahl, heute: this.heute });
     const fahrzeug = fahrzeuge.find((f) => f.id === this._wahl);
     let liste = nothing;
+    let treffer = "";
     if (fahrzeug) {
       if (this._liste === null) liste = html`<p class="leise">${t.laedt}</p>`;
       else {
-        const gefiltert = this._liste.filter((e) => !this._filter || e.kategorie === this._filter);
-        if (gefiltert.length === 0) liste = html`<p>${t.keine_kosten}</p>`;
+        const gefiltert = this._gefiltert();
+        const suche = this._suche.trim() !== "";
+        if (suche) treffer = (gefiltert.length === 1 ? t.treffer_eins : t.treffer_viele).replace("{n}", gefiltert.length);
+        if (gefiltert.length === 0) liste = html`<p>${this._liste.length ? t.keine_treffer : t.keine_kosten}</p>`;
         else {
           const sortiert = [...gefiltert].sort((a, b) => (a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0));
+          const gruppen = this.jahre
+            ? this._jahresstand.gruppen(sortiert, (e) => e.datum.slice(0, 4), this.heute.slice(0, 4), suche)
+            : null;
           const sichtbar = sortiert.slice(0, this._anzahl);
-          liste = html`${this.schmal ? this._eintraege(sichtbar, fahrzeug) : this._tabelle(sichtbar, fahrzeug)}
-          ${sortiert.length > this._anzahl
-            ? html`<button type="button" class="knopf" @click=${() => (this._anzahl += SEITE)}>${t.weitere_anzeigen}</button>`
-            : nothing}`;
+          liste = html`${this.schmal ? this._eintraege(sichtbar, fahrzeug, gruppen) : this._tabelle(sichtbar, fahrzeug, gruppen)}
+          ${!gruppen && sortiert.length > this._anzahl ? this._mehrKnopf(() => (this._anzahl += SEITE)) : nothing}`;
         }
       }
     }
@@ -388,8 +505,10 @@ export class Kosten extends DialogeBasis {
           @ccp-geaendert=${(ev) => {
             this._filter = ev.detail.wert;
             this._anzahl = SEITE;
+            this._jahresstand.filterGeaendert();
           }}
         ></ccp-auswahlfeld>
+        ${this._suchfeld()}
         ${this.fahrzeugFest ? nothing : inaktivSchalter(this, this._daten.fahrzeuge)}
         <span class="luft"></span>
         ${r.erfassen && r.finanzdetails
@@ -405,6 +524,7 @@ export class Kosten extends DialogeBasis {
           : nothing}
       </div>
       ${!r.finanzdetails ? html`<p class="hinweis">${t.nur_eigene}</p>` : nothing}
+      <span class="nur-leser" aria-live="polite">${treffer}</span>
       ${this.meldungHtml()} ${liste} ${this.dialogHtml()}`;
   }
 }

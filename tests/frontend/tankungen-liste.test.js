@@ -1090,3 +1090,71 @@ describe("Tankung bearbeiten: Kilometerstand passt nicht zum Datum", () => {
     await pruefeMeldung(r.el, r.aufrufe, { wort, art, km: "1500", gesendet: { tabelle: "tankung", eintrag_id: "t1" } });
   });
 });
+
+import { JAHRE_AN, anzahlText, jahre, klappe, offeneJahre } from "./hilfen-jahre.js";
+
+describe("Energie nach Jahren zusammengefasst", () => {
+  const phev = () => [benziner(1, { antrieb: "phev" })];
+  const tank = (nr, zeitpunkt) => tankung(nr, { zeitpunkt });
+  const lade = (nr, start) => ({
+    id: `l${nr}`, fahrzeug_id: "f1", start, km: 1000 * nr + 500, wh_gemessen: 10000, betrag_cent: 500,
+    soc_vor: null, soc_nach: null, erstellt_von: "u1", tags: [],
+  });
+  const oeffne = (tankungen, ladungen = [], opts = {}) =>
+    liste(tankungen, {
+      fahrzeuge: phev(),
+      ...opts,
+      antworten: { ...JAHRE_AN, ladungen: { eintraege: ladungen }, ...opts.antworten },
+    });
+  const daten = (el, ...tage) => tage.filter((t) => text(el).includes(t));
+
+  it.each([false, true])("test_p2_Balken je Jahr, aktuelles offen (schmal=%s)", async (narrow) => {
+    const { el } = await oeffne(
+      [tank(1, "2025-03-03T10:00:00+01:00"), tank(2, "2026-02-02T10:00:00+01:00")],
+      [lade(1, "2026-05-05T10:00:00+02:00")],
+      { narrow },
+    );
+    expect(jahre(el)).toEqual(["2026", "2025"]);
+    expect(offeneJahre(el)).toEqual(["2026"]);
+    expect(anzahlText(el, 2026)).toBe("2 Einträge");
+    expect(anzahlText(el, 2025)).toBe("1 Eintrag");
+    expect(daten(el, "05.05.2026", "02.02.2026", "03.03.2025")).toEqual(["05.05.2026", "02.02.2026"]);
+    await klappe(el, 2025);
+    expect(daten(el, "03.03.2025")).toEqual(["03.03.2025"]);
+  });
+
+  it.each([false, true])("test_p2_50 Zeilen je Jahr, „Weitere anzeigen“ wirkt nur dort (schmal=%s)", async (narrow) => {
+    const reihe = (anzahl, ab, jahrZahl) =>
+      Array.from({ length: anzahl }, (_, i) => tank(ab + i, `${jahrZahl}-04-04T10:00:00+02:00`));
+    const { el } = await oeffne([...reihe(51, 1, 2026), ...reihe(52, 101, 2025)], [], { narrow });
+    // Jede Zeile zeigt ihr Datum genau einmal; die Balken nennen keines.
+    const anzahl = () => (text(el).match(/04\.04\.202[56]/g) ?? []).length;
+    expect(anzahl()).toBe(50);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+    await klappe(el, 2025);
+    expect(anzahl()).toBe(100);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(2);
+    await klick(tasten(el, "Weitere anzeigen")[0]);
+    expect(anzahl()).toBe(101);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+  });
+
+  it("test_p2_31.12. 23:30 UTC zählt zum neuen Jahr (Tankung und Ladevorgang)", async () => {
+    uhr("2027-01-05T12:00:00+01:00");
+    const { el } = await oeffne(
+      [tank(1, "2026-12-31T23:30:00+00:00"), tank(2, "2026-06-06T10:00:00+02:00")],
+      [lade(1, "2026-12-31T23:40:00+00:00")],
+    );
+    expect(jahre(el)).toEqual(["2027", "2026"]);
+    expect(anzahlText(el, 2027)).toBe("2 Einträge");
+    expect(anzahlText(el, 2026)).toBe("1 Eintrag");
+    expect(offeneJahre(el)).toEqual(["2027"]);
+  });
+
+  it("test_p2_Art ohne Eintrag im aktuellen Jahr: das letzte davor", async () => {
+    const { el } = await oeffne([tank(1, "2026-02-02T10:00:00+01:00")], [lade(1, "2024-05-05T10:00:00+02:00")]);
+    await klick(knopf(el, "Ladungen"));
+    expect(jahre(el)).toEqual(["2024"]);
+    expect(offeneJahre(el)).toEqual(["2024"]);
+  });
+});

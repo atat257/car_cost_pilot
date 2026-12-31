@@ -371,7 +371,16 @@ def _einspielen(
     tabellen = _kopf_pruefen(v, inhalt, bericht)
     if tabellen is None:
         return bericht.als_dict()
-    plan = import_erkennung.planen(v, tabellen, zone, ziele)
+    ohne_fahrzeug = import_erkennung.ohne_fahrzeug(tabellen)
+    # Solche Zeilen gehen nicht in den Abgleich; die Zeilennummern bleiben.
+    abgleich = {
+        tabelle: [
+            None if (tabelle, nummer) in ohne_fahrzeug else zeile
+            for nummer, zeile in enumerate(zeilen, start=1)
+        ]
+        for tabelle, zeilen in tabellen.items()
+    }
+    plan = import_erkennung.planen(v, abgleich, zone, ziele)
     bericht.fahrzeuge = plan.fahrzeuge
     bericht.hinweise = plan.hinweise
     for nummer, eintrag_id in plan.unklar:
@@ -379,6 +388,16 @@ def _einspielen(
         bericht.meldung("fahrzeug", "ziel", text, zeile=nummer, id=eintrag_id)
     for tabelle in _EINSPIELFOLGE:
         for nummer, zeile in enumerate(plan.zeilen.get(tabelle, ()), start=1):
+            if (tabelle, nummer) in ohne_fahrzeug:
+                bericht.tabellen[tabelle]["fehler"] += 1
+                bericht.meldung(
+                    tabelle,
+                    "fahrzeug_fehlt",
+                    "Das Fahrzeug zu diesem Eintrag fehlt in der Datei.",
+                    zeile=nummer,
+                    id=ohne_fahrzeug[(tabelle, nummer)],
+                )
+                continue
             treffer = plan.treffer.get((tabelle, nummer))
             if treffer is not None:
                 bericht.tabellen[tabelle][treffer.ergebnis] += 1

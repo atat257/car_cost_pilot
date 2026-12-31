@@ -7,7 +7,8 @@ import { beobachteBreite, einmalNeuLaden, menueUmschalten, navigiere, neuLaden, 
 import { heute } from "./format.js";
 import { grundstile, knoepfe, rahmen, variablen } from "./stile.js";
 import { symbol } from "./symbole.js";
-import { sprachcode, uebersetzer } from "./texte.js";
+import { setzeSprache, sprachcode, uebersetzer } from "./texte.js";
+import { ladeSprache } from "./sprachen/index.js";
 
 const RECHTE = ["verwalten", "erfassen", "finanzdetails", "admin"];
 const SCHMAL_BREITE = 760;
@@ -22,6 +23,7 @@ function hatOffenes(wurzel) {
 class CarCostPilotPanel extends LitElement {
   static properties = {
     _neueVersion: { state: true },
+    _jahre: { state: true },
     narrow: { type: Boolean },
     route: { attribute: false, hasChanged: (neu, alt) => neu.path !== alt?.path },
     panel: { attribute: false },
@@ -50,6 +52,7 @@ class CarCostPilotPanel extends LitElement {
     this.eigen = null;
     this._offen = 0;
     this._wahl = "auto";
+    this._jahre = false;
     this._status = "laedt";
     this._rechte = null;
     this._lauf = 0;
@@ -112,6 +115,10 @@ class CarCostPilotPanel extends LitElement {
     const wiederVerbunden = this._hass?.connected === false && hass.connected === true;
     this._hass = hass;
     if (wiederVerbunden) this._frageStand();
+    if (hass.language !== this._language) {
+      this._language = hass.language;
+      this._ladeTexte();
+    }
     const sprache = sprachcode(hass.language);
     const versteckt = hass.dockedSidebar === "always_hidden";
     if (sprache !== this._sprache || versteckt !== this._versteckt) {
@@ -124,9 +131,22 @@ class CarCostPilotPanel extends LitElement {
       this._benutzer = hass.user.id;
       this._fahrzeug = null;
       this._wahl = "auto";
+      this._jahre = false;
       this._offen = 0;
       this._ladeRechte(false);
     }
+  }
+
+  /** Lädt die Sprachtabelle zu `hass.language`; es gilt die zuletzt gewählte Sprache. */
+  async _ladeTexte() {
+    const language = this._language;
+    const wahl = await ladeSprache(language);
+    if (language !== this._language) return;
+    setzeSprache(wahl);
+    const sprache = sprachcode(language);
+    if (sprache === this._sprache) return;
+    this._sprache = sprache;
+    this.requestUpdate();
   }
 
   /** `dunkel` gilt für die Datenfarben; eigene Farben nur, wenn die Wahl vom Thema abweicht. */
@@ -137,18 +157,21 @@ class CarCostPilotPanel extends LitElement {
     this.setAttribute("data-darstellung", this.dunkel ? "dunkel" : "hell");
   }
 
-  /** Eigene Darstellung laden; ein Fehler gilt als „auto“, bis dahin gilt das Thema. */
+  /** Eigene Einstellungen laden; ein Fehler gilt als „auto“ ohne Jahre, bis dahin gilt das Thema. */
   async _ladeDarstellung() {
     const benutzer = this._benutzer;
     let wahl = "auto";
+    let jahre = false;
     try {
       const antwort = await this._api.eigeneEinstellungen();
       if (antwort?.darstellung === "hell" || antwort?.darstellung === "dunkel") wahl = antwort.darstellung;
+      jahre = antwort?.jahre_zusammenfassen === "an";
     } catch {
       // bleibt „auto“
     }
     if (benutzer !== this._benutzer) return;
     this._wahl = wahl;
+    this._jahre = jahre;
     this._farbe();
   }
 
@@ -292,6 +315,7 @@ class CarCostPilotPanel extends LitElement {
     this._el.rechte = this._rechte;
     this._el.benutzer = this._benutzer;
     this._el.zeitzone = this._hass.config.time_zone;
+    this._el.jahre = this._jahre;
     this._el.unterpfad = unterpfad;
     this._el.offen = this._offen;
     this._el.inaktivAnzeigen = this._inaktivZeigen;
@@ -302,6 +326,9 @@ class CarCostPilotPanel extends LitElement {
       @ccp-navigieren=${(e) => {
         this._gespeichert = e.detail.gespeichert === true;
         navigiere(e.detail.adresse, false);
+      }}
+      @ccp-jahre=${(e) => {
+        this._jahre = e.detail.wert;
       }}
       @ccp-darstellung=${(e) => {
         this._wahl = e.detail.wert;

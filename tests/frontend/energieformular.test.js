@@ -458,3 +458,25 @@ describe("AdBlue: Kilometerstand passt nicht zum Datum", () => {
     await pruefeMeldung(el, aufrufe, { wort, art, km: "900" });
   });
 });
+
+import { kmSprung } from "../../custom_components/car_cost_pilot/frontend/bausteine/kilometer.js";
+
+describe("Rückfrage beim Kilometerstand: Satz je Abstand und Bezug", () => {
+  const satz = (art, tage, sprache) =>
+    kmSprung({ unten: { km: 1000, datum: "2026-05-03", art }, oben: null, warnung_ab: 100 }, 9000, `2026-05-0${3 + tage}`, sprache);
+
+  it.each([
+    ["uebernahme", "die Übernahme", "der Übernahme", /takeover|acquisition/],
+    ["tankung", "die Tankung", "der Tankung", /refueling|fill-up/],
+    ["ladung", "der Ladevorgang", "dem Ladevorgang", /charging session/],
+    ["kostenposten", "der Kostenposten", "dem Kostenposten", /cost item/],
+  ])("test_p7_%s bei 0, 1 und 2 Tagen", (art, nominativ, dativ, englisch) => {
+    expect(satz(art, 0, "de")).toContain(`km am selben Tag wie ${nominativ} vom 03.05.2026. Stimmt der Kilometerstand?`);
+    expect(satz(art, 1, "de")).toContain(`km in 1 Tag seit ${dativ} vom 03.05.2026. Stimmt der Kilometerstand?`);
+    expect(satz(art, 2, "de")).toContain(`km in 2 Tagen seit ${dativ} vom 03.05.2026. Stimmt der Kilometerstand?`);
+    for (const [tage, abstand] of [[0, /same day/], [1, /\b1 day\b/], [2, /\b2 days\b/]]) {
+      expect(satz(art, tage, "en")).toMatch(abstand);
+      expect(satz(art, tage, "en")).toMatch(englisch);
+    }
+  });
+});

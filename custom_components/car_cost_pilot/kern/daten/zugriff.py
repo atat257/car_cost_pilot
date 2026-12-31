@@ -393,7 +393,11 @@ def einstellung_setzen(
 
 
 # ------------------------------------------------------- Einstellungen je Benutzer
-BENUTZER_EINSTELLUNGEN = {"darstellung": ("hell", "dunkel", "auto")}
+# Erlaubte Werte je Schlüssel; der erste ist der Standard.
+BENUTZER_EINSTELLUNGEN = {
+    "darstellung": ("auto", "hell", "dunkel"),
+    "jahre_zusammenfassen": ("aus", "an"),
+}
 
 
 def _benutzer_einstellung(
@@ -409,9 +413,10 @@ def _benutzer_einstellung(
 def benutzer_einstellungen_lesen(v: sqlite3.Connection, benutzer_id: str) -> dict:
     """Eigene Einstellungen mit Standardwerten."""
     return {
-        "darstellung": (_benutzer_einstellung(v, benutzer_id, "darstellung") or {}).get(
-            "wert", "auto"
+        schluessel: (_benutzer_einstellung(v, benutzer_id, schluessel) or {}).get(
+            "wert", werte[0]
         )
+        for schluessel, werte in BENUTZER_EINSTELLUNGEN.items()
     }
 
 

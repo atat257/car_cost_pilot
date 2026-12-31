@@ -18,6 +18,7 @@ export class Fahrzeuge extends AnsichtBasis {
     benutzer: {},
     zeitzone: {},
     unterpfad: {},
+    jahre: { type: Boolean },
     inaktivAnzeigen: { type: Boolean },
     _neu: { state: true },
     _bereich: { state: true },
@@ -121,6 +122,7 @@ export class Fahrzeuge extends AnsichtBasis {
         .rechte=${this.rechte}
         .benutzer=${this.benutzer}
         .zeitzone=${this.zeitzone}
+        .jahre=${this.jahre}
         .unterpfad=${this.unterpfad}
       ></ccp-fahrzeug-detail>`;
     }

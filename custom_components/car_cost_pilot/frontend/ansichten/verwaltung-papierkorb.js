@@ -121,7 +121,7 @@ export class VerwaltungPapierkorb extends VerwaltungBasis {
           <span class="r">${t.vw.tabellen[e.tabelle]}</span>
           <span>${e.fahrzeug}</span>
           <span class="r">${t.vw.tage_rest}: ${this._rest(e)}</span>
-          <small class="ganz">${t.vw.geloescht_am} ${zeitpunktAnzeige(e.geloescht_am, this.zeitzone)}</small>
+          <small class="ganz">${t.vw.geloescht_am} ${zeitpunktAnzeige(e.geloescht_am, this.zeitzone, this.sprache)}</small>
           <div class="ganz werkzeuge">${this._knoepfe(e)}</div>
         </div>`,
       )}
@@ -147,7 +147,7 @@ export class VerwaltungPapierkorb extends VerwaltungBasis {
             <td>${t.vw.tabellen[e.tabelle]}</td>
             <td>${this._name(e)}</td>
             <td>${e.fahrzeug}</td>
-            <td>${zeitpunktAnzeige(e.geloescht_am, this.zeitzone)}</td>
+            <td>${zeitpunktAnzeige(e.geloescht_am, this.zeitzone, this.sprache)}</td>
             <td class="r">${this._rest(e)}</td>
             <td class="aktionen">${this._knoepfe(e)}</td>
           </tr>`,
