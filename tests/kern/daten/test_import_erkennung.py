@@ -682,3 +682,79 @@ def test_unlesbarer_dezimalwert_der_datei_bricht_nicht_ab(db, tabelle, spalte, w
         with pytest.raises(export_import.UngueltigeDaten):
             ausfuehren(db, inhalt)
         assert bestand(db, tabelle, fz) == vorher, wert
+
+
+# ------------------------------------ AP11 P5: Beleg ohne Fahrzeug in der Datei
+BELEGTABELLEN = (
+    "besitz",
+    "regel",
+    "restwert",
+    "tankung",
+    "kostenposten",
+    "ladung",
+    "bordcomputer",
+)
+FEHLT_TEXT = "Das Fahrzeug zu diesem Eintrag fehlt in der Datei."
+ALLE_BELEGE = (*BELEGTABELLEN, "fahrzeug")
+
+
+def mit_fremdem_beleg(tabelle: str, fremd: dict) -> dict:
+    """Ein gültiger Kostenposten zum Fahrzeug der Datei und dazu die Zeile `fremd`."""
+    tabellen = {"kostenposten": [zeile("kostenposten", 50)]}
+    tabellen[tabelle] = tabellen.get(tabelle, []) + [fremd]
+    return datei(**tabellen)
+
+
+def abgelehnt_ohne_aenderung(db, inhalt) -> None:
+    vorher = {t: bestand(db, t) for t in ALLE_BELEGE}
+    with pytest.raises(export_import.UngueltigeDaten):
+        ausfuehren(db, inhalt)
+    assert {t: bestand(db, t) for t in ALLE_BELEGE} == vorher
+
+
+@pytest.mark.parametrize("in_datenbank", [True, False], ids=["vorhanden", "unbekannt"])
+@pytest.mark.parametrize("tabelle", BELEGTABELLEN)
+def test_p5_beleg_ohne_fahrzeug_in_der_datei(db, caplog, tabelle, in_datenbank):
+    caplog.set_level(logging.DEBUG)
+    fz = fahrzeug(db, **WAGEN | {"name": "Bestandswagen"}) if in_datenbank else None
+    fz = fz or kennung(900)
+    inhalt = mit_fremdem_beleg(tabelle, zeile(tabelle, 60, fz))
+    bericht = vorschau(db, inhalt)
+    assert bericht["gueltig"] is False
+    assert zahl(bericht, tabelle)["fehler"] == 1
+    assert [
+        (m["grund"], m["text"]) for m in bericht["meldungen"] if m["tabelle"] == tabelle
+    ] == [("fahrzeug_fehlt", FEHLT_TEXT)]
+    abgelehnt_ohne_aenderung(db, inhalt)
+    assert fz not in caplog.text
+    assert kennung(60) not in caplog.text
+
+
+def test_p5_gleicher_eintrag_im_bestand_gilt_nicht_als_erkannt(db):
+    fz = fahrzeug(db, **WAGEN | {"name": "Bestandswagen"})
+    nummer = eintrag(db, "tankung", fz)
+    inhalt = datei(tankung=[{"id": nummer} | grundwerte("tankung", fz)])
+    bericht = vorschau(db, inhalt)
+    assert bericht["gueltig"] is False
+    assert zahl(bericht, "tankung") == {"fehler": 1}
+    assert [m["grund"] for m in bericht["meldungen"]] == ["fahrzeug_fehlt"]
+    abgelehnt_ohne_aenderung(db, inhalt)
+
+
+@pytest.mark.parametrize(
+    "wert",
+    [..., None, 5, ["x"], {"a": 1}],
+    ids=["fehlt", "null", "zahl", "liste", "objekt"],
+)
+def test_p5_fahrzeug_id_fehlt_oder_falscher_typ(db, wert):
+    fremd = zeile("tankung", 60)
+    if wert is ...:
+        del fremd["fahrzeug_id"]
+    else:
+        fremd["fahrzeug_id"] = wert
+    inhalt = mit_fremdem_beleg("tankung", fremd)
+    try:
+        assert vorschau(db, inhalt)["gueltig"] is False
+    except export_import.UngueltigeDaten:
+        pass
+    abgelehnt_ohne_aenderung(db, inhalt)

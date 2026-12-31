@@ -27,6 +27,7 @@ from .hilfen_ws import (
 )
 
 UNGUELTIG = ("invalid_format", "ungueltige_daten")
+STANDARD = {"darstellung": "auto", "jahre_zusammenfassen": "aus"}
 WURZEL = Path(__file__).resolve().parents[2]
 
 
@@ -278,7 +279,7 @@ async def test_p3_import_mit_ungueltigem_standardwert_abgelehnt(leer, schluessel
 @pytest.mark.parametrize("profil", [p for p in PROFILE if p != "ohne"])
 async def test_p4_standard_ist_auto(umgebung, profil):
     antwort = await umgebung.ok("eigene_einstellungen", profil)
-    assert antwort == {"darstellung": "auto"}
+    assert antwort == STANDARD
 
 
 @pytest.mark.parametrize("wert", ["hell", "dunkel", "auto"])
@@ -286,13 +287,58 @@ async def test_p4_speichern_und_lesen_je_benutzer(umgebung, wert):
     await umgebung.ok(
         "eigene_einstellung_speichern", "erfassen", schluessel="darstellung", wert=wert
     )
-    assert await umgebung.ok("eigene_einstellungen", "erfassen") == {
+    assert await umgebung.ok("eigene_einstellungen", "erfassen") == STANDARD | {
         "darstellung": wert
     }
-    assert await umgebung.ok("eigene_einstellungen", "finanz") == {
-        "darstellung": "auto"
+    assert await umgebung.ok("eigene_einstellungen", "finanz") == STANDARD
+    assert await umgebung.ok("eigene_einstellungen", "admin") == STANDARD
+
+
+# AP11 P3: Schalter "Jahre zusammenfassen" je Benutzer, neben der Darstellung
+async def test_p3_jahre_zusammenfassen_speichern_und_abweisen(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+
+    async def speichern(profil, wert, schluessel="jahre_zusammenfassen"):
+        await umgebung.ok(
+            "eigene_einstellung_speichern", profil, schluessel=schluessel, wert=wert
+        )
+
+    async def alle():
+        return {
+            p: await umgebung.ok("eigene_einstellungen", p)
+            for p in ("erfassen", "finanz", "admin")
+        }
+
+    await speichern("erfassen", "an")
+    await speichern("finanz", "dunkel", "darstellung")
+    await speichern("admin", "an")
+    await speichern("admin", "aus")
+    erwartet = {
+        "erfassen": {"darstellung": "auto", "jahre_zusammenfassen": "an"},
+        "finanz": {"darstellung": "dunkel", "jahre_zusammenfassen": "aus"},
+        "admin": {"darstellung": "auto", "jahre_zusammenfassen": "aus"},
     }
-    assert await umgebung.ok("eigene_einstellungen", "admin") == {"darstellung": "auto"}
+    assert await alle() == erwartet
+    assert "jahre_zusammenfassen" in json.dumps(await umgebung.ok("protokoll"))
+    assert "jahre_zusammenfassen" not in json.dumps(await _export(umgebung, client))
+
+    vorher = await umgebung.dump()
+    abweichungen = []
+    for schluessel, wert in [
+        ("jahre_zusammenfassen", w)
+        for w in ("ja", "AN", "hell", "", True, False, None, 1, ["an"])
+    ] + [("darstellung", "an")]:
+        fehler = await umgebung.fehler(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel=schluessel,
+            wert=wert,
+        )
+        if fehler["code"] not in UNGUELTIG:
+            abweichungen.append((schluessel, wert, fehler["code"]))
+    assert not abweichungen
+    assert await umgebung.dump() == vorher
+    assert await alle() == erwartet
 
 
 @pytest.mark.parametrize(

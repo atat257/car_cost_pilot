@@ -537,6 +537,8 @@ async def test_pruefungen_wie_beim_anlegen(leer, fall):
                 "Unbekannte Spalte.",
                 "spalte",
             )
+        elif fall == "fahrzeug_fehlt":
+            assert meldung["grund"] == "fahrzeug_fehlt"
         else:
             assert meldung["grund"] == ("wert" if "spalte" in meldung else "zeile")
     if spalte:
@@ -804,6 +806,31 @@ async def test_p12_rundlauf_eines_einzelnen_fahrzeugs(umgebung, hass_client):
     assert ergebnis["pruefbericht"]["gueltig"] is True
     await umgebung.ok("import_ausfuehren", import_id=ergebnis["import_id"])
     assert await umgebung.ok("kennzahlen", fahrzeug_id=fz) == vorher
+
+
+# AP11 P5: Beleg zu einem Fahrzeug, das nicht in der Datei steht
+async def test_p5_beleg_ohne_fahrzeug_in_der_datei_wird_abgelehnt(leer):
+    umgebung, client = leer
+    inhalt = _beispiel()
+    inhalt["tabellen"]["tankung"].append(
+        {"id": kennung(90)} | tankung(kennung(91), "2025-03-10", 11000)
+    )
+    koerper = await _abgelehnt(umgebung, client, inhalt)
+    _grund(koerper, "fahrzeug_fehlt")
+    texte = {m["text"] for m in koerper["pruefbericht"]["meldungen"]}
+    assert texte == {"Das Fahrzeug zu diesem Eintrag fehlt in der Datei."}
+
+
+async def test_p5_exporte_mit_fahrzeug_im_papierkorb_bleiben_gueltig(
+    umgebung, hass_client
+):
+    client = await hass_client(umgebung.token["admin"])
+    await umgebung.ok("fahrzeug_loeschen", eintrag_id=umgebung.ids["a"])
+    for auswahl in ({}, {"fahrzeuge": [umgebung.ids["b"]]}):
+        url = (await umgebung.ok("export_vorbereiten", **auswahl))["url"]
+        export = await (await client.get(url)).json(content_type=None)
+        bericht = (await vorschau(client, export))["pruefbericht"]
+        assert bericht["gueltig"] is True, (auswahl, bericht["meldungen"])
 
 
 # ----------------------------------------------- Vorhandenes erkennen, Zielwahl
@@ -1237,7 +1264,13 @@ async def test_import_verwirft_den_zwischenspeicher(umgebung, hass_client):
     client = await hass_client(umgebung.token["admin"])
     a = umgebung.ids["a"]
     vorher = await umgebung.ok("kennzahlen", fahrzeug_id=a)
-    inhalt = datei({"kostenposten": [{"id": kennung(6)} | posten(a, "2025-03-03")]})
+    zeilen = (await _export(umgebung, client))["tabellen"]["fahrzeug"]
+    inhalt = datei(
+        {
+            "fahrzeug": [z for z in zeilen if z["id"] == a],
+            "kostenposten": [{"id": kennung(6)} | posten(a, "2025-03-03")],
+        }
+    )
     ergebnis = await vorschau(client, inhalt)
     await umgebung.ok("import_ausfuehren", import_id=ergebnis["import_id"])
     nachher = await umgebung.ok("kennzahlen", fahrzeug_id=a)
