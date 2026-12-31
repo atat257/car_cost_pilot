@@ -233,7 +233,7 @@ export class Kosten extends DialogeBasis {
       betrag: hat(e.betrag_cent) ? betrag(e.betrag_cent, s) : "",
       von: e.durchgefuehrt_von ?? "",
       zeitraum: e.leistung_von && e.leistung_bis ? `${datum(e.leistung_von, s)} – ${datum(e.leistung_bis, s)}` : "",
-      anzahl: (e.positionen ?? []).length ? `${e.positionen.length} ${t.positionen}` : "",
+      anzahl: (e.positionen ?? []).length ? t.anzahl_positionen[e.positionen.length === 1 ? 0 : 1].replace("{n}", e.positionen.length) : "",
       vorher: !!(fahrzeug?.besitz?.beginn && e.datum < fahrzeug.besitz.beginn),
     };
   }

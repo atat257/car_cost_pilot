@@ -473,7 +473,7 @@ export class FahrzeugDetail extends DialogeBasis {
     return html`<div class="rollt" data-rollt tabindex="0" role="region" aria-label=${t.jahre_titel}>
       <table class="jahre">
         <thead><tr>
-          <th class="fest" scope="col">${t.einheit.jahr[0]}</th>
+          <th class="fest" scope="col">${t.jahr_spalte}</th>
           ${spalten.map((x) => html`<th class="r" scope="col">${x.name} <small>${x.einheit}</small></th>`)}
         </tr></thead>
         <tbody>
@@ -571,7 +571,7 @@ export class FahrzeugDetail extends DialogeBasis {
         .konfig=${{
           art: "saeulen",
           titel: t.kosten_je_jahr,
-          kopf: t.einheit.jahr[0],
+          kopf: t.jahr_spalte,
           einheit: "€",
           stellen: 0,
           punkte: jahre.map((j) => ({
