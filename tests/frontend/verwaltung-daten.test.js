@@ -659,3 +659,16 @@ describe("Import", () => {
     expect(text(el)).toBe(vorher);
   });
 });
+
+describe("Abgelehnte Datei: fehlendes Fahrzeug", () => {
+  it.each(["de", "en"])("test_p5_fahrzeug_fehlt erscheint als Text (%s)", async (sprache) => {
+    const { el } = await geprueft(ungueltig([{ grund: "fahrzeug_fehlt", tabelle: "tankung", zeile: 4 }]), { language: sprache });
+    await aufklappen(el);
+    const inhalt = glatt(text(el));
+    expect(inhalt).not.toContain("fahrzeug_fehlt");
+    expect(inhalt).not.toContain("undefined");
+    expect(inhalt).toContain(
+      sprache === "de" ? "Das Fahrzeug zu diesem Eintrag fehlt in der Datei." : "The vehicle for this entry is missing",
+    );
+  });
+});

@@ -369,3 +369,42 @@ describe("Inaktive Fahrzeuge", () => {
     expect(fahrzeugKnoepfe(el).some((n) => n.includes("Testwagen 2"))).toBe(true);
   });
 });
+
+import { jahre } from "./hilfen-jahre.js";
+import { kostenAntwort, posten } from "./hilfen-kosten.js";
+
+describe("Einstellung „Nach Jahren zusammenfassen“ im Rahmen", () => {
+  const balken = async (eigene) => {
+    const r = await rahmen({
+      route: adr("kosten"),
+      antworten: { eigene_einstellungen: eigene, kostenposten: kostenAntwort([posten(1)]) },
+    });
+    await ruhe(8);
+    return r;
+  };
+
+  it.each([
+    ["gespeichert „an“ wirkt nach dem Laden", { darstellung: "auto", jahre_zusammenfassen: "an" }, ["2026"]],
+    ["gespeichert „aus“", { darstellung: "auto", jahre_zusammenfassen: "aus" }, []],
+    ["Antwort ohne Feld gilt als aus", { darstellung: "auto" }, []],
+    ["Fehler gilt als aus", wirfFehler("unbekannt", "x"), []],
+  ])("test_p3_%s", async (_n, eigene, erwartet) => {
+    const { el } = await balken(eigene);
+    expect(jahre(el)).toEqual(erwartet);
+    expect(text(el)).toContain("50,00");
+  });
+
+  it("test_p3_nach einem Benutzerwechsel gilt aus, die späte Antwort wird verworfen", async () => {
+    const spaet = aufschiebbar();
+    let abrufe = 0;
+    const eigene = () => (abrufe++ === 0 ? spaet.versprechen : { darstellung: "auto" });
+    const { el, hass } = await balken(eigene);
+    expect(jahre(el)).toEqual([]);
+    el.hass = { ...hass, user: { id: "u2", is_admin: false } };
+    await ruhe(8);
+    spaet.aufloesen({ darstellung: "auto", jahre_zusammenfassen: "an" });
+    await ruhe(8);
+    expect(abrufe).toBe(2);
+    expect(jahre(el)).toEqual([]);
+  });
+});

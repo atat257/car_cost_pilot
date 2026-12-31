@@ -187,3 +187,56 @@ describe("Einstellungen", () => {
     expect(text(el)).not.toContain("Standardland");
   });
 });
+
+import { jahre } from "./hilfen-jahre.js";
+import { kostenAntwort, posten } from "./hilfen-kosten.js";
+import { istAn, umschalten } from "./hilfen-erfassung.js";
+import { setzeRoute } from "./hilfen.js";
+
+describe("Einstellungen, Karte „Listen in Energie und Kosten“", () => {
+  const NAME = "Nach Jahren zusammenfassen";
+  const oeffne = (rechte, extra = {}) =>
+    rahmen({
+      route: adr("verwaltung/darstellung"),
+      rechte,
+      antworten: {
+        eigene_einstellungen: { darstellung: "auto", jahre_zusammenfassen: "aus" },
+        eigene_einstellung_speichern: {},
+        einstellungen: { standard_land: "AT", standard_waehrung: "CHF", aufbewahrung_papierkorb_tage: 30, aufbewahrung_protokoll_monate: 24 },
+        auswahllisten: { ...AUSWAHL, vorgaben: { land: "AT", waehrung: "CHF" } },
+        kostenposten: kostenAntwort([posten(1)]),
+        ...extra,
+      },
+      warteAuf: "Darstellung",
+    });
+
+  it.each([
+    ["Admin", RECHTE.admin],
+    ["ohne Admin", RECHTE.erfassen],
+  ])("test_p3_Schalter (%s): Vorgabe aus, speichert und wirkt sofort", async (_n, rechte) => {
+    const r = await oeffne(rechte);
+    expect(text(r.el)).toContain("Listen in Energie und Kosten");
+    expect(text(r.el)).toContain(
+      "Zeigt je Jahr einen Balken zum Auf- und Zuklappen. Aufgeklappt ist das aktuelle Jahr oder, solange es dort noch keine Einträge gibt, das letzte.",
+    );
+    const s = schalter(r.el, NAME);
+    expect(istAn(s)).toBe(false);
+    umschalten(s);
+    await ruhe(8);
+    expect(aufrufeVon(r.aufrufe, "eigene_einstellung_speichern")).toMatchObject([
+      { schluessel: "jahre_zusammenfassen", wert: "an" },
+    ]);
+    expect(istAn(schalter(r.el, NAME))).toBe(true);
+    await setzeRoute(r.el, adr("kosten"));
+    await ruhe(8);
+    expect(jahre(r.el)).toEqual(["2026"]);
+  });
+
+  it("test_p3_Fehler beim Speichern: alter Wert und Meldung", async () => {
+    const r = await oeffne(RECHTE.erfassen, { eigene_einstellung_speichern: wirfFehler("unbekannt", "x") });
+    umschalten(schalter(r.el, NAME));
+    await ruhe(8);
+    expect(istAn(schalter(r.el, NAME))).toBe(false);
+    expect(suche(r.el, '[role="alert"]').length).toBeGreaterThan(0);
+  });
+});

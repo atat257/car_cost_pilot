@@ -751,3 +751,259 @@ describe("Filter und Zeilen der Kostenliste", () => {
     expect(feld(el, "Kategorie").getAttribute("aria-invalid")).not.toBe("true");
   });
 });
+
+import { JAHRE_AN, anzahlText, jahr, jahre, klappe, offeneJahre } from "./hilfen-jahre.js";
+
+const suchfeld = (el) => suche(el, "input").find((i) => i.getAttribute("aria-label") === "Suche");
+const leeren = (el) => suche(el, "button").find((b) => b.getAttribute("aria-label") === "Suche leeren");
+async function tippe(el, wert) {
+  const feldSuche = suchfeld(el);
+  feldSuche.value = wert;
+  feldSuche.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await ruhe(6);
+}
+const ansage = (el) => suche(el, '[aria-live="polite"]').map((e) => e.textContent.trim()).join(" ");
+const da = (el, ...namen) => namen.filter((n) => text(el).includes(n));
+
+describe("Suchfeld", () => {
+  // Die Gegenprobe enthält keinen der Suchbegriffe und hat nur leere Zusatzfelder.
+  const gegen = () =>
+    posten(2, {
+      bezeichnung: "Gegenprobe", datum: "2024-03-03", kategorie: "wartung", betrag_cent: 100, km: null, tags: [],
+      unterart: null, durchgefuehrt_von: null, material: null, bemerkung: null, positionen: [],
+    });
+  const ziel = (extra) => posten(1, { bezeichnung: "Zielposten", ...extra });
+  const position = (bezeichnung, material) => ({ positionen: [{ bezeichnung, material, betrag_cent: 100 }] });
+
+  it.each([
+    ["Bezeichnung", { bezeichnung: "Zielposten Zahnriemen" }, "zahnriemen"],
+    ["angezeigte Kategorie", { kategorie: "versicherung" }, "versicher"],
+    ["Unterart", { unterart: "Inspektion" }, "inspekt"],
+    ["durchgeführt von", { durchgefuehrt_von: "Werkstatt Nordhang" }, "nordhang"],
+    ["Material", { material: "Keramik" }, "keramik"],
+    ["Kommentar", { bemerkung: "quietscht leise" }, "quietsch"],
+    ["Tags", { tags: ["Winterzeug"] }, "winterz"],
+    ["Position, Bezeichnung", position("Scheibensatz", null), "scheibensatz"],
+    ["Position, Material", position("Teil", "MW-4711"), "mw-4711"],
+    ["Datum wie angezeigt", { datum: "2026-07-15" }, "15.07.2026"],
+    ["Betrag ohne Tausenderzeichen", { betrag_cent: 123450 }, "1234,50"],
+    ["Betrag mit Tausenderzeichen", { betrag_cent: 123450 }, "1.234,50"],
+    ["Kilometerstand ohne Tausenderzeichen", { km: 45210 }, "45210"],
+    ["Kilometerstand mit Tausenderzeichen", { km: 45210 }, "45.210"],
+    ["Umlaut ohne Punkte, Wortmitte", { unterart: "Ölwechsel" }, "olwech"],
+    ["Groß und Klein, Akzent", { unterart: "Café" }, "CAFE"],
+    ["zwei Wörter aus verschiedenen Feldern", { unterart: "Reifen", datum: "2025-04-04" }, "reifen 2025"],
+    ["Wörter in anderer Reihenfolge", { unterart: "Reifen", datum: "2025-04-04" }, "2025 reifen"],
+  ])("test_p1_%s: nur der passende Posten bleibt", async (_n, extra, begriff) => {
+    const { el } = await kosten({ zeilen: [ziel(extra), gegen()] });
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten", "Gegenprobe"]);
+    await tippe(el, begriff);
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten"]);
+  });
+
+  it.each(["(", "*", "\\", "<b>"])("test_p1_Sonderzeichen %s wird als Text gesucht", async (zeichen) => {
+    const { el } = await kosten({ zeilen: [ziel({ bemerkung: `a ${zeichen} z` }), gegen()] });
+    await tippe(el, zeichen);
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten"]);
+    expect(suche(el, "b").filter((b) => b.textContent.includes("z"))).toEqual([]);
+  });
+
+  it("test_p1_jeder Buchstabe filtert ohne Anfrage, nur Leerzeichen filtern nicht, ✕ leert", async () => {
+    const zeilen = [ziel({ unterart: "Bremse" }), posten(2, { bezeichnung: "Gegenprobe", unterart: "Batterie" })];
+    const { el, aufrufe } = await kosten({ zeilen });
+    expect(suchfeld(el).getAttribute("placeholder")).toBe("Suche");
+    expect(leeren(el)).toBeFalsy();
+    const vorher = aufrufe.length;
+    await tippe(el, "b");
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten", "Gegenprobe"]);
+    expect(ansage(el)).toContain("2 Treffer");
+    await tippe(el, "br");
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten"]);
+    expect(ansage(el)).toContain("1 Treffer");
+    await tippe(el, "   ");
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten", "Gegenprobe"]);
+    await tippe(el, "br");
+    await klick(leeren(el));
+    expect(suchfeld(el).value).toBe("");
+    expect(leeren(el)).toBeFalsy();
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten", "Gegenprobe"]);
+    expect(aufrufe.length).toBe(vorher);
+  });
+
+  it("test_p1_zusammen mit der Kategorie gelten beide", async () => {
+    const zeilen = [
+      posten(1, { bezeichnung: "Alpha Satz", kategorie: "wartung" }),
+      posten(2, { bezeichnung: "Bravo Satz", kategorie: "pflege" }),
+      posten(3, { bezeichnung: "Charlie Rest", kategorie: "wartung" }),
+    ];
+    const { el } = await kosten({ zeilen });
+    await waehle(el, "Kategorie", "Wartung/Reparatur");
+    await ruhe(6);
+    await tippe(el, "satz");
+    expect(da(el, "Alpha", "Bravo", "Charlie")).toEqual(["Alpha"]);
+  });
+
+  it.each([
+    ["ein Wort ohne Treffer", [posten(1, { unterart: "Reifen" })], "reifen xyz", null, "Keine Treffer"],
+    ["nur die Kategorie findet nichts", [posten(1, { kategorie: "pflege" })], "", "Wartung/Reparatur", "Keine Treffer"],
+    ["wirklich keine Posten", [], "", null, "Noch keine Kostenposten erfasst."],
+  ])("test_p1_Leertext: %s", async (_n, zeilen, begriff, kategorie, satz) => {
+    const { el } = await kosten({ zeilen });
+    if (kategorie) await waehle(el, "Kategorie", kategorie);
+    if (begriff) await tippe(el, begriff);
+    await ruhe(6);
+    expect(text(el)).toContain(satz);
+    if (satz === "Keine Treffer") expect(text(el)).not.toContain("Noch keine Kostenposten");
+  });
+
+  it("test_p1_die Suche bleibt beim Fahrzeugwechsel und nach dem Speichern", async () => {
+    const zeilen = [
+      posten(1, { bezeichnung: "Zielposten", unterart: "Bremse" }),
+      posten(2, { bezeichnung: "Gegenprobe" }),
+      posten(3, { bezeichnung: "Fremdposten", unterart: "Bremse", fahrzeug_id: "f2" }),
+      posten(4, { bezeichnung: "Nebenposten", fahrzeug_id: "f2" }),
+    ];
+    const r = await kosten({ zeilen, fahrzeuge: [benziner(1), benziner(2)], antworten: { kostenposten_speichern: { id: "k1" } } });
+    await tippe(r.el, "bremse");
+    await oeffneEintrag(r.el, 0);
+    await klick(tasten(r.el, "Bearbeiten")[0]);
+    await sichern(r);
+    expect(suchfeld(r.el).value).toBe("bremse");
+    expect(da(r.el, "Gegenprobe")).toEqual([]);
+    await klick(knopf(r.el, "Testwagen 2"));
+    expect(suchfeld(r.el).value).toBe("bremse");
+    expect(da(r.el, "Fremdposten", "Nebenposten")).toEqual(["Fremdposten"]);
+  });
+
+  it("test_p1_nach einer Änderung der Suche wieder 50 Zeilen", async () => {
+    const zeilen = Array.from({ length: 60 }, (_, i) => posten(i + 1, { bezeichnung: `Satz ${i + 1}` }));
+    const { el } = await kosten({ zeilen });
+    await klick(tasten(el, "Weitere anzeigen")[0]);
+    expect(zeilenAnzahl(el)).toBe(60);
+    await tippe(el, "satz");
+    expect(zeilenAnzahl(el)).toBe(50);
+  });
+});
+
+describe("Kosten nach Jahren zusammengefasst", () => {
+  const am = (nr, datum, extra = {}) => posten(nr, { datum, bezeichnung: `Beleg-${nr}-ende`, ...extra });
+  const belege = (el) => [...text(el).matchAll(/Beleg-(\d+)-ende/g)].map((m) => Number(m[1]));
+  const DREI = () => [am(1, "2026-05-05"), am(2, "2026-02-02"), am(3, "2025-03-03")];
+  const gruppiert = (zeilen, opts = {}) => kosten({ zeilen, ...opts, antworten: { ...JAHRE_AN, ...opts.antworten } });
+
+  it.each([false, true])("test_p2_Balken je Jahr, aktuelles offen (schmal=%s)", async (narrow) => {
+    const { el } = await gruppiert(DREI(), { narrow });
+    expect(jahre(el)).toEqual(["2026", "2025"]);
+    expect(offeneJahre(el)).toEqual(["2026"]);
+    expect(anzahlText(el, 2026)).toBe("2 Einträge");
+    expect(anzahlText(el, 2025)).toBe("1 Eintrag");
+    expect(jahr(el, 2026).tagName).toBe("BUTTON");
+    expect(jahr(el, 2026).querySelector("svg, ccp-symbol"), "Dreieck").toBeTruthy();
+    expect(belege(el)).toEqual([1, 2]);
+    expect(suche(el, "thead")).toHaveLength(narrow ? 0 : 1);
+    await klappe(el, 2025);
+    expect(offeneJahre(el)).toEqual(["2026", "2025"]);
+    expect(belege(el)).toEqual([1, 2, 3]);
+    await klappe(el, 2026);
+    expect(offeneJahre(el)).toEqual(["2025"]);
+    expect(belege(el)).toEqual([3]);
+  });
+
+  it.each([
+    ["1. Januar ohne Einträge: das Vorjahr", "2027-01-01", [2026, 2025], "2026"],
+    ["Lücke: das letzte davor", "2026-12-15", [2023, 2020], "2023"],
+    ["nur spätere Jahre: das früheste", "2026-12-15", [2029, 2028], "2028"],
+    ["aktuelles und künftiges Jahr: das aktuelle", "2026-12-15", [2027, 2026, 2025], "2026"],
+  ])("test_p2_%s", async (_n, heute, jahreszahlen, offenes) => {
+    uhr(`${heute}T12:00:00+01:00`);
+    const { el } = await gruppiert(jahreszahlen.map((j, i) => am(i + 1, `${j}-06-06`)));
+    expect(jahre(el)).toEqual(jahreszahlen.map(String));
+    expect(offeneJahre(el)).toEqual([offenes]);
+  });
+
+  it("test_p2_Kategorie ohne Eintrag im aktuellen Jahr: das letzte davor", async () => {
+    const zeilen = [am(1, "2026-05-05", { kategorie: "pflege" }), am(2, "2025-05-05", { kategorie: "wartung" }), am(3, "2024-05-05", { kategorie: "wartung" })];
+    const { el } = await gruppiert(zeilen);
+    await waehle(el, "Kategorie", "Wartung/Reparatur");
+    await ruhe(6);
+    expect(jahre(el)).toEqual(["2025", "2024"]);
+    expect(offeneJahre(el)).toEqual(["2025"]);
+  });
+
+  it("test_p2_Zustand bleibt nach Filtern und Speichern, neu nach Fahrzeugwechsel", async () => {
+    const zeilen = [...DREI(), am(4, "2026-01-01", { fahrzeug_id: "f2" }), am(5, "2025-01-01", { fahrzeug_id: "f2" })];
+    const r = await gruppiert(zeilen, { fahrzeuge: [benziner(1), benziner(2)], antworten: { kostenposten_speichern: { id: "k1" } } });
+    await klappe(r.el, 2025);
+    await klappe(r.el, 2026);
+    await waehle(r.el, "Kategorie", "Pflege");
+    await ruhe(6);
+    expect(offeneJahre(r.el)).toEqual(["2025"]);
+    await oeffneEintragMit(r.el, "Beleg-3-ende");
+    await klick(tasten(r.el, "Bearbeiten")[0]);
+    await sichern(r);
+    expect(offeneJahre(r.el)).toEqual(["2025"]);
+    await klick(knopf(r.el, "Testwagen 2"));
+    expect(offeneJahre(r.el)).toEqual(["2026"]);
+  });
+
+  it("test_p2_wird der letzte Eintrag eines Jahres gelöscht, verschwindet sein Balken", async () => {
+    let zeilen = DREI();
+    const { el, aufrufe } = await gruppiert([], {
+      antworten: {
+        kostenposten: (n) => kostenAntwort(zeilen)(n),
+        kostenposten_loeschen: () => {
+          zeilen = zeilen.filter((z) => z.id !== "k3");
+          return {};
+        },
+      },
+    });
+    await klappe(el, 2025);
+    await oeffneEintragMit(el, "Beleg-3-ende");
+    await klick(tasten(el, "Löschen")[0]);
+    await klick(tasten(el, "Ja, löschen")[0]);
+    expect(aufrufeVon(aufrufe, "kostenposten_loeschen")).toHaveLength(1);
+    expect(jahre(el)).toEqual(["2026"]);
+    expect(offeneJahre(el)).toEqual(["2026"]);
+  });
+
+  it("test_p2_Suche klappt Trefferjahre auf, zuklappbar bis zur nächsten Eingabe, Leeren stellt her", async () => {
+    const zeilen = [am(1, "2026-05-05"), am(2, "2025-02-02", { unterart: "Bremse" }), am(3, "2024-03-03", { unterart: "Bremse" })];
+    const { el } = await gruppiert(zeilen);
+    await klappe(el, 2024);
+    await klappe(el, 2026);
+    await tippe(el, "brems");
+    expect(offeneJahre(el)).toEqual(["2025", "2024"]);
+    expect(belege(el)).toEqual([2, 3]);
+    expect(anzahlText(el, 2025)).toMatch(/^1\b/);
+    await klappe(el, 2025);
+    expect(offeneJahre(el)).toEqual(["2024"]);
+    await tippe(el, "bremse");
+    expect(offeneJahre(el)).toEqual(["2025", "2024"]);
+    await tippe(el, "");
+    expect(offeneJahre(el)).toEqual(["2024"]);
+  });
+
+  it("test_p2_50 Zeilen je Jahr, „Weitere anzeigen“ wirkt nur dort", async () => {
+    const zeilen = [
+      ...Array.from({ length: 51 }, (_, i) => am(i + 1, "2026-04-04")),
+      ...Array.from({ length: 52 }, (_, i) => am(i + 101, "2025-04-04")),
+    ];
+    const { el } = await gruppiert(zeilen);
+    expect(belege(el)).toHaveLength(50);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+    await klappe(el, 2025);
+    expect(belege(el)).toHaveLength(100);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(2);
+    await klick(tasten(el, "Weitere anzeigen")[0]);
+    expect(belege(el)).toHaveLength(101);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+  });
+});
+
+/** Öffnet die Einzelansicht des Eintrags, der diesen Text zeigt. */
+async function oeffneEintragMit(el, teil) {
+  let i = 0;
+  while (energieEintrag(el, i) && !text(energieEintrag(el, i).closest("tr") ?? energieEintrag(el, i)).includes(teil)) i += 1;
+  await oeffneEintrag(el, i);
+  await ruhe(6);
+}
