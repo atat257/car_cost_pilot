@@ -1123,6 +1123,22 @@ describe("Energie nach Jahren zusammengefasst", () => {
     expect(daten(el, "03.03.2025")).toEqual(["03.03.2025"]);
   });
 
+  it.each([false, true])("test_p2_50 Zeilen je Jahr, „Weitere anzeigen“ wirkt nur dort (schmal=%s)", async (narrow) => {
+    const reihe = (anzahl, ab, jahrZahl) =>
+      Array.from({ length: anzahl }, (_, i) => tank(ab + i, `${jahrZahl}-04-04T10:00:00+02:00`));
+    const { el } = await oeffne([...reihe(51, 1, 2026), ...reihe(52, 101, 2025)], [], { narrow });
+    // Jede Zeile zeigt ihr Datum genau einmal; die Balken nennen keines.
+    const anzahl = () => (text(el).match(/04\.04\.202[56]/g) ?? []).length;
+    expect(anzahl()).toBe(50);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+    await klappe(el, 2025);
+    expect(anzahl()).toBe(100);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(2);
+    await klick(tasten(el, "Weitere anzeigen")[0]);
+    expect(anzahl()).toBe(101);
+    expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
+  });
+
   it("test_p2_31.12. 23:30 UTC zählt zum neuen Jahr (Tankung und Ladevorgang)", async () => {
     uhr("2027-01-05T12:00:00+01:00");
     const { el } = await oeffne(

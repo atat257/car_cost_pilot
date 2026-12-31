@@ -232,6 +232,22 @@ describe("Einstellungen, Karte „Listen in Energie und Kosten“", () => {
     expect(jahre(r.el)).toEqual(["2026"]);
   });
 
+  it("test_p3_Ausschalten speichert aus, die Liste ist wieder ohne Balken", async () => {
+    const r = await oeffne(RECHTE.erfassen, {
+      eigene_einstellungen: { darstellung: "auto", jahre_zusammenfassen: "an" },
+    });
+    expect(istAn(schalter(r.el, NAME))).toBe(true);
+    umschalten(schalter(r.el, NAME));
+    await ruhe(8);
+    expect(aufrufeVon(r.aufrufe, "eigene_einstellung_speichern")).toMatchObject([
+      { schluessel: "jahre_zusammenfassen", wert: "aus" },
+    ]);
+    await setzeRoute(r.el, adr("kosten"));
+    await ruhe(8);
+    expect(text(r.el)).toContain("Posten");
+    expect(jahre(r.el)).toEqual([]);
+  });
+
   it("test_p3_Fehler beim Speichern: alter Wert und Meldung", async () => {
     const r = await oeffne(RECHTE.erfassen, { eigene_einstellung_speichern: wirfFehler("unbekannt", "x") });
     umschalten(schalter(r.el, NAME));

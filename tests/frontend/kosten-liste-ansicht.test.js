@@ -808,6 +808,12 @@ describe("Suchfeld", () => {
     expect(suche(el, "b").filter((b) => b.textContent.includes("z"))).toEqual([]);
   });
 
+  it("test_p1_Posten ohne Tags und Positionen wird durchsucht", async () => {
+    const { el } = await kosten({ zeilen: [ziel({ tags: null, positionen: null }), gegen()] });
+    await tippe(el, "zielpost");
+    expect(da(el, "Zielposten", "Gegenprobe")).toEqual(["Zielposten"]);
+  });
+
   it("test_p1_jeder Buchstabe filtert ohne Anfrage, nur Leerzeichen filtern nicht, ✕ leert", async () => {
     const zeilen = [ziel({ unterart: "Bremse" }), posten(2, { bezeichnung: "Gegenprobe", unterart: "Batterie" })];
     const { el, aufrufe } = await kosten({ zeilen });
@@ -977,18 +983,21 @@ describe("Kosten nach Jahren zusammengefasst", () => {
     expect(anzahlText(el, 2025)).toMatch(/^1\b/);
     await klappe(el, 2025);
     expect(offeneJahre(el)).toEqual(["2024"]);
+    await klappe(el, 2025);
+    expect(offeneJahre(el)).toEqual(["2025", "2024"]);
+    await klappe(el, 2025);
     await tippe(el, "bremse");
     expect(offeneJahre(el)).toEqual(["2025", "2024"]);
     await tippe(el, "");
     expect(offeneJahre(el)).toEqual(["2024"]);
   });
 
-  it("test_p2_50 Zeilen je Jahr, „Weitere anzeigen“ wirkt nur dort", async () => {
+  it.each([false, true])("test_p2_50 Zeilen je Jahr, „Weitere anzeigen“ wirkt nur dort (schmal=%s)", async (narrow) => {
     const zeilen = [
       ...Array.from({ length: 51 }, (_, i) => am(i + 1, "2026-04-04")),
       ...Array.from({ length: 52 }, (_, i) => am(i + 101, "2025-04-04")),
     ];
-    const { el } = await gruppiert(zeilen);
+    const { el } = await gruppiert(zeilen, { narrow });
     expect(belege(el)).toHaveLength(50);
     expect(tasten(el, "Weitere anzeigen")).toHaveLength(1);
     await klappe(el, 2025);
