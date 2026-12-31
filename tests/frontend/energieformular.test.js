@@ -467,7 +467,7 @@ describe("Rückfrage beim Kilometerstand: Satz je Abstand und Bezug", () => {
 
   it.each([
     ["uebernahme", "die Übernahme", "der Übernahme", /takeover|acquisition/],
-    ["tankung", "die Tankung", "der Tankung", /refuelling|fill-up/],
+    ["tankung", "die Tankung", "der Tankung", /refueling|fill-up/],
     ["ladung", "der Ladevorgang", "dem Ladevorgang", /charging session/],
     ["kostenposten", "der Kostenposten", "dem Kostenposten", /cost item/],
   ])("test_p7_%s bei 0, 1 und 2 Tagen", (art, nominativ, dativ, englisch) => {

@@ -36,7 +36,7 @@ it.each([
   expect(mengeneinheit(art)).toBe(einheit);
 });
 
-const LITER = /Liter|litre|(?<![\p{L}_])[lL](?![\p{L}_])/u;
+const LITER = /[Ll]iter|(?<![\p{L}_])[lL](?![\p{L}_])/u;
 const KILOGRAMM = /Kilogramm|(?<![\p{L}_])kg(?![\p{L}_])/u;
 
 const cng = () => benziner(1, { kraftstoffart: "cng", kraftstoffsorte_standard: null });
