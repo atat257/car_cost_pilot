@@ -398,7 +398,7 @@ def test_blocksummen_gleich_summe_der_teile():
     )
     kat = {n: w.angerechnet_cent for n, w in k.kosten.kategorien.items()}
     wv = k.kosten.wertverlust.wertverlust_cent
-    ohne = sum(kat[n] for n in KATEGORIEN[:8])
+    ohne = sum(kat[n] for n in KATEGORIEN[:9])
     assert k.kosten.unterhalt_ohne_wertverlust_cent == ohne
     assert k.kosten.unterhalt_cent == ohne + wv
     assert k.kosten.energie_cent == kat["tanken"] + kat["einnahme_energie"]

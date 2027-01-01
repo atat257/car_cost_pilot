@@ -336,6 +336,7 @@ async def test_c4_auswahllisten_form_und_rechte(umgebung):
         "leasing_miete",
         "pflege",
         "wartung",
+        "tuning",
         "sonstiges",
         "dienstwagen",
     }

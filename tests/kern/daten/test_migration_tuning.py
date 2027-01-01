@@ -92,7 +92,8 @@ def _inhalt(pfad):
     return {
         tabelle: sorted(roh(pfad, f"SELECT * FROM {tabelle}"), key=repr)
         for tabelle in _tabellen(pfad)
-        if tabelle != "einstellung"
+        # jede Migration schreibt ins Protokoll; Einstellungen werden einzeln geprüft
+        if tabelle not in ("einstellung", "protokoll")
     }
 
 
@@ -129,10 +130,12 @@ def test_p1_p2_bestand_bleibt_und_ruecksetzen_ist_wiederholbar(tmp_path):
     _bestand(pfad, EINSTELLUNGEN)
     vorher, einst_vorher = _inhalt(pfad), _einstellungen(pfad)
     spalten_vorher = {t: _spalten(pfad, t) for t in _tabellen(pfad)}
+    protokoll_vorher = roh(pfad, "SELECT * FROM protokoll")
 
     assert migrieren(pfad, uhr=FesteUhr()) == 7
     assert user_version(pfad) == 7
     assert _inhalt(pfad) == vorher
+    assert set(protokoll_vorher) <= set(roh(pfad, "SELECT * FROM protokoll"))
     assert {t: _spalten(pfad, t) for t in _tabellen(pfad)} == spalten_vorher
     _pruefungen(pfad)
     (sicherung,) = tmp_path.rglob("*vor_v7.db")

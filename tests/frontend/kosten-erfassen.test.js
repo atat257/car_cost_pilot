@@ -159,7 +159,7 @@ describe("Felder und Vorgaben", () => {
     expect(ungueltig(el)).toContain(feld(el, "Datum"));
   });
 
-  it("Kategorie ist Pflicht ohne Vorauswahl und bietet genau die neun Schlüssel mit ihren Texten", async () => {
+  it("Kategorie ist Pflicht ohne Vorauswahl und bietet genau die zehn Schlüssel mit ihren Texten", async () => {
     const { el, aufrufe } = await formularOeffnen();
     const ctrl = kategorieFeld(el);
     expect(istPflicht(ctrl)).toBe(true);
@@ -180,7 +180,7 @@ describe("Felder und Vorgaben", () => {
     const werte = Object.fromEntries(optionen(kategorieFeld(el)).filter(([w]) => w !== ""));
     expect(werte.pflege).toBe("Autopflege");
     expect(werte.sonstiges).toBeUndefined();
-    expect(Object.keys(werte)).toHaveLength(8);
+    expect(Object.keys(werte)).toHaveLength(9);
   });
 
   it("Bezeichnung und Betrag sind Pflicht", async () => {

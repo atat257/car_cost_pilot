@@ -380,7 +380,7 @@ async def test_p15_import_der_versionen(leer, version, spalten):  # noqa: F811
     ("version", "spalten"),
     [
         (3, {}),
-        (7, {}),
+        (8, {}),
         (6, {"anzeige_reset_km": 10501}),
         (6, {"anzeige_ab_laden": "abc"}),
     ],

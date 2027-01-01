@@ -140,6 +140,6 @@ def test_p15_zweiter_lauf_ohne_wirkung(altdatei, tmp_path):
     migrieren(altdatei, uhr=FesteUhr())
     vorher = altdatei.read_bytes()
     sicherungen = sorted(tmp_path.rglob("*.db"))
-    assert migrieren(altdatei, schritte=BIS_V6, uhr=FesteUhr()) == 6
+    assert migrieren(altdatei, uhr=FesteUhr()) == SCHRITTE[-1].version
     assert altdatei.read_bytes() == vorher
     assert sorted(tmp_path.rglob("*.db")) == sicherungen

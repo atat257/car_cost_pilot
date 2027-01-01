@@ -62,6 +62,7 @@ export const AUSWAHL = {
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
     "einnahme",

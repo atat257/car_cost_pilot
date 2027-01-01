@@ -319,7 +319,11 @@ async def test_p3_jahre_zusammenfassen_speichern_und_abweisen(umgebung, hass_cli
     await speichern("admin", "an")
     await speichern("admin", "aus")
     erwartet = {
-        "erfassen": {"darstellung": "auto", "jahre_zusammenfassen": "an"},
+        "erfassen": {
+            "darstellung": "auto",
+            "jahre_zusammenfassen": "an",
+            "start_mobil": "tanken",
+        },
         "finanz": {
             "darstellung": "dunkel",
             "jahre_zusammenfassen": "aus",

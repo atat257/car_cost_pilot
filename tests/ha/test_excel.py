@@ -576,9 +576,20 @@ async def test_p1_bericht_mit_und_ohne_tuning(demo, hass_client):
     umgebung, ids = demo
     client = await hass_client(umgebung.token["admin"])
     fz = next(iter(ids.values()))
-    for mit in (False, True):
-        if mit:
-            werte = posten(fz, "2026-07-02", kategorie="tuning", betrag_cent=12345)
-            await umgebung.ok("kostenposten_speichern", werte=werte)
-        mappe = _mappe(await _bericht(umgebung, client, fz))
-        assert "kat_tuning" in set(_nachbarn(mappe, "kat_wartung")), mit
+    # ohne Posten: Spalten ohne Werte fehlen in den Kalenderjahren
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    assert not any(c.value == "kat_tuning" for z in mappe.worksheets[1] for c in z)
+
+    werte = posten(fz, "2026-07-02", kategorie="tuning", betrag_cent=12345)
+    await umgebung.ok("kostenposten_speichern", werte=werte)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    # Übersicht: Zeile nach Wartung; Kalenderjahre: Spalte nach Wartung
+    uebersicht, jahre = (
+        [[c.value for c in z] for z in blatt.iter_rows()]
+        for blatt in mappe.worksheets[:2]
+    )
+    nr = next(i for i, z in enumerate(uebersicht) if "kat_wartung" in z)
+    assert "kat_tuning" in uebersicht[nr + 1]
+    assert _enthaelt(_zeilen(mappe.worksheets[0])[nr + 1], 123.45)
+    kopf = next(z for z in jahre if "kat_wartung" in z)
+    assert kopf[kopf.index("kat_wartung") + 1] == "kat_tuning"
