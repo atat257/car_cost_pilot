@@ -1,14 +1,28 @@
 # Car Cost Pilot
 
-Track real vehicle costs, compare what's next. A Home Assistant integration.
+**Know what your car really costs. To the cent, per kilometre, for every vehicle you own.**
 
-Car Cost Pilot records the actual costs of your vehicles (fuel, charging, maintenance, insurance, taxes, depreciation) down to the cent and calculates costs per kilometre and per year. The same calculation rules are meant to compare hypothetical vehicles (purchase, lease, rental) with the vehicles you already own.
+Fuel is only the beginning. Insurance, tax, servicing, tyres, lease instalments and depreciation quietly add up, and most drivers never see the full figure. Car Cost Pilot brings it all together, right inside Home Assistant.
 
-Each vehicle has a service record that can be printed, an Excel report, and administrators can export and import all data.
+- ⛽ **Record in seconds:** fill-ups, charging sessions and costs, on your phone or PC
+- 📊 **See the whole picture:** cost per kilometre, month and year, with or without depreciation
+- 🔍 **Check your trip computer:** compare the consumption it displays with what you really use
+- 🚗 **Compare your vehicles:** petrol, diesel, gas, hybrid or electric, bought or leased, up to three side by side
+- 🔁 **Enter recurring costs once:** insurance, tax and instalments are then booked by rule
+- 🧾 **Keep your service record:** ready to print, plus an Excel report for every vehicle
+- 👥 **Share it with your household:** decide who may record entries and who may see financial details
+- 🔒 **Keep your data at home:** stored in your own Home Assistant and included in its backups
 
 ## Status
 
-First version, 1.0.0. Purchased vehicles with a combustion engine are fully supported, and charging sessions can be entered by hand. Automatic import of charging sessions, the back-payment for leased vehicles and the calculation of future vehicles will follow.
+**Version 1.0.0 is here**, and it is ready for everyday use with combustion, hybrid and electric vehicles, whether bought or leased.
+
+**Next on the road:**
+
+- Automatic import of charging sessions
+- Combined fuel and electricity trip computer values for (plug-in) hybrids
+- Miles, gallons and mpg
+- Cost forecasts for your next car, compared with the ones you already know
 
 ## Requirements
 
@@ -16,26 +30,37 @@ Home Assistant 2026.12.3 or newer.
 
 ## Installation
 
-1. In Home Assistant, open Settings → Marketplace and add `atat257/car_cost_pilot` as a custom repository.
-2. Install Car Cost Pilot and restart Home Assistant.
-3. Add "Car Cost Pilot" under Settings → Devices & services.
+1. In Home Assistant, open **Settings → Marketplace** and add `atat257/car_cost_pilot` as a custom repository (category: Integration).
+2. Install **Car Cost Pilot** and restart Home Assistant.
+3. Open **Settings → Devices & services**, select **Add integration** and choose **Car Cost Pilot**.
+4. Open **Car Cost Pilot** in the sidebar and add your first vehicle.
 
-Further users get their rights in the app under Settings → Permissions.
+Administrators have full access. To let other users in, open **Settings → Permissions** within Car Cost Pilot.
 
 ## Update, backup and removal
 
-The data is part of the Home Assistant backup. Before an update changes the database, a copy of it is made. Removing the integration keeps the data, see below.
+- **Update:** Install new versions through the Marketplace and restart Home Assistant. If an update changes the database, a copy is created first and your data is migrated automatically.
+- **Backup:** Your data is part of every Home Assistant backup that includes the configuration. You can also export it under **Settings → Export and import** within Car Cost Pilot.
+- **Removal:** Removing the integration does not delete your data. If you add it again, everything is still there. To delete the data for good, remove the integration first, then delete the folder `car_cost_pilot` in your Home Assistant configuration directory.
 
 ## Data and privacy
 
-All data is stored in a local SQLite database inside your Home Assistant configuration directory. Nothing is sent to external services.
+All data is stored in a local SQLite database in your Home Assistant configuration directory. Nothing is sent to external services.
 
-The database is stored in `<config>/car_cost_pilot/`. Removing the integration does not delete it; adding the integration again reuses the existing data. To remove all data, delete this folder after removing the integration.
+## Languages
 
-## Adding a language
+Car Cost Pilot is available in English and German and follows the language set in Home Assistant. Any other language falls back to English.
 
-Create `custom_components/car_cost_pilot/frontend/sprachen/<code>.js` and `custom_components/car_cost_pilot/translations/<code>.json` from the English files, keep all keys and placeholders, and run the tests.
+### Adding a language
+
+1. In `custom_components/car_cost_pilot/`, copy `frontend/sprachen/en.js` to `frontend/sprachen/<code>.js` and `translations/en.json` to `translations/<code>.json`.
+2. Translate the texts. Keep all keys and placeholders, such as `{km}`, unchanged.
+3. Run the tests. They check that every language has the same keys and placeholders.
 
 ## Security
 
-See [SECURITY.md](SECURITY.md).
+Please see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Please see [LICENSE](LICENSE).
