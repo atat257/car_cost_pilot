@@ -47,6 +47,8 @@ Administrators have full access. To let other users in, open **Settings → Perm
 
 All data is stored in a local SQLite database in your Home Assistant configuration directory. Nothing is sent to external services.
 
+The database is stored in `<config>/car_cost_pilot/`. Removing the integration does not delete it; adding the integration again reuses the existing data. To remove all data, delete this folder after removing the integration.
+
 ## Languages
 
 Car Cost Pilot is available in English and German and follows the language set in Home Assistant. Any other language falls back to English.
