@@ -218,6 +218,8 @@ describe("Felder und Vorgaben", () => {
     ["0", 0],
     ["0,00", 0],
     ["999999,99", 99999999],
+    ["12.345", 1234500],
+    ["1.234,50", 123450],
   ])("Betrag %j wird als %i Cent gesendet", async (eingabe, cent) => {
     const { el, aufrufe } = await formularOeffnen();
     await kostenFuellen(el, { betrag: eingabe });
@@ -225,7 +227,7 @@ describe("Felder und Vorgaben", () => {
     expect(werteVon(aufrufe).betrag_cent).toBe(cent);
   });
 
-  it.each(["", "abc", "12,345", "1.2.3", "-5"])("Betrag %j ist ungültig", async (eingabe) => {
+  it.each(["", "abc", "1.23.456", "12.34,5", "1.2.3", "-5"])("Betrag %j ist ungültig", async (eingabe) => {
     const { el, aufrufe } = await formularOeffnen();
     await kostenFuellen(el, { betrag: eingabe });
     await kostenSpeichern(el);

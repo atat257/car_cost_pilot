@@ -64,7 +64,7 @@ describe("Neuladen bei neuem Stand", () => {
     await meldeStand(el, NEUER);
     expect(neuladen).not.toHaveBeenCalled();
     expect(leiste(el)).toBe(true);
-    expect(feld(el, "Kilometerstand").value).toBe("12345");
+    expect(feld(el, "Kilometerstand").value).toBe("12.345");
   });
 
   it("test_p2_offener Dialog: Leiste statt Neuladen", async () => {

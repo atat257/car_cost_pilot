@@ -442,7 +442,7 @@ describe("Kraftstoffsorte beim Fahrzeugwechsel", () => {
     await fuelle(el, GUELTIG);
     knopf(el, "Testwagen 2").click();
     await ruhe(5);
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
     expect(feld(el, "Menge").value).toBe("40");
     expect(feld(el, "Gesamtpreis").value).toBe("60");
   });
@@ -607,7 +607,7 @@ describe("Eingaben bleiben erhalten", () => {
     ["fehlende Berechtigung", wirfFehler("unauthorized")],
   ])("%s: Eingaben bleiben, ein Fehler wird gezeigt", async (_n, fehler) => {
     const { el } = await nachFehler(fehler);
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
     expect(feld(el, "Menge").value).toBe("40,5");
     expect(feld(el, "Gesamtpreis").value).toBe("60");
     expect(suche(el, '[role="alert"], [role="status"]').length).toBeGreaterThan(0);
@@ -629,7 +629,7 @@ describe("Eingaben bleiben erhalten", () => {
     const { el } = await veraendern(({ hass, el: e }) => {
       e.hass = { ...hass };
     });
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
   });
 
   it("Wechsel von narrow", async () => {
@@ -637,7 +637,7 @@ describe("Eingaben bleiben erhalten", () => {
       e.narrow = true;
     });
     await ruhe(4);
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
   });
 
   it("Entfernen und Wiedereinsetzen desselben Elements", async () => {
@@ -646,7 +646,7 @@ describe("Eingaben bleiben erhalten", () => {
       document.body.appendChild(e);
     });
     await ruhe(6);
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
   });
 
   it("Wechsel der Ansicht verwirft die Eingaben", async () => {

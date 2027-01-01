@@ -123,7 +123,7 @@ describe("Kennzahlen", () => {
   });
 
   it.each([
-    ["laufzeit", "45.000 km in der Laufzeit"],
+    ["laufzeit", "45.000 km für die Laufzeit"],
     ["jahr", "45.000 km je Jahr"],
     [null, "45.000 km"],
   ])("die vereinbarte Laufleistung nennt den Bezug %s", async (bezug, soll) => {
@@ -132,7 +132,7 @@ describe("Kennzahlen", () => {
     });
     const t = text(el).replace(/\s+/g, " ");
     expect(t).toContain(soll);
-    if (!bezug) expect(t).not.toMatch(/45\.000 km (in der Laufzeit|je Jahr)/);
+    if (!bezug) expect(t).not.toMatch(/45\.000 km (für die Laufzeit|je Jahr)/);
   });
 
   it("ohne Leasing steht keine Prognose da", async () => {
@@ -626,7 +626,7 @@ describe("Aktueller Wert", () => {
   });
 
   it.each([
-    ["Bearbeiten", (el) => suche(el, "[aria-label='Wert bearbeiten']")[0], /19000/],
+    ["Bearbeiten", (el) => suche(el, "[aria-label='Wert bearbeiten']")[0], /^19\.000,00$/],
     ["Wert eintragen", (el) => suche(suche(el, "ccp-dialog")[0], "button").find((b) => b.textContent.trim() === "Wert eintragen"), /^$/],
   ])("„%s“ im Detaildialog schließt ihn und öffnet nur den Dialog „Wert“", async (_n, finde, wert) => {
     const { el } = await details({ antworten: eintraege(restwert(1, "2026-10-01", 1900000)) });
@@ -669,7 +669,7 @@ describe("Aktueller Wert", () => {
     for (const f of ["Datum", "Wert", "Quelle"]) expect(feld(el, f)).toBeTruthy();
     expect(feld(el, "Kilometerstand")).toBeFalsy();
     const quellen = [...feld(el, "Quelle").options].map((o) => o.textContent.trim());
-    expect(quellen).toEqual(["Eigene Schätzung", "DAT oder Schwacke", "Händlerangebot"]);
+    expect(quellen).toEqual(["DAT oder Schwacke", "Eigene Schätzung", "Händlerangebot"]);
     expect(knopf(el, "Löschen")).toBeUndefined();
   });
 
@@ -711,7 +711,7 @@ describe("Aktueller Wert", () => {
     const { el, aufrufe } = await details({ antworten: eintraege(restwert(1, "2026-10-01", 1900000)) });
     suche(el, "[aria-label='Wert bearbeiten']")[0].click();
     await ruhe(6);
-    expect(feld(el, "Wert").value).toMatch(/19000/);
+    expect(feld(el, "Wert").value).toMatch(/^19\.000,00$/);
     knopf(el, "Löschen").click();
     await ruhe(4);
     expect(aufrufeVon(aufrufe, "restwert_loeschen")).toEqual([]);
@@ -1131,7 +1131,8 @@ describe("Stromwerte in der Detailansicht", () => {
 
   it("test_p7_Plug-in-Hybrid ohne Paar behält die bisherige Zeile", async () => {
     const { el } = await seite(HYBRID, hybridKennzahlen(null));
-    expect(text(el).split("Kraftstoffverbrauch")).toHaveLength(3);
+    expect(text(el).split("Kraftstoffverbrauch")).toHaveLength(2);
+    expect(text(el)).toContain("Energiebedarf");
     expect(text(el)).not.toMatch(/\+ ≈/);
   });
 
@@ -1406,7 +1407,7 @@ describe("Schalter „Mit/Ohne Wertverlust“ in der Kopfkarte", () => {
     expect(stellen("Mit Wertverlust")).toHaveLength(1);
     expect(stellen("Ohne Wertverlust")).toHaveLength(1);
     const [schalter] = stellen("Mit Wertverlust");
-    for (const name of ["In Besitz", "Kilometerstand", "Fahrleistung", "Verbrauch", "Kosten"]) {
+    for (const name of ["In Besitz", "Kilometerstand", "Fahrleistung", "Energiebedarf", "Kosten"]) {
       expect(erste(name), name).toBeGreaterThanOrEqual(0);
       expect(erste(name), name).toBeLessThan(schalter);
     }
@@ -2189,5 +2190,56 @@ describe("Diagramme nehmen den Tag der Zeitzone von Home Assistant", () => {
     const tabellen = await inTabellen(el);
     expect(tabellen).toContain("1,000");
     expect(tabellen.indexOf("1,000")).toBeLessThan(tabellen.indexOf("2,000"));
+  });
+});
+
+describe("Kopfkarte: Energiebedarf und Kilometer seit Übernahme", () => {
+  const glatt = (el) => text(el).replace(/\s+/g, " ");
+  const kopf = async ({ fz = {}, besitzExtra = {}, jahre = {}, k, antworten = {} } = {}) => {
+    const r = await detail({
+      fahrzeuge: [benziner(1, fz, besitzExtra)],
+      k,
+      antworten: { kalenderjahre: { eintraege: jahreswerte(2, jahre) }, ...antworten },
+    });
+    await ruhe(10);
+    return r.el;
+  };
+  const STROM = { liter_ml: 0, geladen_wh: 1566000 };
+
+  it.each([
+    ["Benzin", {}, { liter_ml: 617000 }, undefined, [/1\.234 L getankt/], [/geladen/]],
+    ["Erdgas", { kraftstoffart: "cng" }, { liter_ml: 617000 }, undefined, [/1\.234 kg getankt/], [/1\.234 L/]],
+    ["Elektro", ELEKTRISCH, STROM, () => elektroKennzahlen(), [/3\.132 kWh geladen/], [/getankt/]],
+    ["Plug-in-Hybrid", HYBRID, { liter_ml: 617000, geladen_wh: 1566000 }, () => hybridKennzahlen(), [/1\.234 L getankt/, /3\.132 kWh geladen/], [/Kraftstoffverbrauch\s*\d/]],
+  ])("test_p5_%s: Energiebedarf mit Gesamtmenge seit Übernahme", async (_n, fz, jahre, k, da, fehlt) => {
+    const el = await kopf({ fz, jahre, k: k?.() });
+    expect(glatt(el)).toContain("Energiebedarf");
+    for (const muster of da) expect(glatt(el)).toMatch(muster);
+    for (const muster of fehlt) expect(glatt(el)).not.toMatch(muster);
+  });
+
+  it("test_p5_Menge ohne Verbrauch: groß steht ein Strich", async () => {
+    const el = await kopf({ fz: ELEKTRISCH, jahre: STROM, k: elektroKennzahlen({ real_kwh_100km: null }) });
+    expect(glatt(el)).toMatch(/Energiebedarf ?–/);
+    expect(glatt(el)).toContain("3.132 kWh geladen");
+  });
+
+  it.each([
+    ["Fehler", () => wirfFehler("unbekannt", "x")],
+    ["ausstehende Antwort", () => () => aufschiebbar().versprechen],
+  ])("test_p5_%s bei den Kalenderjahren: nur die Mengenzeile fehlt", async (_n, antwort) => {
+    const el = await kopf({ antworten: { kalenderjahre: antwort() } });
+    expect(glatt(el)).toContain("Energiebedarf");
+    expect(glatt(el)).toContain("6,60");
+    expect(glatt(el)).not.toContain("getankt");
+  });
+
+  it.each([
+    [0, false],
+    [19, false],
+    [20, true],
+  ])("test_p5_km bei Übernahme %i: „km seit Übernahme“ vorhanden = %s", async (km_beginn, da) => {
+    const el = await kopf({ besitzExtra: { km_beginn } });
+    expect(glatt(el).includes("km seit Übernahme")).toBe(da);
   });
 });

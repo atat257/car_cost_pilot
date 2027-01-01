@@ -1222,7 +1222,7 @@ describe("Besitzmaske: Prüfungen und Befehle", () => {
 
   it("test_p28 ein bestehender Besitz wird vorbelegt; beim Artwechsel entfällt der Kaufpreis", async () => {
     const { el, aufrufe } = await dialog(ALT);
-    expect(feld(el, "Kaufpreis").value).toBe("20000,50");
+    expect(feld(el, "Kaufpreis").value).toBe("20.000,50");
     expect(feld(el, "Zinssatz").value).toBe("3,5");
     await nimm(el, "Art", "Dienstwagen");
     await nimm(el, "Bezugsweg", "freier Anbieter");

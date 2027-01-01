@@ -240,7 +240,7 @@ describe("Sprung nach dem Speichern", () => {
     await fuelle(el, GUELTIG);
     await sichern(el);
     expect(window.location.pathname).toBe(adr("tanken"));
-    expect(feld(el, "Kilometerstand").value).toBe("5000");
+    expect(feld(el, "Kilometerstand").value).toBe("5.000");
   });
 });
 

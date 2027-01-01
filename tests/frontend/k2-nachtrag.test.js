@@ -17,7 +17,7 @@ import {
   umschalten,
 } from "./hilfen-erfassung.js";
 import { kategorieWaehlen, kostenFuellen, kostenOeffnen, kostenSpeichern, posten, tasten } from "./hilfen-kosten.js";
-import { adr, kostenDialog, posAnlegen, positionHinzufuegen, rahmen, vorbereiten } from "./hilfen-ap7b.js";
+import { adr, kostenDialog, posAnlegen, positionEntfernen, positionHinzufuegen, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
 const FELD = "Material/Teilenummern";
 const ERSTE = "Erste Fälligkeit";
@@ -180,13 +180,14 @@ describe("Material je Position", () => {
     expect(gesendet(aufrufe).positionen[0].material).toBe("Motoröl 5W30");
   });
 
-  it("test_N_C_auch mit Altwert am Posten gibt es nur die Felder der Positionen, nichts wird verschoben", async () => {
+  it("test_p2_Material am Posten steht im Feld für den ganzen Beleg, nichts wird verschoben", async () => {
     const { el, aufrufe } = await bearbeiten({ material: "Altwert 5W30", positionen: POSITIONEN, betrag_cent: 5000 });
-    expect(felder(el, "Material").map((f) => f.value)).toEqual(["Filter XY-1", ""]);
+    expect(felder(el, FELD).map((f) => f.value)).toEqual(["Filter XY-1", ""]);
+    expect(feld(el, "Material (gesamter Beleg)").value).toBe("Altwert 5W30");
     setze(el, "Bezeichnung", "Neu");
     await ruhe(3);
     await kostenSpeichern(el);
-    // Nur Geändertes wird gesendet: der Altwert bleibt am Posten gespeichert.
+    // Nur Geändertes wird gesendet: der Wert bleibt am Posten gespeichert.
     expect(gesendet(aufrufe)).toEqual({ bezeichnung: "Neu" });
   });
 
@@ -266,5 +267,77 @@ describe("Erste Fälligkeit", () => {
     await kostenSpeichern(el);
     expect(aufrufeVon(aufrufe, "regel_speichern")).toHaveLength(0);
     expect(fehlertext(feld(el, ERSTE))).not.toBe("");
+  });
+});
+
+// ------------------------------------------------------------------ Material am Posten
+describe("Material am Posten", () => {
+  const BELEG = "Material (gesamter Beleg)";
+  const TEXT = 'Filter "AB-1"\nDichtring 12';
+  const OHNE = [{ bezeichnung: "Teil-Gamma", betrag_cent: 3000 }, { bezeichnung: "Teil-Delta", betrag_cent: 2000 }];
+  const FAELLE = [
+    ["ohne Positionen", null],
+    ["mit Positionen ohne eigenes Material", OHNE],
+    ["mit Positionen mit eigenem Material", POSITIONEN],
+  ];
+  const speichern = async (r) => {
+    await kostenSpeichern(r.el);
+    return aufrufeVon(r.aufrufe, "kostenposten_speichern").map((a) => a.werte);
+  };
+
+  it.each(FAELLE)("test_p2_%s steht das Material offen im mehrzeiligen Feld, ohne Änderung wird nichts gesendet", async (_n, positionen) => {
+    const r = await bearbeiten({ material: TEXT, positionen });
+    const [ctrl] = felder(r.el, BELEG);
+    expect(ctrl.localName).toBe("textarea");
+    expect(ctrl.value).toBe(TEXT);
+    const klappe = ctrl.closest("details");
+    if (klappe) expect(klappe.open).toBe(true);
+    expect(await speichern(r)).toEqual([]);
+  });
+
+  it.each(FAELLE)("test_p2_%s sendet eine Änderung nur das Material", async (_n, positionen) => {
+    const r = await bearbeiten({ material: TEXT, positionen });
+    schreibe(felder(r.el, BELEG)[0], "Neu 7");
+    const [werte] = await speichern(r);
+    expect(werte.material).toBe("Neu 7");
+    expect(Object.keys(werte)).not.toContain("positionen");
+    expect(Object.keys(werte)).not.toContain("betrag_cent");
+  });
+
+  it("test_p2_Leeren entfernt das Material", async () => {
+    const r = await bearbeiten({ material: TEXT });
+    schreibe(felder(r.el, BELEG)[0], "");
+    const [werte] = await speichern(r);
+    expect([null, ""]).toContain(werte.material);
+  });
+
+  it("test_p2_eine geänderte Position lässt das Material unberührt", async () => {
+    const r = await bearbeiten({ material: TEXT, positionen: OHNE });
+    schreibe(felder(r.el, "Betrag").at(-1), "25,00");
+    await ruhe(4);
+    const [werte] = await speichern(r);
+    expect(Object.keys(werte)).not.toContain("material");
+    expect(werte.positionen).toHaveLength(2);
+  });
+
+  it("test_p2_Position hinzufügen und entfernen lässt das Feld stehen, nichts wird verschoben", async () => {
+    const r = await bearbeiten({ material: TEXT });
+    await posAnlegen(r.el, [{ bezeichnung: "Teil-Neu", betrag: "50,00" }]);
+    expect(felder(r.el, BELEG)[0].value).toBe(TEXT);
+    expect(felder(r.el, FELD)[0].value).toBe("");
+    positionEntfernen(r.el, 0);
+    await ruhe(4);
+    expect(felder(r.el, BELEG)[0].value).toBe(TEXT);
+  });
+
+  it("test_p2_ein Posten ohne Material hat das Feld nicht", async () => {
+    const r = await bearbeiten({ material: null, positionen: POSITIONEN });
+    expect(felder(r.el, BELEG)).toEqual([]);
+  });
+
+  it("test_p2_ein neuer Posten hat das Feld nicht", async () => {
+    const r = await kostenDialog();
+    await posAnlegen(r.el, [{ bezeichnung: "Teil-Neu", betrag: "5,00" }]);
+    expect(felder(r.el, BELEG)).toEqual([]);
   });
 });

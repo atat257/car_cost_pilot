@@ -409,7 +409,7 @@ describe("Besitzdialog: Abbrechen und Löschen", () => {
     await druecke(oberster(el), "Abbrechen");
     expect(text(el)).toContain("Änderungen verwerfen?");
     await druecke(el, "Weiter bearbeiten");
-    expect(feld(el, "Kaufpreis").value).toBe("21000");
+    expect(feld(el, "Kaufpreis").value).toBe("21.000");
     await druecke(oberster(el), "Abbrechen");
     await druecke(el, "Verwerfen");
     expect(feld(el, "Kaufpreis")).toBeFalsy();

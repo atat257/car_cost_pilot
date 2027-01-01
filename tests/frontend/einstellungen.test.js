@@ -48,9 +48,6 @@ function zeile(el, name) {
 }
 const inZeile = (z, name) => [...z.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent).trim().startsWith(name));
 const sendungen = (aufrufe, name) => aufrufeVon(aufrufe, name);
-/** Verschieben über den Griff einer Zeile mit den Pfeiltasten. */
-const pfeil = (z, key) =>
-  inZeile(z, "Verschieben").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
 /** Jeder Bereich hat sein eigenes „Speichern“; gemeint ist das auf die Aufbewahrungsfelder folgende. */
 function speichernAufbewahrung(el) {
   const alle = alleElemente(el);
@@ -146,27 +143,6 @@ describe("Kategorien", () => {
     expect(sw.disabled || sw.getAttribute("aria-disabled") === "true").toBe(true);
     sw.click();
     await ruhe(5);
-    expect(sendungen(aufrufe, "auswahlliste_speichern")).toEqual([]);
-  });
-
-  it("verschiebt eine Kategorie mit den Pfeiltasten am Griff", async () => {
-    const { el, aufrufe } = await oeffnen();
-    pfeil(zeile(el, "Kat 3"), "ArrowUp");
-    await ruhe(8);
-    const reihenfolge = sendungen(aufrufe, "auswahlliste_speichern")[0].werte.map((w) => w.schluessel);
-    expect(reihenfolge.slice(0, 3)).toEqual(["versicherung", "wartung", "behoerde"]);
-    aufraeumen();
-    const r2 = await oeffnen();
-    pfeil(zeile(r2.el, "Kat 3"), "ArrowDown");
-    await ruhe(8);
-    expect(sendungen(r2.aufrufe, "auswahlliste_speichern")[0].werte.map((w) => w.schluessel).slice(2, 5)).toEqual(["pflege", "wartung", "leasing_miete"]);
-  });
-
-  it("das erste lässt sich nicht nach oben, das letzte nicht nach unten verschieben", async () => {
-    const { el, aufrufe } = await oeffnen();
-    pfeil(zeile(el, "Kat 1"), "ArrowUp");
-    pfeil(zeile(el, "Kat 9"), "ArrowDown");
-    await ruhe(4);
     expect(sendungen(aufrufe, "auswahlliste_speichern")).toEqual([]);
   });
 
@@ -300,21 +276,10 @@ describe("Unterarten, Kraftstoffsorten und Tags", () => {
     expect(s.werte.wartung).toEqual([]);
   });
 
-  it("verschiebt Tags mit den Pfeiltasten; an den Grenzen wird nichts gesendet", async () => {
-    const { el, aufrufe } = await oeffnen();
-    pfeil(zeile(el, "Urlaub"), "ArrowUp");
-    pfeil(zeile(el, "Arbeit"), "ArrowDown");
-    await ruhe(4);
-    expect(sendungen(aufrufe, "auswahlliste_speichern")).toEqual([]);
-    pfeil(zeile(el, "Arbeit"), "ArrowUp");
-    await ruhe(8);
-    expect(sendungen(aufrufe, "auswahlliste_speichern")[0]).toMatchObject({ liste: "tags", werte: ["Arbeit", "Urlaub"] });
-  });
-
   it("während des Speicherns ist der Bereich gesperrt", async () => {
     const spaet = aufschiebbar();
     const { el, aufrufe } = await oeffnen({ antworten: { auswahlliste_speichern: () => spaet.versprechen } });
-    pfeil(zeile(el, "Arbeit"), "ArrowUp");
+    inZeile(zeile(el, "Arbeit"), "Entfernen").click();
     await ruhe(4);
     const knoepfe = [...zeile(el, "Urlaub").querySelectorAll("button, input")];
     expect(knoepfe.every((b) => b.disabled || b.getAttribute("aria-disabled") === "true")).toBe(true);
@@ -393,13 +358,6 @@ describe("Randfälle der Listenpflege", () => {
     await ruhe(5);
     expect(sendungen(aufrufe, "auswahlliste_speichern")).toEqual([]);
     expect(suche(el, '[aria-invalid="true"], [role=alert]').length).toBeGreaterThan(0);
-  });
-
-  it("ein Tag lässt sich nach unten verschieben", async () => {
-    const { el, aufrufe } = await oeffnen();
-    pfeil(zeile(el, "Urlaub"), "ArrowDown");
-    await ruhe(8);
-    expect(sendungen(aufrufe, "auswahlliste_speichern")[0]).toMatchObject({ liste: "tags", werte: ["Arbeit", "Urlaub"] });
   });
 
   it("die Bereichsknöpfe wechseln den sichtbaren Bereich", async () => {

@@ -102,7 +102,7 @@ describe("FIX-011 neuer Kostenposten Wartung", () => {
     const { el } = await neuOeffnen();
     kategorieWaehlen(el, "pflege");
     await ruhe(5);
-    expect(unterarten(el)).toEqual(["Wäsche", "Politur"]);
+    expect(unterarten(el)).toEqual(["Politur", "Wäsche"]);
     kategorieWaehlen(el, "wartung");
     await ruhe(5);
     expect(unterarten(el)).toEqual(["Inspektion", "Reifen"]);

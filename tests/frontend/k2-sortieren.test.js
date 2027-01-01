@@ -1,18 +1,13 @@
-// AP7c-K2 Teil C, Pflichtprüfung 14: Sortieren, schmale Listen, aktiver Bereich. Alle Daten sind erfunden.
+// Reihenfolge der Listen in den Einstellungen (AP12a Pflichtprüfung 9), schmale Listen und aktiver Bereich
+// (AP7c-K2 Pflichtprüfung 14). Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHECKHEFT_STANDARD, KATEGORIEN_REIHE, aufraeumen, aufrufeVon, aufschiebbar, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { CHECKHEFT_STANDARD, KATEGORIEN_REIHE, aufraeumen, aufrufeVon, ruhe, suche, text } from "./hilfen.js";
 import { feld, setze } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
-// jsdom kennt keine Zeiger: Das Festhalten eines Zeigers am Griff bleibt ohne Wirkung.
-const ZEIGER = ["setPointerCapture", "releasePointerCapture", "hasPointerCapture"];
-beforeEach(() => {
-  vorbereiten();
-  for (const name of ZEIGER) Object.defineProperty(Element.prototype, name, { configurable: true, writable: true, value: () => true });
-});
+beforeEach(() => vorbereiten());
 afterEach(() => {
   delete Element.prototype.scrollIntoView;
-  for (const name of ZEIGER) delete Element.prototype[name];
   aufraeumen();
 });
 
@@ -24,10 +19,11 @@ const liste = () => ({
   checkheft: CHECKHEFT_STANDARD,
 });
 
-async function oeffnen({ bereich = "kategorien", antworten = {}, narrow = false } = {}) {
+async function oeffnen({ bereich = "kategorien", antworten = {}, narrow = false, hass } = {}) {
   return rahmen({
     route: adr(bereich ? `verwaltung/${bereich}` : "verwaltung"),
     narrow,
+    hass,
     antworten: {
       auswahllisten: liste(),
       auswahlliste_speichern: {},
@@ -37,108 +33,72 @@ async function oeffnen({ bereich = "kategorien", antworten = {}, narrow = false 
   });
 }
 
-const griff = (el, name) => suche(el, `[aria-label="Verschieben: ${name}"]`)[0];
-const taste = (el, name, key) =>
-  griff(el, name).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
-
-const HOEHE = 40;
-/** jsdom hat kein Layout: Die Zeilen der Liste eines Griffs liegen untereinander, je 40 Punkte hoch. */
-function lege(el, name) {
-  const zeilen = [...griff(el, name).closest("li").parentElement.children];
-  zeilen.forEach((zeile, i) => {
-    zeile.getBoundingClientRect = () => ({ top: i * HOEHE, bottom: (i + 1) * HOEHE, height: HOEHE, left: 0, right: 300, width: 300, x: 0, y: i * HOEHE });
-  });
-}
-const zeiger = (ziel, art, y) =>
-  ziel.dispatchEvent(
-    new MouseEvent(art, { bubbles: true, composed: true, cancelable: true, button: 0, buttons: art === "pointerup" ? 0 : 1, clientX: 10, clientY: y }),
-  );
-/** Höhe innerhalb der Zeile `stelle` (ab 0): oberes Viertel beim Ziehen nach oben, unteres beim Ziehen nach unten. */
-const oben = (stelle) => stelle * HOEHE + 5;
-const unten = (stelle) => stelle * HOEHE + 35;
-
-async function ziehe(el, name, hoehen, ende = "pointerup") {
-  lege(el, name);
-  const g = griff(el, name);
-  zeiger(g, "pointerdown", g.closest("li").getBoundingClientRect().top + 20);
-  await ruhe(2);
-  for (const y of hoehen) {
-    zeiger(griff(el, name) ?? g, "pointermove", y);
-    await ruhe(2);
-    lege(el, name);
-  }
-  zeiger(griff(el, name) ?? g, ende, hoehen.at(-1) ?? 20);
-  await ruhe(8);
-}
-
 const gespeichert = (aufrufe) => aufrufeVon(aufrufe, "auswahlliste_speichern");
-/** Sichtbare Reihenfolge der Namen anhand der Beschriftung der Griffe. */
-const reihenfolge = (el, namen) =>
-  suche(el, '[aria-label^="Verschieben: "]')
-    .map((g) => g.getAttribute("aria-label").slice("Verschieben: ".length))
-    .filter((n) => namen.includes(n));
 
-const LISTEN = [
-  { art: "Kategorien", namen: ["Kat 1", "Kat 2", "Kat 3"], lies: (w) => w.slice(0, 3).map((k) => `Kat ${KATEGORIEN_REIHE.indexOf(k.schluessel) + 1}`) },
-  { art: "Unterarten", namen: ["Inspektion", "Reifen", "Bremsen"], lies: (w) => w.wartung },
-  { art: "Kraftstoffsorten", namen: ["Super E10", "Super E5", "Super Plus"], lies: (w) => w.benzin },
-  { art: "Tags", namen: ["Urlaub", "Arbeit", "Ausflug"], lies: (w) => w },
-];
+// Gespeicherte Reihenfolge, absichtlich nicht alphabetisch.
+const TAGS = ["Zebra", "Tour 10", "apfelsaft", "Tour 9", "Äpfel"];
+const TAGS_SORTIERT = ["Äpfel", "apfelsaft", "Tour 9", "Tour 10", "Zebra"];
+const gemischt = () => {
+  const l = liste();
+  l.tags = [...TAGS];
+  l.unterarten.wartung = [...TAGS];
+  l.kraftstoffsorten.benzin = [...TAGS];
+  l.kategorien = KATEGORIEN_REIHE.map((schluessel, i) => ({ schluessel, name: ["Zubehör", "Öl", "Anbauten", "ölwechsel 10", "Ölwechsel 9", "Miete", "Bahn", "Extra", "Dach", "Nebenkosten"][i], aktiv: true }));
+  return l;
+};
+const KATEGORIEN_SORTIERT = ["Anbauten", "Bahn", "Dach", "Extra", "Miete", "Nebenkosten", "Öl", "Ölwechsel 9", "ölwechsel 10", "Zubehör"];
+/** Sichtbare Reihenfolge der Namensfelder, beschränkt auf die genannten Namen. */
+const reihenfolge = (el, namen) => suche(el, "input, textarea").map((f) => f.value).filter((w) => namen.includes(w));
+const namensfeld = (el, name) => suche(el, "input, textarea").find((f) => f.value === name);
 
-describe("Sortieren mit dem Zeiger", () => {
-  it.each(LISTEN)("test_p14_ab77_ziehen_speichert_einmal_beim_loslassen: $art", async ({ namen, lies }) => {
-    const { el, aufrufe } = await oeffnen();
-    const [a, b, c] = namen;
-    lege(el, a);
-    zeiger(griff(el, a), "pointerdown", 20);
-    for (const y of [unten(1), unten(2)]) {
-      lege(el, a);
-      zeiger(griff(el, a), "pointermove", y);
-      await ruhe(3);
+describe("Listen der Einstellungen stehen alphabetisch", () => {
+  it.each(["de", "en"])("test_p9_alle_vier_listen_nach_angezeigtem_text (%s)", async (language) => {
+    const { el } = await oeffnen({ hass: { language }, antworten: { auswahllisten: gemischt() } });
+    expect(reihenfolge(el, KATEGORIEN_SORTIERT), "Kategorien").toEqual(KATEGORIEN_SORTIERT);
+    // Unterarten (Wartung), Kraftstoffsorten und Tags tragen dieselben Namen: je Liste derselbe Lauf.
+    suche(el, `[aria-label="${language === "de" ? "Unterarten anzeigen" : "Show subcategories"}"]`)[KATEGORIEN_SORTIERT.indexOf("Bahn")]?.click();
+    await ruhe(6);
+    const sichtbar = reihenfolge(el, TAGS_SORTIERT);
+    expect(sichtbar.length % TAGS_SORTIERT.length).toBe(0);
+    expect(sichtbar.length).toBeGreaterThanOrEqual(2 * TAGS_SORTIERT.length);
+    for (let i = 0; i < sichtbar.length; i += TAGS_SORTIERT.length) {
+      expect(sichtbar.slice(i, i + TAGS_SORTIERT.length)).toEqual(TAGS_SORTIERT);
     }
-    expect(gespeichert(aufrufe), "kein Speichern je Zwischenschritt").toEqual([]);
-    zeiger(griff(el, a), "pointerup", unten(2));
-    await ruhe(8);
-    expect(gespeichert(aufrufe)).toHaveLength(1);
-    expect(lies(gespeichert(aufrufe)[0].werte)).toEqual([b, c, a]);
   });
 
-  it("test_p14_ziehen_nach_oben_mit_positionsansage", async () => {
-    const { el, aufrufe } = await oeffnen();
-    await ziehe(el, "Ausflug", [oben(1), oben(0)]);
-    expect(gespeichert(aufrufe)).toHaveLength(1);
-    expect(gespeichert(aufrufe)[0]).toMatchObject({ liste: "tags", werte: ["Ausflug", "Urlaub", "Arbeit"] });
-    expect(text(el)).toContain("Ausflug: Stelle 1 von 3");
-  });
-
-  it.each([
-    ["ohne Bewegung losgelassen", [], "pointerup"],
-    ["zurück an den Ausgangsplatz", [unten(2), oben(0)], "pointerup"],
-    ["abgebrochen", [unten(2)], "pointercancel"],
-  ])("test_p14_%s: nichts wird gespeichert, die Reihenfolge bleibt", async (_n, hoehen, ende) => {
-    const { el, aufrufe } = await oeffnen();
-    await ziehe(el, "Urlaub", hoehen, ende);
+  it("test_p9_keine_Griffe_zum_Verschieben_und_Pfeiltasten_senden_nichts", async () => {
+    const { el, aufrufe } = await oeffnen({ antworten: { auswahllisten: gemischt() } });
+    expect(suche(el, '[aria-label*="Verschieben"], [title*="Verschieben"], [draggable="true"]')).toEqual([]);
+    expect(text(el)).not.toMatch(/Verschieben|Stelle \d+ von/);
+    for (const key of ["ArrowUp", "ArrowDown"]) {
+      namensfeld(el, "Zebra").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, composed: true, cancelable: true }));
+    }
+    await ruhe(6);
     expect(gespeichert(aufrufe)).toEqual([]);
-    expect(reihenfolge(el, ["Urlaub", "Arbeit", "Ausflug"])).toEqual(["Urlaub", "Arbeit", "Ausflug"]);
   });
 
-  it("test_p14_fehler_beim_speichern_nach_dem_ziehen_stellt_die_alte_reihenfolge_her", async () => {
-    const { el, aufrufe } = await oeffnen({ antworten: { auswahlliste_speichern: wirfFehler("ungueltige_daten", "Servertext xyz") } });
-    await ziehe(el, "Urlaub", [unten(1), unten(2)]);
-    expect(gespeichert(aufrufe)).toHaveLength(1);
-    expect(reihenfolge(el, ["Urlaub", "Arbeit", "Ausflug"])).toEqual(["Urlaub", "Arbeit", "Ausflug"]);
-    expect(suche(el, "[role=alert]")).not.toHaveLength(0);
-  });
-});
-
-describe("Sortieren mit der Tastatur", () => {
-  it("test_p14_tastatur_speichert_je_druck_einmal_und_sagt_die_stelle_an", async () => {
-    const { el, aufrufe } = await oeffnen();
-    taste(el, "Urlaub", "ArrowDown");
+  it("test_p9_entfernen_trifft_den_angetippten_Eintrag_und_laesst_die_gespeicherte_Reihenfolge", async () => {
+    const l = gemischt();
+    const { el, aufrufe } = await oeffnen({ antworten: { auswahllisten: l } });
+    const zeile = namensfeld(el, "Zebra").closest("li, tr, [role=listitem], [role=row]");
+    [...zeile.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent).trim().startsWith("Entfernen")).click();
     await ruhe(8);
     expect(gespeichert(aufrufe)).toHaveLength(1);
-    const ansage = suche(el, "[aria-live]").filter((e) => text(e).includes("Urlaub: Stelle 2 von 3") || e.textContent.includes("Urlaub: Stelle 2 von 3"));
-    expect(ansage, "Ansage in einem Live-Bereich").not.toHaveLength(0);
+    const { liste: art, werte } = gespeichert(aufrufe)[0];
+    const ohne = TAGS.filter((n) => n !== "Zebra");
+    expect(art === "tags" ? werte : art === "unterarten" ? werte.wartung : werte.benzin).toEqual(ohne);
+  });
+
+  it("test_p9_umbenennen_einer_Kategorie_trifft_den_Eintrag_und_laesst_die_gespeicherte_Reihenfolge", async () => {
+    const { el, aufrufe } = await oeffnen({ antworten: { auswahllisten: gemischt() } });
+    const feldNeu = namensfeld(el, "Anbauten");
+    feldNeu.value = "Yacht";
+    feldNeu.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await ruhe(8);
+    const { werte } = gespeichert(aufrufe)[0];
+    expect(werte.map((w) => w.schluessel)).toEqual(KATEGORIEN_REIHE);
+    expect(werte[2].name).toBe("Yacht");
+    expect(werte[0].name).toBe("Zubehör");
   });
 });
 
@@ -248,10 +208,10 @@ describe("Namen und Unterarten", () => {
     const wartung = KATEGORIEN_REIHE.indexOf("wartung");
     tasten[wartung === 0 ? 1 : 0].click();
     await ruhe(6);
-    expect(griff(el, "Inspektion")).toBeUndefined();
+    expect(namensfeld(el, "Inspektion")).toBeUndefined();
     suche(el, '[aria-label="Unterarten anzeigen"]')[wartung].click();
     await ruhe(6);
-    expect(griff(el, "Inspektion")).toBeTruthy();
+    expect(namensfeld(el, "Inspektion")).toBeTruthy();
     expect(suche(el, '[aria-label="Unterarten anzeigen"]')[wartung].getAttribute("aria-pressed")).toBe("true");
   });
 });
@@ -276,56 +236,6 @@ describe("Listen bei schmal: Sonderwerte", () => {
     await ruhe(8);
     expect(text(el)).toContain("Alle Rechte");
     expect(suche(el, "[role=switch]")).toEqual([]);
-  });
-});
-
-describe("Sortieren: Randfälle", () => {
-  const NAMEN = ["Urlaub", "Arbeit", "Ausflug"];
-
-  it.each([
-    ["andere_taste", "Urlaub", "a"],
-    ["pfeil_hoch_am_anfang", "Urlaub", "ArrowUp"],
-    ["pfeil_runter_am_ende", "Ausflug", "ArrowDown"],
-  ])("test_p14_tastatur_ohne_wirkung_%s", async (_n, name, key) => {
-    const { el, aufrufe } = await oeffnen();
-    taste(el, name, key);
-    await ruhe(8);
-    expect(gespeichert(aufrufe)).toEqual([]);
-    expect(reihenfolge(el, NAMEN)).toEqual(NAMEN);
-  });
-
-  it("test_p14_rechte_maustaste_und_bewegen_ohne_festhalten_verschieben_nichts", async () => {
-    const { el, aufrufe } = await oeffnen();
-    lege(el, "Urlaub");
-    const g = griff(el, "Urlaub");
-    g.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, composed: true, cancelable: true, button: 2, clientY: 20 }));
-    zeiger(g, "pointermove", unten(2));
-    zeiger(g, "pointerup", unten(2));
-    await ruhe(8);
-    expect(gespeichert(aufrufe)).toEqual([]);
-    expect(reihenfolge(el, NAMEN)).toEqual(NAMEN);
-  });
-
-  it("test_p14_ziehen_unter_die_letzte_zeile_setzt_ans_ende", async () => {
-    const { el, aufrufe } = await oeffnen();
-    await ziehe(el, "Urlaub", [10 * HOEHE]);
-    expect(gespeichert(aufrufe)).toHaveLength(1);
-    expect(gespeichert(aufrufe)[0].werte).toEqual(["Arbeit", "Ausflug", "Urlaub"]);
-  });
-
-  it("test_p14_waehrend_des_speicherns_wird_nicht_erneut_gesendet", async () => {
-    const offen = aufschiebbar();
-    const { el, aufrufe } = await oeffnen({ antworten: { auswahlliste_speichern: () => offen.versprechen } });
-    taste(el, "Urlaub", "ArrowDown");
-    await ruhe(4);
-    taste(el, "Urlaub", "ArrowDown");
-    lege(el, "Arbeit");
-    zeiger(griff(el, "Arbeit"), "pointerdown", 20);
-    zeiger(griff(el, "Arbeit"), "pointerup", unten(2));
-    await ruhe(4);
-    expect(gespeichert(aufrufe)).toHaveLength(1);
-    offen.aufloesen({});
-    await ruhe(8);
   });
 });
 
