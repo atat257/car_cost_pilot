@@ -1,7 +1,7 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import "../bausteine/auswahlfeld.js";
 import { haushaltskarte, haushaltStile } from "../bausteine/haushalt.js";
-import { kostenzeilen } from "../bausteine/kostenband.js";
+import { kostenzeilen, nachBetrag, unterwerte } from "../bausteine/kostenband.js";
 import { verbrauchstext, verbrauchswert } from "../bausteine/verbrauch.js";
 import { istInaktiv, umschaltgruppe } from "../bausteine/wahl.js";
 import { mitEinheit } from "../bausteine/wert.js";
@@ -20,6 +20,7 @@ const zahlOderNull = (x) => (x === null || x === undefined ? null : Number(x));
 /** Fahrzeuge vergleichen: Haushalt und Übersicht, oder zwei bis drei Fahrzeuge nebeneinander. */
 export class Vergleich extends AnsichtBasis {
   static properties = {
+    _jeArt: { state: true },
     ...AnsichtBasis.properties,
     rechte: { attribute: false },
     unterpfad: { type: String },
@@ -112,12 +113,23 @@ export class Vergleich extends AnsichtBasis {
       :host([schmal]) .zeitraum { margin-bottom: 12px; }
       :host([schmal]) .haushaltkopf .zeitraum { margin-bottom: 0; }
       :host([schmal]) .nebeneinanderkarte { padding: 12px; }
+      .nebeneinander tr > td.wahlzelle { padding-top: 24px; padding-bottom: 8px; vertical-align: bottom; border-bottom: 2px solid var(--ccp-rand); }
+      :host([schmal]) .nebeneinander tr > td.wahlzelle { padding-top: 8px; text-align: left; border-bottom: 1px solid var(--ccp-rand); }
+      .nebeneinander tr.klappbar { cursor: pointer; }
+      .nebeneinander th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      .dreieck { display: inline-block; width: 1.2em; font-style: normal; }
+      [aria-expanded="true"] .dreieck::before { content: "▾"; }
+      [aria-expanded="false"] .dreieck::before { content: "▸"; }
+      .nebeneinander tr.unterzeile > * { font-size: 13px; color: var(--ccp-leise); }
+      .nebeneinander tr.unterzeile th, :host([schmal]) .nebeneinander tr.unterzeile th { padding-left: 1.6em; }
     `,
   ];
 
   constructor() {
     super();
     this._mit = true;
+    this._jeArt = "strecke";
+    this._klappen = new Set();
     this._sortierung = null;
     this._wahl = [];
     this._von = "";
@@ -569,16 +581,34 @@ export class Vergleich extends AnsichtBasis {
       return new Map([...ausgaben, ...einnahmen].map((z) => [z.schluessel, z]));
     });
     const kategorien = new Map(jeFahrzeug.flatMap((m) => [...m.values()].map((z) => [z.schluessel, z.name])));
+    const art = this._jeArt;
+    const text = art === "strecke" ? (w) => this._jeStrecke(w) : geld;
+    // Betrag in der gewählten Darstellung; null ohne gefahrene Strecke bzw. unter 28 Tagen im Zeitraum.
+    const umgerechnet = (k, cent) => {
+      if (art === "strecke") return k.km.gefahren > 0 ? cent / k.km.gefahren : null;
+      if (k.kosten.je_monat.gesamt_ohne_wertverlust === null) return null;
+      return (cent / k.zeit.besitztage) * (art === "monat" ? 365.25 / 12 : 365.25);
+    };
     const kategoriezeilen = [...kategorien].map(([schluessel, name]) => {
       const werte = fahrzeuge.map((f, i) => {
         const k = ks[i];
         if (!k) return null;
         const fehlt = schluessel === "wertverlust" && this._mit && f.besitz?.art === "kauf" && k.kosten.wertverlust.wertverlust_cent === null;
-        if (!(k.km.gefahren > 0) || fehlt) return null;
-        return (jeFahrzeug[i].get(schluessel)?.cent ?? 0) / k.km.gefahren;
+        return fehlt ? null : umgerechnet(k, jeFahrzeug[i].get(schluessel)?.cent ?? 0);
       });
+      const unterarten = fahrzeuge.map((f, i) => new Map(jeFahrzeug[i].has(schluessel)
+        ? unterwerte(ks[i].kosten, schluessel).map((u) => [u.unterart, u.cent])
+        : []));
+      const namen = new Set(unterarten.flatMap((m) => [...m.keys()]));
+      const unter = [...namen]
+        .map((unterart) => ({ unterart, cent: unterarten.reduce((a, m) => a + (m.get(unterart) ?? 0), 0) }))
+        .sort(nachBetrag)
+        .map(({ unterart }) => schlicht(unterart || t.unterart_ohne, unterarten.map((m, i) =>
+          text(m.has(unterart) ? umgerechnet(ks[i], m.get(unterart)) : null))));
       return {
-        ...schlicht(name, werte.map((w) => this._jeStrecke(w))),
+        ...schlicht(name, werte.map(text)),
+        schluessel,
+        unter: [...namen].some((n) => n) ? unter : [],
         summe: werte.reduce((a, b) => a + (b ?? 0), 0),
         einnahme: schluessel.startsWith("einnahme"),
         leer: werte.every((w) => !w),
@@ -598,10 +628,19 @@ export class Vergleich extends AnsichtBasis {
       },
       {
         name: t.gruppe_kategorien,
-        zeilen: kategoriezeilen.filter((z) => !z.leer).sort((a, b) => a.einnahme - b.einnahme || b.summe - a.summe),
+        wahl: true,
+        // Unter 28 Tagen im Zeitraum bleiben die Zeilen mit „–“ stehen.
+        zeilen: kategoriezeilen
+          .filter((z) => !z.leer || (art !== "strecke" && jeFahrzeug.some((m) => m.has(z.schluessel))))
+          .sort((a, b) => a.einnahme - b.einnahme || b.summe - a.summe),
       },
       nutzung,
     ];
+  }
+
+  _klappe(schluessel) {
+    if (!this._klappen.delete(schluessel)) this._klappen.add(schluessel);
+    this.requestUpdate();
   }
 
   _nebeneinander(fahrzeuge) {
@@ -612,9 +651,28 @@ export class Vergleich extends AnsichtBasis {
       : nothing}</td>`);
     // Am Handy steht der Zeilenname über den Werten, damit Zahl und Einheit in eine Zeile passen.
     const oben = this.schmal;
-    const zeile = (z) => oben
-      ? html`<tr class=${z.fazit ? "fazit" : ""}><th class="zeile oben" scope="colgroup" colspan=${spalten}>${z.name}</th></tr><tr class=${z.fazit ? "fazit" : ""}>${zellen(z)}</tr>`
-      : html`<tr class=${z.fazit ? "fazit" : ""}><th class="zeile" scope="row">${z.name}</th>${zellen(z)}</tr>`;
+    const zeile = (z, klappbar) => {
+      const auf = z.unter?.length ? this._klappen.has(z.schluessel) : null;
+      const klasse = [z.fazit ? "fazit" : "", auf === null ? "" : "klappbar"].join(" ").trim();
+      const klick = auf === null ? null : () => this._klappe(z.schluessel);
+      const dreieck = klappbar ? html`<i class="dreieck" aria-hidden="true"></i>` : nothing;
+      const name = auf === null
+        ? html`${dreieck}${z.name}`
+        : html`<button type="button" aria-expanded=${auf ? "true" : "false"}>${dreieck}${z.name}</button>`;
+      return html`${oben
+        ? html`<tr class=${klasse} @click=${klick}><th class="zeile oben" scope="colgroup" colspan=${spalten}>${name}</th></tr><tr class=${klasse} @click=${klick}>${zellen(z)}</tr>`
+        : html`<tr class=${klasse} @click=${klick}><th class="zeile" scope="row">${name}</th>${zellen(z)}</tr>`}
+        ${auf ? z.unter.map((u) => unterzeile(u)) : nothing}`;
+    };
+    const unterzeile = (z) => oben
+      ? html`<tr class="unterzeile"><th class="zeile oben" scope="colgroup" colspan=${spalten}>${z.name}</th></tr><tr class="unterzeile">${zellen(z)}</tr>`
+      : html`<tr class="unterzeile"><th class="zeile" scope="row">${z.name}</th>${zellen(z)}</tr>`;
+    const umschalter = (g) => umschaltgruppe({
+      eintraege: [{ wert: "strecke", text: t.je_strecke }, { wert: "monat", text: t.je_monat }, { wert: "jahr", text: t.je_jahr }],
+      gewaehlt: this._jeArt,
+      bei: (w) => (this._jeArt = w),
+      beschriftung: g.name,
+    });
     const gruppen = this._gruppen(fahrzeuge);
     const sterne = gruppen.some((g) => g.zeilen.some((z) => z.zellen.some((c) => c.bester)));
     return html`${this._leasingHinweis(fahrzeuge)}
@@ -628,8 +686,11 @@ export class Vergleich extends AnsichtBasis {
               : html`<span class="art">${t.keine_daten_zeitraum}</span>`}</th>`)}
           </tr></thead>
           ${gruppen.map((g) => html`<tbody>
-            ${g.name ? html`<tr><th class="gruppenname" scope="colgroup" colspan=${oben ? spalten : spalten + 1}>${g.name}</th></tr>` : nothing}
-            ${g.zeilen.map(zeile)}
+            ${g.name ? html`<tr><th class="gruppenname" scope="colgroup" colspan=${oben || g.wahl ? (oben ? spalten : 1) : spalten + 1}>${g.name}</th>${g.wahl && !oben
+              ? html`<td class="wahlzelle" colspan=${spalten}>${umschalter(g)}</td>`
+              : nothing}</tr>` : nothing}
+            ${g.wahl && oben ? html`<tr><td class="wahlzelle" colspan=${spalten}>${umschalter(g)}</td></tr>` : nothing}
+            ${g.zeilen.map((z) => zeile(z, g.zeilen.some((x) => x.unter?.length)))}
           </tbody>`)}
         </table>
         ${this.rechte?.finanzdetails || sterne ? html`<p class="fuss">${this.schmal ? html`<span class="probe"></span>` : html`<span aria-hidden="true">★</span>`} ${t.stern_fuss}</p>` : nothing}

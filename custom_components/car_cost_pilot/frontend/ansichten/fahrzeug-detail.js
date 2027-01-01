@@ -92,6 +92,7 @@ export class FahrzeugDetail extends DialogeBasis {
     this._w = null;
     this._fe = {};
     this._mitWertverlust = true;
+    this._aufgeklappt = new Map();
   }
 
   /** „Mit/Ohne Wertverlust“ gibt es nur bei Kauf und mit Finanzdetails; sonst gilt „mit“. */
@@ -280,10 +281,10 @@ export class FahrzeugDetail extends DialogeBasis {
         ${fin ? html`<section class="karte">${this._kmVerlauf(f)}</section>` : nothing}
         ${fin ? html`<section class="karte">${this._jahre(f)}</section>` : nothing}
         <section class="karte">${this._kmStand()}</section>
-        ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
+        ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f, k)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._abweichungKraftstoff(f, k)}</section>`}
-        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev")}</section>` : nothing}
+        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev", k)}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._abweichungStrom(k)}</section>` : nothing}
         <section class="karte ganz">${this._jahresueberblick(f)}</section>
@@ -520,7 +521,10 @@ export class FahrzeugDetail extends DialogeBasis {
     const hinweise = k.hinweise
       .map((h) => ({ restwert_fehlt: t.hinweis.restwert_fehlt, nachzahlung_nicht_berechnet: t.hinweis.nachzahlung_nicht_berechnet, ladungen_fehlen: t.hinweis.ladungen_fehlen })[h.code])
       .filter(Boolean);
+    // Je Fahrzeug gemerkt, bis die Ansicht verlassen wird.
+    if (!this._aufgeklappt.has(f.id)) this._aufgeklappt.set(f.id, new Set());
     return html`<ccp-kostenband
+      .offen=${this._aufgeklappt.get(f.id)}
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
       .kosten=${k.kosten}
@@ -622,24 +626,32 @@ export class FahrzeugDetail extends DialogeBasis {
     ></ccp-diagramm>`;
   }
 
-  _preis(f) {
+  /** Nach Menge gewichteter Preis seit Übernahme; ohne Wert entfällt der Satz. */
+  _durchschnitt(cent, einheit) {
+    if (cent == null || !this.rechte?.finanzdetails) return nothing;
+    const satz = this.t.abweichung_schnitt.replace("{wert}", dezimal(cent / 100, 3, 3, this.sprache)).replace("{einheit}", einheit);
+    return html`<p class="leise">${mitEinheit(satz)}</p>`;
+  }
+
+  _preis(f, k) {
     const t = this.t;
     return this._bereich(t.kraftstoffpreis, "tankungen", (w) => {
       const p = this._sortiert(w)
         .filter((x) => x.menge_ml > 0 && x.betrag_cent != null)
         .map((x) => ({ tag: this._tag(x.zeitpunkt), wert: (x.betrag_cent * 10) / x.menge_ml }));
-      return this._linie(t.kraftstoffpreis, p, `€/${mengeneinheit(f.kraftstoffart)}`, 3);
+      const einheit = `€/${mengeneinheit(f.kraftstoffart)}`;
+      return html`${this._linie(t.kraftstoffpreis, p, einheit, 3)}${this._durchschnitt(k?.verbrauch?.preis_je_liter_cent, einheit)}`;
     });
   }
 
-  _strompreis(ganz) {
+  _strompreis(ganz, k) {
     const titel = this.t.strompreis;
     return this._bereich(titel, "ladungen", (w) => {
       const punkte = [...w.eintraege]
         .sort((a, b) => String(a.start).localeCompare(String(b.start)))
         .filter((x) => x.cent_je_kwh != null)
         .map((x) => ({ tag: this._tag(x.start), wert: x.cent_je_kwh / 100 }));
-      return this._linie(titel, punkte, "€/kWh", 3, ganz);
+      return html`${this._linie(titel, punkte, "€/kWh", 3, ganz)}${this._durchschnitt(k?.strom?.preis_je_kwh_cent, "€/kWh")}`;
     });
   }
 

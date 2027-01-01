@@ -267,7 +267,7 @@ export const detail = css`
 .diagramm { position: relative; margin-top: 12px; }
 .diagramm svg { display: block; width: 100%; height: auto; overflow: visible; }
 .diagramm text { font-size: 12px; fill: var(--ccp-leise); font-variant-numeric: tabular-nums; }
-.diagramm .gitter { stroke: var(--ccp-rand); stroke-width: 1; }
+.diagramm .gitter, .diagramm .strich { stroke: var(--ccp-rand); stroke-width: 1; }
 .diagramm .linie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .diagramm .ende { stroke: var(--ccp-flaeche); stroke-width: 2; }
 .diagramm .zeiger { stroke: var(--ccp-leise); stroke-width: 1; }
