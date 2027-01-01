@@ -238,6 +238,7 @@ KATEGORIEN = [
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
     "einnahme",

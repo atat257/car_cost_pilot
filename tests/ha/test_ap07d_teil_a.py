@@ -16,7 +16,15 @@ REFERENZ = Path(__file__).with_name("referenz_ap07d_verbrenner.json")
 JETZT = "2026-12-25T12:00:00+01:00"
 VERBRENNER = ("Musterkombi", "Stadtflitzer", "Erdgaskombi", "Altwagen")
 ABFRAGEN = ("kennzahlen", "verlauf", "kalenderjahre", "tankungsliste")
-NEUE_SCHLUESSEL = ("laden", "strom", "mix", "geladen_wh", "real_kwh_100km")
+NEUE_SCHLUESSEL = (
+    "laden",
+    "strom",
+    "mix",
+    "geladen_wh",
+    "real_kwh_100km",
+    "unterarten",
+    "tuning",
+)
 
 
 @pytest.fixture

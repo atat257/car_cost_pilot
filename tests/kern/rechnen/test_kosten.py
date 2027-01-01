@@ -7,6 +7,8 @@ den Rechenregeln hergeleitet (Herleitung in den Kommentaren).
 
 from __future__ import annotations
 
+import dataclasses
+import random
 from datetime import timedelta
 from decimal import Decimal
 
@@ -78,6 +80,7 @@ ERWARTET_K = {
     "leasing_miete": (89700, 89700),
     "pflege": (1999, 1999),
     "wartung": (25050, 25050),
+    "tuning": (0, 0),
     "sonstiges": (0, 0),
     "dienstwagen": (0, 0),
     "einnahme": (-5000, -5000),
@@ -447,3 +450,164 @@ def test_saetze_ohne_kosten():
         assert k.kosten.je_tag[block] == Decimal("0")
         assert k.kosten.je_monat[block] == Decimal("0")
         assert k.kosten.je_jahr[block] == Decimal("0")
+
+
+# ------------------------------------------------------------ Kategorie Tuning
+def test_p1_tuning_zaehlt_zum_unterhalt_wie_wartung():
+    tuning = _einzeln([posten("2030-02-15", "tuning", 25050)]).kosten
+    wartung = _einzeln([posten("2030-02-15", "wartung", 25050)]).kosten
+    assert tuning.kategorien["tuning"] == wartung.kategorien["wartung"]
+    assert tuning.kategorien["wartung"].gezahlt_cent == 0
+    for feld in dataclasses.fields(wartung):
+        if feld.name not in ("kategorien", "unterarten"):
+            assert getattr(tuning, feld.name) == getattr(wartung, feld.name), feld.name
+
+
+# ------------------------------------------------------------ Unterarten
+def _werte(kosten, kategorie):
+    return {
+        name: (w.gezahlt_cent, w.angerechnet_cent)
+        for name, w in kosten.unterarten.get(kategorie, {}).items()
+    }
+
+
+def _drittel(art, betrag=100):
+    return posten(
+        "2030-03-01",
+        "versicherung",
+        betrag,
+        von="2030-03-01",
+        bis="2030-03-03",
+        unterart=art,
+    )
+
+
+def _summen_gleich(kosten):
+    assert set(kosten.unterarten) <= set(kosten.kategorien)
+    for kategorie, wert in kosten.kategorien.items():
+        if kategorie in ("tanken", "laden"):
+            continue
+        arten = _werte(kosten, kategorie).values()
+        summe = (sum(a[0] for a in arten), sum(a[1] for a in arten))
+        assert summe == (wert.gezahlt_cent, wert.angerechnet_cent), kategorie
+        assert (0, 0) not in arten, kategorie
+
+
+@pytest.mark.parametrize(
+    ("posten_je_art", "heute", "erwartet"),
+    [
+        # je 33,33 bei Summe 100: Rest an den ersten nach Namen
+        (
+            {"Motor": 100, "Bremsen": 100, "Fahrwerk": 100},
+            "2030-03-01",
+            {"Bremsen": 34, "Fahrwerk": 33, "Motor": 33},
+        ),
+        # je 66,67 bei Summe 200: ein Cent zu viel
+        (
+            {"Motor": 100, "Bremsen": 100, "Fahrwerk": 100},
+            "2030-03-02",
+            {"Bremsen": 66, "Fahrwerk": 67, "Motor": 67},
+        ),
+        # Rest an den größten Betrag, auch wenn er nach Namen zuletzt kommt
+        (
+            {"Aussen": 100, "Boden": 100, "Zusatz": 400},
+            "2030-03-01",
+            {"Aussen": 33, "Boden": 33, "Zusatz": 134},
+        ),
+    ],
+    ids=["rest_plus", "rest_minus", "groesster"],
+)
+def test_p3_rundungsrest_haelt_summe_der_kategorie(posten_je_art, heute, erwartet):
+    kp = [_drittel(art, betrag) for art, betrag in posten_je_art.items()]
+    kosten = _einzeln(kp, heute=heute).kosten
+    assert {n: w[1] for n, w in _werte(kosten, "versicherung").items()} == erwartet
+    _summen_gleich(kosten)
+
+
+def test_p3_ohne_unterart_erstattung_offen_und_vor_uebernahme():
+    kp = [
+        posten("2030-02-01", "wartung", 5000, unterart="Reifen"),
+        posten("2030-02-02", "wartung", -1500, unterart="Reifen"),
+        posten("2030-02-03", "wartung", 700),
+        posten("2030-02-04", "wartung", 900, unterart="Offen", status="offen"),
+        posten("2029-12-01", "wartung", 800, unterart="Vorher"),
+        posten("2030-02-05", "tuning", 2000, unterart="Licht"),
+        posten("2030-02-06", "tuning", -2000, unterart="Licht"),
+        posten("2030-02-07", "einnahme", -400, unterart="Bonus"),
+    ]
+    kosten = _einzeln(kp).kosten
+    assert _werte(kosten, "wartung") == {"Reifen": (3500, 3500), "": (700, 700)}
+    assert _werte(kosten, "einnahme") == {"Bonus": (-400, -400)}
+    assert _werte(kosten, "tuning") == {}
+    assert "tanken" not in kosten.unterarten and "laden" not in kosten.unterarten
+    _summen_gleich(kosten)
+
+
+def test_p3_leistungszeitraum_ueber_den_stichtag_und_besitzende():
+    kosten = _einzeln([_drittel("Haftpflicht", 300)], heute="2030-03-01").kosten
+    assert _werte(kosten, "versicherung") == {"Haftpflicht": (300, 100)}
+    kp = [
+        posten(
+            "2030-01-01",
+            "versicherung",
+            36500,
+            von="2030-01-01",
+            bis="2030-12-31",
+            unterart="Vollkasko",
+        )
+    ]
+    kosten = _einzeln(kp, b=besitz(beginn="2030-01-01", ende="2030-01-31")).kosten
+    wert = kosten.kategorien["versicherung"]
+    assert _werte(kosten, "versicherung") == {
+        "Vollkasko": (wert.gezahlt_cent, wert.angerechnet_cent)
+    }
+
+
+def _zufallsposten():
+    zufall = random.Random(1207)
+    ergebnis = []
+    for _ in range(60):
+        monat, tag = zufall.randint(1, 6), zufall.randint(1, 28)
+        start = f"2030-{monat:02d}-{tag:02d}"
+        spanne = {}
+        if zufall.random() < 0.5:
+            spanne = {"von": start, "bis": f"2030-{monat + 5:02d}-{tag:02d}"}
+        ergebnis.append(
+            posten(
+                start,
+                zufall.choice(["wartung", "tuning", "pflege", "einnahme"]),
+                zufall.randint(-3000, 9000) or 1,
+                unterart=zufall.choice([None, "A", "B", "C", "D"]),
+                **spanne,
+            )
+        )
+    return ergebnis
+
+
+def test_p3_summe_gleicht_der_kategorie_auch_in_teilzeitraeumen():
+    fz = daten([besitz(beginn="2030-01-01")], [], _zufallsposten())
+    heute = d("2030-09-30")
+    for stichtag in ("2030-01-31", "2030-03-17", "2030-06-30", "2030-09-30"):
+        _summen_gleich(kz.kennzahlen(fz, heute, d(stichtag)).kosten)
+    ganz, erster, zweiter = (
+        kz.zeitraum(fz, heute, d(von), d(bis)).kosten
+        for von, bis in (
+            ("2030-01-01", "2030-09-30"),
+            ("2030-01-01", "2030-04-15"),
+            ("2030-04-16", "2030-09-30"),
+        )
+    )
+    for kosten in (ganz, erster, zweiter):
+        _summen_gleich(kosten)
+    for kategorie in ("wartung", "tuning", "pflege", "einnahme"):
+        teile = {}
+        for kosten in (erster, zweiter):
+            for name, (gezahlt, _) in _werte(kosten, kategorie).items():
+                teile[name] = teile.get(name, 0) + gezahlt
+        soll = {n: w[0] for n, w in _werte(ganz, kategorie).items() if w[0]}
+        assert {n: w for n, w in teile.items() if w} == soll, kategorie
+        summe = sum(
+            kosten.kategorien[kategorie].angerechnet_cent
+            for kosten in (erster, zweiter)
+        )
+        assert summe == ganz.kategorien[kategorie].angerechnet_cent, kategorie

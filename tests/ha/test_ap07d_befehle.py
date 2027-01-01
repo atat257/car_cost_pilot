@@ -337,7 +337,7 @@ async def test_p15_export_enthaelt_beide_spalten(umgebung, hass_client_no_auth):
     url = (await umgebung.ok("export_vorbereiten"))["url"]
     client = await hass_client_no_auth()
     daten = await (await client.get(url)).json(content_type=None)
-    assert daten["schema_version"] == 6
+    assert daten["schema_version"] == 7
     (zeile,) = daten["tabellen"]["ladung"]
     assert (zeile["anzeige_reset_km"], zeile["anzeige_ab_laden"]) == (12000, "17.5")
 

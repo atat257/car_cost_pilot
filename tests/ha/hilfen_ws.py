@@ -115,6 +115,7 @@ SCHLUESSEL_KATEGORIEN = (
     "versicherung",
     "behoerde",
     "wartung",
+    "tuning",
     "pflege",
     "leasing_miete",
     "dienstwagen",
@@ -135,6 +136,7 @@ VORGABE_CHECKHEFT = {
 } | {
     "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
     "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
+    "tuning": {"an": True, "ausnahmen": []},
 }
 
 

@@ -39,6 +39,7 @@ AUSGABEN = (
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
 )
@@ -559,3 +560,25 @@ async def test_p2_ohne_hinweise_keine_spalte(umgebung, hass_client):
     for blatt in mappe.worksheets:
         assert not _hat_spalte_hinweis(blatt), blatt.title
         assert not any(c.value in HINWEISE for z in _zeilen(blatt) for c in z)
+
+
+def _nachbarn(mappe, text):
+    """Werte rechts und unter jeder Zelle mit dem Text."""
+    for blatt in mappe.worksheets:
+        for zeile in blatt.iter_rows():
+            for zelle in zeile:
+                if zelle.value == text:
+                    yield blatt.cell(zelle.row + 1, zelle.column).value
+                    yield blatt.cell(zelle.row, zelle.column + 1).value
+
+
+async def test_p1_bericht_mit_und_ohne_tuning(demo, hass_client):
+    umgebung, ids = demo
+    client = await hass_client(umgebung.token["admin"])
+    fz = next(iter(ids.values()))
+    for mit in (False, True):
+        if mit:
+            werte = posten(fz, "2026-07-02", kategorie="tuning", betrag_cent=12345)
+            await umgebung.ok("kostenposten_speichern", werte=werte)
+        mappe = _mappe(await _bericht(umgebung, client, fz))
+        assert "kat_tuning" in set(_nachbarn(mappe, "kat_wartung")), mit

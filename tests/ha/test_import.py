@@ -411,7 +411,7 @@ KOPF_FALSCH = {
     "version": {"version": 2},
     "version_als_text": {"version": "1"},
     "schema_version_aelter": {"schema_version": 1},
-    "schema_version_neuer": {"schema_version": 7},
+    "schema_version_neuer": {"schema_version": 8},
     "schema_version_drei": {"schema_version": 3},
     "tabellen_als_liste": {"tabellen": []},
 }
@@ -1487,3 +1487,49 @@ async def test_aktion_interner_fehler_ohne_interna(leer, monkeypatch, caplog):
     assert WERT not in gesamter_logtext(caplog)
     assert "RuntimeError" in gesamter_logtext(caplog)
     assert await umgebung.dump() == vorher
+
+
+# ------------------------------------------------- Dateien vor der Kategorie Tuning
+def _ohne_tuning(inhalt):
+    """Export so umformen, wie ihn Version 1.0.0 geschrieben hat."""
+    for zeile in inhalt["tabellen"]["einstellung"]:
+        if zeile["schluessel"] == "auswahl_kategorien":
+            liste = zeile["wert"]
+            als_text = isinstance(liste, str)
+            liste = json.loads(liste) if als_text else liste
+            liste = [k for k in liste if k["schluessel"] != "tuning"]
+            zeile["wert"] = json.dumps(liste) if als_text else liste
+    return inhalt | {"schema_version": 6}
+
+
+async def test_p1_p2_import_eines_exports_vor_tuning(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    werte = posten(
+        umgebung.ids["a"],
+        "2025-07-02",
+        material="Dichtung",
+        betrag_cent=900,
+        positionen=[{"bezeichnung": "Öl", "betrag_cent": 900, "material": "5W-30"}],
+    )
+    await umgebung.ok("kostenposten_speichern", werte=werte)
+    alte_liste = [k for k in KATEGORIEN_VOLL if k["schluessel"] != "tuning"]
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="kategorien", werte=list(KATEGORIEN_VOLL)
+    )
+    alt = _ohne_tuning(await _export(umgebung, client))
+    assert "tuning" not in json.dumps(alt)
+
+    await _neue_datenbank(umgebung)
+    ergebnis = await vorschau(client, alt)
+    assert ergebnis["pruefbericht"]["gueltig"], ergebnis["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=ergebnis["import_id"])
+    gespeichert = (await umgebung.ok("auswahllisten"))["kategorien"]
+    assert {k["schluessel"] for k in gespeichert} == {
+        k["schluessel"] for k in alte_liste
+    } | {"tuning"}
+
+    bericht = (await vorschau(client, alt))["pruefbericht"]
+    assert bericht["gueltig"], bericht["meldungen"]
+    for tabelle in bericht["tabellen"]:
+        stand = zaehler(bericht, tabelle)
+        assert {k for k, n in stand.items() if n} <= {"unveraendert"}, (tabelle, stand)

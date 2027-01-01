@@ -58,12 +58,13 @@ KATEGORIEN = (
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
     "einnahme",
     "einnahme_energie",
 )
-UNTERHALT_KATEGORIEN = KATEGORIEN[:8]
+UNTERHALT_KATEGORIEN = KATEGORIEN[:9]
 ALLE_KATEGORIEN = (*KATEGORIEN, "tanken", "laden")
 
 _zaehler = itertools.count(1)
@@ -167,8 +168,10 @@ def posten(
     bis: str | None = None,
     status: str = "gebucht",
     id: str | None = None,
+    unterart: str | None = None,
 ) -> typen.Kostenposten:
     return typen.Kostenposten(
+        **({} if unterart is None else {"unterart": unterart}),
         id=id or neue_id("kp"),
         datum=d(datum),
         kategorie=kategorie,

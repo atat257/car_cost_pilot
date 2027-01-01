@@ -19,6 +19,7 @@ from .test_migration_fuellstand import FAHRZEUG_A, ZEIT, _fahrzeug, _zeile
 
 SCHEMA_V5 = Path(__file__).parent / "schema_ap07d_v5.sql"
 BIS_V5 = [s for s in SCHRITTE if s.version <= 5]
+BIS_V6 = [s for s in SCHRITTE if s.version <= 6]
 NEUE_SPALTEN = {"anzeige_reset_km", "anzeige_ab_laden"}
 
 
@@ -79,7 +80,7 @@ def test_p15_schemakopie_entspricht_stand_5(tmp_path):
 
 def test_p15_migration_erhaelt_werte_und_sichert(altdatei, tmp_path):
     vorher = _inhalt(altdatei)
-    assert migrieren(altdatei, uhr=FesteUhr()) == 6
+    assert migrieren(altdatei, schritte=BIS_V6, uhr=FesteUhr()) == 6
     assert user_version(altdatei) == 6
     assert _inhalt(altdatei) == vorher
     assert roh(altdatei, "SELECT anzeige_reset_km, anzeige_ab_laden FROM ladung") == [
@@ -139,6 +140,6 @@ def test_p15_zweiter_lauf_ohne_wirkung(altdatei, tmp_path):
     migrieren(altdatei, uhr=FesteUhr())
     vorher = altdatei.read_bytes()
     sicherungen = sorted(tmp_path.rglob("*.db"))
-    assert migrieren(altdatei, uhr=FesteUhr()) == 6
+    assert migrieren(altdatei, schritte=BIS_V6, uhr=FesteUhr()) == 6
     assert altdatei.read_bytes() == vorher
     assert sorted(tmp_path.rglob("*.db")) == sicherungen

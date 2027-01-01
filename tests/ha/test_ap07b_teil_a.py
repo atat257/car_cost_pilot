@@ -46,6 +46,18 @@ VORGABEN_UNTERARTEN = {
         "Kühlmittel",
         "Scheibenwasser",
     ],
+    "tuning": [
+        "Felgen/Räder",
+        "Fahrwerk",
+        "Abgasanlage",
+        "Motor/Leistung",
+        "Karosserie/Optik",
+        "Interior",
+        "Infotainment",
+        "Licht",
+        "Audio/Elektronik",
+        "Eintragung/Gutachten",
+    ],
     "pflege": ["Wäsche", "Aufbereitung", "Pflegemittel"],
     "leasing_miete": ["Rate", "Sonderzahlung", "Abrechnung"],
     "dienstwagen": ["Geldwerter Vorteil", "Eigenanteil"],
@@ -67,6 +79,10 @@ VORGABEN = {
 }
 
 
+def _sortiert(kategorien: list) -> list:
+    return sorted(kategorien, key=lambda k: k["schluessel"])
+
+
 def _feld_genannt(fehler: dict, feld: str) -> None:
     assert fehler["code"] in UNGUELTIG, fehler
     assert feld in fehler["message"], fehler
@@ -80,7 +96,8 @@ async def test_a2_ungespeichert_liefert_vollstaendige_vorgaben_ohne_zu_speichern
     antwort = await umgebung.ok("auswahllisten", "erfassen")
     # Seit AP7c liefert der Befehl zusätzlich die Vorgaben für Land und Währung.
     assert antwort.pop("vorgaben") == {"land": "DE", "waehrung": "EUR"}
-    assert antwort == VORGABEN
+    assert _sortiert(antwort.pop("kategorien")) == _sortiert(KATEGORIEN_VOLL)
+    assert antwort == {k: v for k, v in VORGABEN.items() if k != "kategorien"}
     assert await umgebung.dump() == vorher
 
 
@@ -98,7 +115,7 @@ async def test_a2_teilweise_gepflegt_ergaenzt_den_rest_mit_vorgaben(umgebung):
     assert antwort["kraftstoffsorten"] == VORGABEN["kraftstoffsorten"] | {
         "diesel": ["Eigen"]
     }
-    assert antwort["kategorien"] == KATEGORIEN_VOLL
+    assert _sortiert(antwort["kategorien"]) == _sortiert(KATEGORIEN_VOLL)
 
 
 async def test_a2_gespeicherte_leere_liste_bleibt_leer(umgebung):
@@ -1003,3 +1020,108 @@ async def test_p11_fehler_beim_umbenennen_verwirft_auch_die_ausnahme(umgebung):
     antwort = await _umbenennen_unterart(umgebung, "AdBlue", "Harnstoff")
     assert not antwort["success"]
     assert await umgebung.dump() == vorher
+
+
+# ------------------------------------------------------------ Tuning und Material
+async def _neuer_posten(umgebung, **abw) -> str:
+    werte = posten(umgebung.ids["a"], "2025-07-02", **abw)
+    return (await umgebung.ok("kostenposten_speichern", werte=werte))["id"]
+
+
+async def test_p1_posten_und_regel_mit_tuning(umgebung):
+    # Auch mit gespeicherten Listen der übrigen Kategorien gelten die Vorgaben.
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="unterarten", werte={"wartung": ["Eigene"]}
+    )
+    listen = await umgebung.ok("auswahllisten")
+    assert listen["unterarten"].get("tuning") == VORGABEN_UNTERARTEN["tuning"]
+    assert listen["checkheft"].get("tuning") == {"an": True, "ausnahmen": []}
+
+    kennung = await _neuer_posten(umgebung, kategorie="tuning", km=None)
+    await umgebung.ok(
+        "kostenposten_speichern", eintrag_id=kennung, werte={"unterart": "Licht"}
+    )
+    zeile = await umgebung.lesen("kostenposten", kennung)
+    assert (zeile["kategorie"], zeile["unterart"]) == ("tuning", "Licht")
+
+    werte = regel(
+        umgebung.ids["a"], kategorie="tuning", modus="bestaetigung", erzeugt_bis=None
+    )
+    await umgebung.ok("regel_speichern", werte=werte)
+    await umgebung.hass.async_block_till_done(wait_background_tasks=True)
+    offen = await umgebung.db(
+        lambda v: v.execute(
+            "SELECT id FROM kostenposten "
+            "WHERE kategorie = 'tuning' AND status = 'offen'"
+        ).fetchall()
+    )
+    assert offen
+    await umgebung.ok("posten_bestaetigen", eintrag_id=offen[0][0])
+    assert (await umgebung.lesen("kostenposten", offen[0][0]))["status"] == "gebucht"
+
+    vorher = await umgebung.dump()
+    fehler = await umgebung.fehler(
+        "kostenposten_speichern",
+        werte=posten(umgebung.ids["a"], "2025-07-02", kategorie="zubehoer"),
+    )
+    assert fehler["code"] in UNGUELTIG, fehler
+    assert await umgebung.dump() == vorher
+
+
+async def test_p2_nur_material_aendern_laesst_positionen_und_betrag(umgebung):
+    positionen = [
+        {"bezeichnung": "Öl", "betrag_cent": 1200, "material": "5W-30"},
+        {"bezeichnung": "Arbeit", "betrag_cent": 800},
+    ]
+    kennung = await _neuer_posten(umgebung, betrag_cent=2000, positionen=positionen)
+    vorher = await umgebung.lesen("kostenposten", kennung)
+    for material in ('Filter "A"\nDichtung', None):
+        await umgebung.ok(
+            "kostenposten_speichern",
+            eintrag_id=kennung,
+            werte={"material": material},
+        )
+        nachher = await umgebung.lesen("kostenposten", kennung)
+        assert nachher["material"] == material
+        for feld in ("positionen", "betrag_cent"):
+            assert nachher[feld] == vorher[feld], feld
+
+
+def _kostenbloecke(wert):
+    if isinstance(wert, dict):
+        if "kategorien" in wert:
+            yield wert
+        for teil in wert.values():
+            yield from _kostenbloecke(teil)
+    elif isinstance(wert, list):
+        for teil in wert:
+            yield from _kostenbloecke(teil)
+
+
+async def test_p3_unterarten_je_befehl_und_nur_mit_finanzdetails(umgebung):
+    await _neuer_posten(umgebung, kategorie="tuning", unterart="Licht")
+    await _neuer_posten(umgebung, kategorie="tuning", betrag_cent=700)
+    abweichungen = []
+    for befehl in ("kennzahlen", "vergleich", "zeitraum"):
+        parameter = await umgebung.eingabe(befehl, "admin")
+        antwort = await umgebung.ok(befehl, **parameter)
+        bloecke = list(_kostenbloecke(antwort))
+        if not any(
+            {"Licht", ""} <= set(b.get("unterarten", {}).get("tuning", {}))
+            for b in bloecke
+        ):
+            abweichungen.append((befehl, "unterarten fehlen"))
+        for block in bloecke:
+            if "unterarten" not in block:
+                continue
+            for kategorie, wert in block["kategorien"].items():
+                if kategorie in ("tanken", "laden"):
+                    continue
+                arten = block["unterarten"].get(kategorie, {}).values()
+                for feld in ("gezahlt_cent", "angerechnet_cent"):
+                    if sum(x[feld] for x in arten) != wert[feld]:
+                        abweichungen.append((befehl, kategorie, feld))
+        ohne = await umgebung.ok(befehl, "erfassen", **parameter)
+        if '"unterarten"' in json.dumps(ohne):
+            abweichungen.append((befehl, "ohne Finanzdetails sichtbar"))
+    assert abweichungen == []

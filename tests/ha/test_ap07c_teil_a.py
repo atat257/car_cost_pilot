@@ -27,7 +27,12 @@ from .hilfen_ws import (
 )
 
 UNGUELTIG = ("invalid_format", "ungueltige_daten")
-STANDARD = {"darstellung": "auto", "jahre_zusammenfassen": "aus"}
+STANDARD = {
+    "darstellung": "auto",
+    "jahre_zusammenfassen": "aus",
+    "start_mobil": "tanken",
+}
+
 WURZEL = Path(__file__).resolve().parents[2]
 
 
@@ -315,8 +320,16 @@ async def test_p3_jahre_zusammenfassen_speichern_und_abweisen(umgebung, hass_cli
     await speichern("admin", "aus")
     erwartet = {
         "erfassen": {"darstellung": "auto", "jahre_zusammenfassen": "an"},
-        "finanz": {"darstellung": "dunkel", "jahre_zusammenfassen": "aus"},
-        "admin": {"darstellung": "auto", "jahre_zusammenfassen": "aus"},
+        "finanz": {
+            "darstellung": "dunkel",
+            "jahre_zusammenfassen": "aus",
+            "start_mobil": "tanken",
+        },
+        "admin": {
+            "darstellung": "auto",
+            "jahre_zusammenfassen": "aus",
+            "start_mobil": "tanken",
+        },
     }
     assert await alle() == erwartet
     assert "jahre_zusammenfassen" in json.dumps(await umgebung.ok("protokoll"))
@@ -593,3 +606,35 @@ def test_p6_frontend_ohne_kleinschreibung_erzwingen():
             if re.search(muster, text):
                 treffer.append((pfad.name, muster))
     assert not treffer, treffer
+
+
+# ------------------------------------------------------------ Startansicht mobil
+async def test_p4_start_mobil_werte_und_ablehnung(umgebung, hass_client):
+    async def lesen(profil="erfassen"):
+        return (await umgebung.ok("eigene_einstellungen", profil))["start_mobil"]
+
+    async def speichern(wert):
+        await umgebung.ok(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel="start_mobil",
+            wert=wert,
+        )
+
+    assert await lesen() == "tanken"
+    for wert in ("fahrzeuge", "tankungen", "tanken", "kosten"):
+        await speichern(wert)
+        assert await lesen() == wert
+    assert await lesen("admin") == "tanken"
+    vorher = await umgebung.dump()
+    for wert in ("uebersicht", "", None, 1, ["kosten"]):
+        fehler = await umgebung.fehler(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel="start_mobil",
+            wert=wert,
+        )
+        assert fehler["code"] in UNGUELTIG, (wert, fehler)
+    assert await umgebung.dump() == vorher
+    client = await hass_client(umgebung.token["admin"])
+    assert "start_mobil" not in json.dumps(await _export(umgebung, client))
