@@ -4,7 +4,7 @@ import { LitElement, css, html, keyed, nothing } from "../vendor/lit/lit-all.min
 import { auswahl, formularstile, grundstile, knoepfe } from "../stile.js";
 import { symbol } from "../symbole.js";
 import { texte } from "../texte.js";
-import { heute } from "../format.js";
+import { dezimaltrenner, heute } from "../format.js";
 import { betragZuCent, kilometer } from "../eingabe.js";
 import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from "../formular.js";
 import "./auswahlfeld.js";
@@ -33,8 +33,8 @@ function vorzeichenCent(text) {
   return minus ? -c : c;
 }
 
-function betragText(cent) {
-  return `${cent < 0 ? "-" : ""}${festText(Math.abs(cent), 2, ",")}`;
+function betragText(cent, sprache) {
+  return `${cent < 0 ? "-" : ""}${festText(Math.abs(cent), 2, dezimaltrenner(sprache))}`;
 }
 
 function gueltigesDatum(text) {
@@ -169,6 +169,7 @@ export class KostenFormular extends LitElement {
       leistung_bis: "",
       durchgefuehrt_von: "",
       bemerkung: "",
+      material: "",
       wiederholen: false,
       rhythmus: "12",
       monate: "",
@@ -181,7 +182,7 @@ export class KostenFormular extends LitElement {
 
   _ausEintrag(e) {
     const einnahme = typeof e.betrag_cent === "number" && e.betrag_cent < 0;
-    const anzeige = (c) => betragText(einnahme ? nz(-c) : c);
+    const anzeige = (c) => betragText(einnahme ? nz(-c) : c, this.sprache);
     return {
       ...this._leer(e.fahrzeug_id),
       fid: e.fahrzeug_id,
@@ -189,7 +190,7 @@ export class KostenFormular extends LitElement {
       kategorie: e.kategorie ?? "",
       unterart: e.unterart ?? "",
       bezeichnung: e.bezeichnung ?? "",
-      betrag: Number.isInteger(e.betrag_cent) ? festText(Math.abs(e.betrag_cent), 2, ",") : "",
+      betrag: Number.isInteger(e.betrag_cent) ? festText(Math.abs(e.betrag_cent), 2, dezimaltrenner(this.sprache)) : "",
       art: einnahme ? "einnahme" : "ausgabe",
       pos: (e.positionen ?? []).map((p) => ({
         bezeichnung: p.bezeichnung ?? "",
@@ -202,6 +203,7 @@ export class KostenFormular extends LitElement {
       leistung_bis: e.leistung_bis ?? "",
       durchgefuehrt_von: e.durchgefuehrt_von ?? "",
       bemerkung: e.bemerkung ?? "",
+      material: e.material ?? "",
     };
   }
 
@@ -243,7 +245,7 @@ export class KostenFormular extends LitElement {
       this._unklar = false;
       this._anfang = JSON.stringify(this._w);
       const w = this._w;
-      this._offen = !!this.eintrag && (w.pos.length > 0 || IN_DETAILS.some((k) => !!w[k]));
+      this._offen = !!this.eintrag && (w.pos.length > 0 || !!w.material || IN_DETAILS.some((k) => !!w[k]));
     }
   }
 
@@ -400,6 +402,9 @@ export class KostenFormular extends LitElement {
         werte[k] = null;
       } else werte[k] = v;
     }
+    // Material am ganzen Beleg gibt es nur am vorhandenen Posten; unverändert bleibt es zeichengenau.
+    const beleg = this.eintrag?.material;
+    if (beleg) werte.material = w.material === beleg ? beleg : w.material.trim() || null;
 
     return { fehler, werte };
   }
@@ -649,6 +654,7 @@ export class KostenFormular extends LitElement {
     const kmFeld = () =>
       html`${eingabefeld({
         id: "km",
+        stellen: 0,
         label: t.kilometerstand,
         wert: w.km,
         modus: "numeric",
@@ -740,6 +746,7 @@ export class KostenFormular extends LitElement {
           })}
           ${eingabefeld({
             id: `pos${i}-betrag`,
+            stellen: 2,
             label: t.betrag,
             wert: p.betrag,
             modus: "text",
@@ -802,6 +809,7 @@ export class KostenFormular extends LitElement {
         ? nothing
         : eingabefeld({
             id: "betrag",
+            stellen: 2,
             label: t.betrag,
             wert: w.betrag,
             modus: "decimal",
@@ -869,13 +877,24 @@ export class KostenFormular extends LitElement {
           ${mitPositionen
             ? eingabefeld({
                 id: "betrag",
+                stellen: 2,
                 label: t.summe_positionen,
-                wert: betragText(summe),
+                wert: betragText(summe, this.sprache),
                 nurLesen: true,
                 berechnet: true,
                 fehler: fehlertext("betrag"),
                 einheit: "€",
                 bei: () => {},
+              })
+            : nothing}
+          ${this.eintrag?.material
+            ? eingabefeld({
+                id: "material",
+                label: t.material_beleg,
+                wert: w.material,
+                zeilen: 3,
+                fehler: fehlertext("material"),
+                bei: (v) => this._setze("material", v),
               })
             : nothing}
           ${w.wiederholen ? nothing : zeitraumTeil()}

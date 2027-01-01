@@ -2,7 +2,7 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText, schalterfeld } from "../formular.js";
 import { betragZuCent, dezimalText, kilometer, mengeZuMl } from "../eingabe.js";
-import { betrag, datum, dezimaltrenner, mengeneinheit, zustand } from "../format.js";
+import { betrag, datum, dezimaltrenner, mengeneinheit, nachText, zustand } from "../format.js";
 import { fotoLesen, fotoZuschneiden, inSpeicher } from "../bausteine/foto.js";
 import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
@@ -380,9 +380,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
             })}
         ${elektro
           ? nothing
-          : this.textFeld("tankvolumen_ml", t.tankvolumen, { modus: "decimal", einheit: mengeneinheit(w.kraftstoffart), hinweis: this._tankPruefen ? t.vw.bitte_pruefen : t.vw.tank_hinweis })}
+          : this.textFeld("tankvolumen_ml", t.tankvolumen, { stellen: 3, modus: "decimal", einheit: mengeneinheit(w.kraftstoffart), hinweis: this._tankPruefen ? t.vw.bitte_pruefen : t.vw.tank_hinweis })}
         ${elektrisch
-          ? this.textFeld("akku_netto_wh", t.vw.akku, { pflicht: true, modus: "decimal", einheit: "kWh" })
+          ? this.textFeld("akku_netto_wh", t.vw.akku, { stellen: 3, pflicht: true, modus: "decimal", einheit: "kWh" })
           : nothing}
         ${this.textFeld("kennzeichen", t.kennzeichen)} ${this.textFeld("fin", t.fin)}
         ${this.textFeld("baujahr", t.baujahr, { modus: "numeric" })}
@@ -393,8 +393,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       <details>
         <summary>${symbol("winkel")}${t.vw.auswertung}</summary>
         <div class="formular">
-          ${this.textFeld("min_strecke_extremwerte_km", t.vw.min_strecke, { modus: "numeric", einheit: "km" })}
-          ${this.textFeld("mindest_km_verlauf", t.vw.min_verlauf, { modus: "numeric", einheit: "km" })}
+          ${this.textFeld("min_strecke_extremwerte_km", t.vw.min_strecke, { stellen: 0, modus: "numeric", einheit: "km" })}
+          ${this.textFeld("mindest_km_verlauf", t.vw.min_verlauf, { stellen: 0, modus: "numeric", einheit: "km" })}
           ${elektro
             ? nothing
             : eingabefeld({ id: "quelle_kraftstoff", label: t.vw.quelle_kraftstoff, wert: t.vw.von_hand, nurLesen: true })}
@@ -403,8 +403,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
                 <label for="quelle_strom">${t.vw.quelle_strom}</label>
                 <div class="eingabe">
                   <select id="quelle_strom">
-                    <option value="manuell">${t.vw.von_hand}</option>
-                    <option value="integration" disabled>${t.vw.online}</option>
+                    ${[["manuell", t.vw.von_hand], ["integration", t.vw.online]]
+                      .sort(nachText(this.sprache, (o) => o[1]))
+                      .map(([wert, text]) => html`<option value=${wert} ?disabled=${wert === "integration"}>${text}</option>`)}
                   </select>
                 </div>
                 <span class="hinweis">${t.vw.online_hinweis}</span>
@@ -560,7 +561,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   _besitzKoerper() {
     const t = this.t;
     const w = this._w;
-    const geld = (k, label, pflicht = false) => this.textFeld(k, label, { pflicht, modus: "decimal", einheit: "€" });
+    const geld = (k, label, pflicht = false) => this.textFeld(k, label, { stellen: 2, pflicht, modus: "decimal", einheit: "€" });
     const datumFeld = (k, label, pflicht = false) => this.textFeld(k, label, { pflicht, art: "date" });
     const schalter = (k, label) => schalterfeld({ label, an: w[k], bei: (an) => this._setze(k, an) });
     const paare = (texte) => Object.entries(texte);
@@ -576,7 +577,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
           ? html`<p class="hinweis ganz">${t.vw.weg_offen}. ${t.vw.weg_hinweis}</p>`
           : nothing}
         ${datumFeld("beginn", t.vw.beginn, true)}
-        ${this.textFeld("km_beginn", t.vw.km_beginn, { pflicht: true, modus: "numeric", einheit: "km" })}
+        ${this.textFeld("km_beginn", t.vw.km_beginn, { stellen: 0, pflicht: true, modus: "numeric", einheit: "km" })}
         ${datumFeld("anmeldedatum", t.vw.anmeldedatum)} ${datumFeld("ende", t.vw.ende)}
         ${schalter("ende_geplant", t.vw.ende_geplant)}
         ${this.wahlFeld("finanzierung", t.vw.finanzierung, paare(t.vw.finanzierungsart))}
@@ -586,7 +587,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
         ${w.art === "leasing_miete"
           ? html`${geld("rate_cent", t.rate, true)} ${geld("sonderzahlung_cent", t.vw.sonderzahlung)}
               ${schalter("versicherung_inklusive", t.vw.versicherung_inklusive)}
-              ${this.textFeld("vereinbarte_laufleistung_km", t.vw.laufleistung, { modus: "numeric", einheit: "km" })}
+              ${this.textFeld("vereinbarte_laufleistung_km", t.vw.laufleistung, { stellen: 0, modus: "numeric", einheit: "km" })}
               ${this.wahlFeld("laufleistung_bezug", t.vw.laufleistung_bezug, paare(t.vw.bezug))}
               <div class="feld">
                 <label for="km_modell">${t.vw.km_modell} <span class="leise">${t.optional}</span></label>
@@ -599,8 +600,8 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
                 </div>
               </div>
               ${w.km_modell === "satz"
-                ? html`${this.textFeld("satz_mehr_eur_km", t.vw.satz_mehr, { modus: "decimal", einheit: "€/km" })}
-                  ${this.textFeld("satz_minder_eur_km", t.vw.satz_minder, { modus: "decimal", einheit: "€/km" })}`
+                ? html`${this.textFeld("satz_mehr_eur_km", t.vw.satz_mehr, { stellen: 4, modus: "decimal", einheit: "€/km" })}
+                  ${this.textFeld("satz_minder_eur_km", t.vw.satz_minder, { stellen: 4, modus: "decimal", einheit: "€/km" })}`
                 : nothing}`
           : nothing}
         ${w.art === "dienstwagen" ? geld("bruttolistenpreis_cent", t.vw.bruttolistenpreis) : nothing}
@@ -755,7 +756,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
         : html`<div class="formular">
             ${feld("datum", t.vw.ende, { art: "date" })}
             ${b.art === "kauf"
-              ? feld("preis", t.verkaufspreis, { optional: t.optional, modus: "decimal", einheit: "€" })
+              ? feld("preis", t.verkaufspreis, { stellen: 2, optional: t.optional, modus: "decimal", einheit: "€" })
               : nothing}
           </div>`}
       ${a.meldung ? html`<p class="meldung fehler" role="alert">${a.meldung}</p>` : nothing}

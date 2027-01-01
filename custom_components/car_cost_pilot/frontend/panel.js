@@ -36,6 +36,7 @@ class CarCostPilotPanel extends LitElement {
     _fehler: { state: true },
     _breite: { state: true },
     _fahrzeug: { state: true },
+    _startMobil: { state: true },
     _inaktivZeigen: { state: true },
   };
 
@@ -66,6 +67,7 @@ class CarCostPilotPanel extends LitElement {
     this._elKennung = null;
     this._breite = null;
     this._fahrzeug = null;
+    this._startMobil = null;
     this._inaktivZeigen = false;
     this._trenneBreite = null;
     this._api = erzeugeApi(() => this._hass);
@@ -162,16 +164,19 @@ class CarCostPilotPanel extends LitElement {
     const benutzer = this._benutzer;
     let wahl = "auto";
     let jahre = false;
+    let start = "tanken";
     try {
       const antwort = await this._api.eigeneEinstellungen();
       if (antwort?.darstellung === "hell" || antwort?.darstellung === "dunkel") wahl = antwort.darstellung;
       jahre = antwort?.jahre_zusammenfassen === "an";
+      start = antwort?.start_mobil ?? start;
     } catch {
       // bleibt „auto“
     }
     if (benutzer !== this._benutzer) return;
     this._wahl = wahl;
     this._jahre = jahre;
+    this._startMobil = start;
     this._farbe();
   }
 
@@ -198,6 +203,7 @@ class CarCostPilotPanel extends LitElement {
       this._status = "laedt";
       this._rechte = null;
       this._el = null;
+      this._startMobil = null;
     }
     const lauf = this._lauf;
     try {
@@ -228,14 +234,19 @@ class CarCostPilotPanel extends LitElement {
     if (teile[0] === "car_cost_pilot") teile.shift();
     const [kennung, ...rest] = teile;
     const start = this.schmal && this._rechte.erfassen ? "tanken" : "fahrzeuge";
+    const gewaehlt = this.schmal ? this._startMobil : null;
+    const genannt = erlaubt.find((a) => a.kennung === kennung);
     const aktiv =
-      erlaubt.find((a) => a.kennung === kennung) ?? erlaubt.find((a) => a.kennung === start) ?? erlaubt[0];
-    return { erlaubt, kennung, unterpfad: rest.join("/"), aktiv };
+      genannt ?? erlaubt.find((a) => a.kennung === gewaehlt) ?? erlaubt.find((a) => a.kennung === start) ?? erlaubt[0];
+    // Am Handy ohne Ansicht in der Adresse erst die eigene Startseite abwarten, sonst springt die Anzeige.
+    const wartet = !genannt && this.schmal && this._startMobil === null && (this._rechte.erfassen || this._rechte.finanzdetails);
+    return { erlaubt, kennung, unterpfad: rest.join("/"), aktiv, wartet };
   }
 
   updated() {
     if (this._status !== "bereit") return;
-    const { kennung, aktiv } = this._waehle();
+    const { kennung, aktiv, wartet } = this._waehle();
+    if (wartet) return;
     if (aktiv.kennung !== kennung && this._ersetzt !== this.route.path) {
       // Unbekannte oder nicht erlaubte Kennung: Adresse ersetzen, nicht anhängen.
       this._ersetzt = this.route.path;
@@ -247,7 +258,8 @@ class CarCostPilotPanel extends LitElement {
     const t = uebersetzer(this._sprache);
     const menue = this.schmal || this._versteckt;
     const eintraege = this._status === "bereit" ? navigationsEintraege(this._rechte) : [];
-    const aktiv = this._status === "bereit" ? this._waehle().aktiv : null;
+    const wahl = this._status === "bereit" ? this._waehle() : null;
+    const aktiv = wahl && !wahl.wartet ? wahl.aktiv : null;
     return html`<div class="kopfzeile">
         ${menue
           ? html`<button
@@ -283,7 +295,7 @@ class CarCostPilotPanel extends LitElement {
   /** „Offene Posten“ gehört zu „Kosten“ und markiert dessen Reiter. */
   _markiert(eintrag, aktiv) {
     const oberhalb = { offen: "kosten", vergleich: "fahrzeuge", checkheft: "fahrzeuge" };
-    return eintrag === aktiv || eintrag.kennung === oberhalb[aktiv.kennung];
+    return eintrag === aktiv || eintrag.kennung === oberhalb[aktiv?.kennung];
   }
 
   _inhalt(t) {
@@ -297,7 +309,8 @@ class CarCostPilotPanel extends LitElement {
     if (this._status === "kein_zugriff") {
       return html`<ccp-kein-zugriff .sprache=${this._sprache}></ccp-kein-zugriff>`;
     }
-    const { aktiv, unterpfad } = this._waehle();
+    const { aktiv, unterpfad, wartet } = this._waehle();
+    if (wartet) return html`<p class="leise">${t("laedt")}</p>`;
     if (this._el === null || this._elKennung !== aktiv.kennung) {
       this._el = document.createElement(aktiv.element);
       this._elKennung = aktiv.kennung;
@@ -329,6 +342,9 @@ class CarCostPilotPanel extends LitElement {
       }}
       @ccp-jahre=${(e) => {
         this._jahre = e.detail.wert;
+      }}
+      @ccp-start=${(e) => {
+        this._startMobil = e.detail.wert;
       }}
       @ccp-darstellung=${(e) => {
         this._wahl = e.detail.wert;

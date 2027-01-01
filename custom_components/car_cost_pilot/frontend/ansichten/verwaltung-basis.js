@@ -119,7 +119,7 @@ export class VerwaltungBasis extends DialogeBasis {
         .sprache=${this.sprache}
         .beschriftung=${label}
         .wert=${this._w[k]}
-        .eintraege=${paare.map(([schluessel, text]) => ({ schluessel, text }))}
+        .eintraege=${paare.map(([schluessel, text, ende]) => ({ schluessel, text, ende }))}
         .fehlertext=${this._f[k]}
         .pflicht=${!!o.pflicht}
         .optional=${o.pflicht ? "" : this.t.optional}

@@ -3,6 +3,7 @@
 // `mehrfach` (mehrere Schlüssel als Chips).
 import { LitElement, css, html, live, nothing } from "../vendor/lit/lit-all.min.js";
 import { beobachteFenster, fensterMasse } from "../bruecke.js";
+import { nachText } from "../format.js";
 import { symbol } from "../symbole.js";
 import { uebersetzer } from "../texte.js";
 
@@ -33,6 +34,7 @@ class CcpAuswahlfeld extends LitElement {
     art: { type: String },
     beschriftung: { type: String },
     eintraege: { attribute: false },
+    fest: { attribute: false },
     wert: { attribute: false },
     sprache: { type: String },
     fehlertext: { attribute: false },
@@ -134,13 +136,20 @@ class CcpAuswahlfeld extends LitElement {
     liste.scrollTop = this._start * liste.querySelector('[role="option"]').offsetHeight;
   }
 
+  /** Anzeigefolge: leerer Eintrag zuerst, beendete zuletzt, sonst nach Text; `fest` lässt die Folge stehen. */
+  _folge(eintraege) {
+    if (this.fest) return eintraege;
+    const nach = nachText(this.sprache, (e) => e.text);
+    return [...eintraege].sort((a, b) => (b.schluessel === "") - (a.schluessel === "") || !!a.ende - !!b.ende || nach(a, b));
+  }
+
   /** Auswählbare Einträge: bei `mehrfach` ohne die gewählten, bei `auswahl` mit einem fremden aktuellen Wert. */
   _alle() {
-    if (this.art === "mehrfach") return this.eintraege.filter((e) => !this.wert.includes(e.schluessel));
+    if (this.art === "mehrfach") return this._folge(this.eintraege.filter((e) => !this.wert.includes(e.schluessel)));
     if (this.art === "auswahl" && this.wert !== "" && !this.eintraege.some((e) => e.schluessel === this.wert)) {
-      return [{ schluessel: this.wert, text: String(this.wert) }, ...this.eintraege];
+      return this._folge([{ schluessel: this.wert, text: String(this.wert) }, ...this.eintraege]);
     }
-    return this.eintraege;
+    return this._folge(this.eintraege);
   }
 
   _treffer() {

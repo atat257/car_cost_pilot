@@ -38,6 +38,7 @@ function wahl({ name, label, paare, w, f, t, sprache, bei }) {
     .sprache=${sprache}
     .beschriftung=${label}
     .wert=${w[name]}
+    .fest=${name === "rhythmus"}
     .eintraege=${paare.map(([schluessel, text]) => ({ schluessel, text }))}
     .fehlertext=${f[name]}
     .pflicht=${true}

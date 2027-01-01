@@ -1,6 +1,6 @@
 // Reine Vorlagenfunktionen für Auswahl: Umschaltgruppen und Chips. Die Stile liefert der Besitzer (auswahl).
 import { html, nothing } from "../vendor/lit/lit-all.min.js";
-import { heute as heutigerTag, zustand } from "../format.js";
+import { heute as heutigerTag, nachText, zustand } from "../format.js";
 import { schalterfeld } from "../formular.js";
 import "./auswahlfeld.js";
 
@@ -31,10 +31,12 @@ export function umschaltgruppe({ eintraege, gewaehlt, bei, klasse = "", beschrif
 /** Fahrzeugwahl; bei `schmal` stellt das Stylesheet zwei Spalten ein (Klasse `fahrzeuge`). */
 export function fahrzeugwahl({ fahrzeuge, gewaehlt, bei, t, heute, sprache, kompakt = false }) {
   const name = (f) => (istInaktiv(f, heute) ? `${f.name} ${t.inaktiv}` : f.name);
+  const nach = nachText(sprache, (x) => x.name);
+  fahrzeuge = [...fahrzeuge].sort((a, b) => istInaktiv(a, heute) - istInaktiv(b, heute) || nach(a, b));
   // Viele oder lange Namen passen nicht in eine Umschaltgruppe.
   if (fahrzeuge.length >= 6 || fahrzeuge.reduce((n, f) => n + f.name.length, 0) > 60) {
     return html`<ccp-auswahlfeld .sprache=${sprache} .beschriftung=${t.fahrzeug} .wert=${gewaehlt} ?kompakt=${kompakt}
-      .eintraege=${fahrzeuge.map((f) => ({ schluessel: f.id, text: name(f) }))}
+      .eintraege=${fahrzeuge.map((f) => ({ schluessel: f.id, text: name(f), ende: istInaktiv(f, heute) }))}
       @ccp-geaendert=${(e) => {
         e.stopPropagation();
         bei(e.detail.wert);

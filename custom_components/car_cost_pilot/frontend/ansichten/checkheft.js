@@ -61,6 +61,7 @@ export class Checkheft extends AnsichtBasis {
   async laden() {
     const f = (await this.api.fahrzeuge(true)).eintraege.find((x) => x.id === this.unterpfad);
     if (!f) return { fahrzeug: null };
+    this.dispatchEvent(new CustomEvent("ccp-fahrzeug-gewaehlt", { detail: { id: f.id }, bubbles: true, composed: true }));
     const beginn = f.besitz?.beginn;
     const eintraege = (await this.api.checkheft(f.id)).eintraege
       .map((e) => ({ ...e, vorbesitzer: beginn != null && e.datum < beginn }))

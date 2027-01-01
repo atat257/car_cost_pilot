@@ -4,9 +4,29 @@ const ZIFFERN = "[0-9]";
 const MAX_STELLEN = 15;
 
 /** Zerlegt "12,34" oder "12.34" in ganzen Teil und Nachkommateil (höchstens `stellen`). */
+/**
+ * Text ohne Tausenderzeichen, das Dezimalzeichen bleibt wie getippt; falsche Gruppen ergeben null.
+ * Ein einzelnes Zeichen mit drei Ziffern danach trennt Tausender, außer das Feld erlaubt drei Nachkommastellen.
+ */
+export function ohneTrenner(text, stellen) {
+  const zeichen = text.match(/[.,]/g);
+  if (!zeichen) return text;
+  const letztes = zeichen.at(-1);
+  const anderes = letztes === "." ? "," : ".";
+  if (zeichen.includes(anderes)) {
+    const gruppen = new RegExp(`^-?[1-9]\\d{0,2}(\\${anderes}\\d{3})+\\${letztes}\\d+$`);
+    return gruppen.test(text) ? text.replaceAll(anderes, "") : null;
+  }
+  if (zeichen.length > 1) {
+    const gruppen = new RegExp(`^-?[1-9]\\d{0,2}(\\${letztes}\\d{3})+$`);
+    return gruppen.test(text) ? text.replaceAll(letztes, "") : null;
+  }
+  return stellen < 3 && /^-?[1-9]\d{0,2}[.,]\d{3}$/.test(text) ? text.replace(letztes, "") : text;
+}
+
 function zerlege(text, stellen) {
   if (typeof text !== "string") return null;
-  const m = new RegExp(`^(${ZIFFERN}+)(?:[.,](${ZIFFERN}{1,${stellen}}))?$`).exec(text);
+  const m = new RegExp(`^(${ZIFFERN}+)(?:[.,](${ZIFFERN}{1,${stellen}}))?$`).exec(ohneTrenner(text, stellen) ?? "");
   if (!m || m[1].length > MAX_STELLEN) return null;
   return { ganz: m[1], bruch: m[2] || "" };
 }
@@ -36,8 +56,9 @@ export function dezimalText(text, stellen) {
 
 /** Kilometerstand: nur Ziffern, 0 bis 9999999. */
 export function kilometer(text) {
-  if (typeof text !== "string" || !new RegExp(`^${ZIFFERN}{1,8}$`).test(text)) return null;
-  const n = Number(text);
+  const ziffern = typeof text === "string" ? ohneTrenner(text, 0) : null;
+  if (!new RegExp(`^${ZIFFERN}{1,8}$`).test(ziffern ?? "")) return null;
+  const n = Number(ziffern);
   return n <= 9999999 ? n : null;
 }
 

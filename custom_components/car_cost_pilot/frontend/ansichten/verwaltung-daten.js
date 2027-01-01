@@ -3,7 +3,7 @@ import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { herunterladen } from "../bruecke.js";
 import "../bausteine/dialog.js";
 import { umschaltgruppe, istInaktiv } from "../bausteine/wahl.js";
-import { datum, dezimal, heute, zahl } from "../format.js";
+import { nachText, datum, dezimal, heute, zahl } from "../format.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
 
 const HOECHSTENS = 20 * 1024 * 1024;
@@ -78,9 +78,10 @@ export class VerwaltungDaten extends VerwaltungBasis {
       const { eintraege } = await this.api.fahrzeuge(true);
       const tag = heute(this.hass?.config?.time_zone);
       // Inaktive stehen am Ende.
+      const nach = nachText(this.sprache, (f) => f.name);
       this._fahrzeuge = eintraege
         .map((f) => ({ ...f, inaktiv: istInaktiv(f, tag) }))
-        .sort((a, b) => a.inaktiv - b.inaktiv);
+        .sort((a, b) => a.inaktiv - b.inaktiv || nach(a, b));
     } catch (fehler) {
       this._ort = "sichern";
       this._meldeFehler(fehler);

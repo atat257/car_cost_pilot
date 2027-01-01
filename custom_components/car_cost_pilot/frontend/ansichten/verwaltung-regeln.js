@@ -3,6 +3,7 @@ import { html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText } from "../formular.js";
 import { betragZuCent } from "../eingabe.js";
 import { betrag, datum, dezimaltrenner } from "../format.js";
+import { istInaktiv } from "../bausteine/wahl.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
 import { EINNAHMEN, KATEGORIEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
 
@@ -101,6 +102,7 @@ export class VerwaltungRegeln extends VerwaltungBasis {
           })}
           ${eingabefeld({
             id: `betrag${i}`,
+            stellen: 2,
             label: t.betrag,
             modus: "decimal",
             einheit: "€",
@@ -133,7 +135,7 @@ export class VerwaltungRegeln extends VerwaltungBasis {
     const unterarten = (this._daten.unterarten[w.kategorie] ?? []).map((u) => [u, u]);
     const vorGebucht = r?.erzeugt_bis && w.start && w.start < r.start && w.start < r.erzeugt_bis;
     return html`<div class="formular">
-      ${this.wahlFeld("fahrzeug_id", t.fahrzeug, this._daten.fahrzeuge.map((f) => [f.id, f.name]), { pflicht: true })}
+      ${this.wahlFeld("fahrzeug_id", t.fahrzeug, this._daten.fahrzeuge.map((f) => [f.id, f.name, istInaktiv(f)]), { pflicht: true })}
       ${this.wahlFeld("kategorie", t.kategorie, KATEGORIEN.map((k) => [k, t.kat[k]]), { pflicht: true })}
       ${this.wahlFeld("unterart", t.unterart, unterarten, { frei: true })}
       ${this.textFeld("bezeichnung", t.bezeichnung, { pflicht: true })} ${this._betraege()}

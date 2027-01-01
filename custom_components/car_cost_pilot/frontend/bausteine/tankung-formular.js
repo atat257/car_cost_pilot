@@ -5,7 +5,7 @@ import { formularstile, grundstile, knoepfe } from "../stile.js";
 import { symbol } from "../symbole.js";
 import { texte } from "../texte.js";
 import { mitErklaerung } from "./erklaerung.js";
-import { betrag, datum, dezimal, mengeneinheit, zahl } from "../format.js";
+import { betrag, datum, dezimal, dezimaltrenner, mengeneinheit, zahl } from "../format.js";
 import {
   betragZuCent,
   datumUhrzeitAus,
@@ -42,6 +42,9 @@ function norm(wert) {
 const gesamtAus = (ml, promille) => Number((BigInt(ml) * BigInt(promille) + 5000n) / 10000n);
 /** Preis je Einheit (Tausendstel) aus Gesamtpreis in Cent und Menge, kaufmännisch gerundet. */
 const jeAus = (cent, ml) => Number((BigInt(cent) * 10000n + BigInt(ml) / 2n) / BigInt(ml));
+
+// Bordcomputerwerte kennen keine Tausendertrennung; „7,123“ bleibt ein Fehler.
+const verbrauchText = (text) => (/[.,]\d{3}/.test(text) ? null : dezimalText(text, 2));
 
 export class TankungFormular extends LitElement {
   static properties = {
@@ -126,9 +129,6 @@ export class TankungFormular extends LitElement {
         column-gap: 0.25em;
         min-height: 34px;
         line-height: 17px;
-      }
-      :host([schmal]) .platz {
-        min-height: 102px;
       }
       :host([schmal]) .strom .mit-info .symbolknopf {
         margin-top: 38px;
@@ -240,8 +240,8 @@ export class TankungFormular extends LitElement {
     return {
       ...this._leer(),
       km: e.km === null || e.km === undefined ? "" : String(e.km),
-      liter: festText(this._strom ? e.wh_gemessen : e.menge_ml, 3, ",", true),
-      preis: festText(fremd ? e.original_betrag_cent : e.betrag_cent, 2, ","),
+      liter: festText(this._strom ? e.wh_gemessen : e.menge_ml, 3, dezimaltrenner(this.sprache), true),
+      preis: festText(fremd ? e.original_betrag_cent : e.betrag_cent, 2, dezimaltrenner(this.sprache)),
       voll,
       vorher: stand(this._strom ? e.soc_vor : e.fuellstand_vorher_prozent),
       fuellstand: stand(this._strom ? e.soc_nach : e.fuellstand_prozent),
@@ -445,7 +445,7 @@ export class TankungFormular extends LitElement {
       const felder = [["anzeige", "anzeige_verbrauch"]];
       if (this._elektro) felder.push(["anzeigeLaden", "anzeige_ab_laden"]);
       for (const [feld, schluessel] of felder) {
-        const a = w[feld] === "" ? null : dezimalText(w[feld], 2);
+        const a = w[feld] === "" ? null : verbrauchText(w[feld]);
         if (w[feld] !== "" && a === null) fehler[feld] = "fehler_anzeige";
         else werte[schluessel] = a;
       }
@@ -463,7 +463,7 @@ export class TankungFormular extends LitElement {
       if (pflicht.has("anzeige_verbrauch")) fehler.anzeige = "fehler_pflicht";
       werte.anzeige_verbrauch = null;
     } else {
-      const a = dezimalText(w.anzeige, 2);
+      const a = verbrauchText(w.anzeige);
       if (a === null) fehler.anzeige = "fehler_anzeige";
       else werte.anzeige_verbrauch = a;
     }
@@ -779,7 +779,8 @@ export class TankungFormular extends LitElement {
       });
     };
     const erklaerung = this._strom ? "" : this.fahrzeug?.tankvolumen_ml > 0 ? t.fuellstand_hinweis : t.fuellstand_ohne_volumen;
-    return html`<div class=${this._strom ? "paar strom" : "paar"}>
+    // Am Handy steht jeder Bereich über die volle Breite
+    return html`<div class=${["paar", this._strom ? "strom" : "", this.schmal ? "ganz" : ""].filter(Boolean).join(" ")}>
       <div class="paar-felder">
         ${feld("vorher", this._strom ? t.ladestand_vorher : t.fuellstand_vorher)}
         ${feld("fuellstand", this._strom ? t.ladestand_nachher : t.fuellstand_nachher)}
@@ -802,6 +803,7 @@ export class TankungFormular extends LitElement {
         id,
         label,
         wert: w[id],
+        stellen: 2,
         modus: "decimal",
         ungueltig: !!this._fehler[id],
         beschrieben: this._fehler[id] ? "anzeige-paar-fehler" : undefined,
@@ -827,6 +829,7 @@ export class TankungFormular extends LitElement {
       ? this._anzeigePaar(w, hinweis)
       : eingabefeld({
           id: "anzeige",
+          stellen: 2,
           label: t.anzeigeverbrauch,
           wert: w.anzeige,
           modus: "decimal",
@@ -845,6 +848,7 @@ export class TankungFormular extends LitElement {
       offen: this._info,
       bei: () => (this._info = !this._info),
     });
+    if (this.schmal) return html`<div class=${this._strom ? "ganz strom" : "ganz"}>${erklaert}</div>`;
     return this._strom ? html`<div class="strom">${erklaert}</div>` : erklaert;
   }
 
@@ -879,6 +883,7 @@ export class TankungFormular extends LitElement {
     const kmFeld = () =>
       html`${eingabefeld({
         id: "km",
+        stellen: 0,
         label: t.kilometerstand,
         wert: w.km,
         modus: "numeric",
@@ -891,6 +896,7 @@ export class TankungFormular extends LitElement {
     const mengeFeld = () =>
       eingabefeld({
         id: "liter",
+        stellen: 3,
         label: t.menge,
         wert: w.liter,
         modus: "decimal",
@@ -903,8 +909,9 @@ export class TankungFormular extends LitElement {
     const preisFeld = () =>
       eingabefeld({
         id: "preis",
+        stellen: 2,
         label: t.gesamtpreis,
-        wert: gesamtGefuehrt ? w.preis : cent === null ? "" : festText(cent, 2, ","),
+        wert: gesamtGefuehrt ? w.preis : cent === null ? "" : festText(cent, 2, dezimaltrenner(this.sprache)),
         modus: "decimal",
         pflicht: true,
         einheit: waehrung,
@@ -995,8 +1002,9 @@ export class TankungFormular extends LitElement {
     return formular(html`${kmFeld()} ${mengeFeld()}
       ${eingabefeld({
         id: "je",
+        stellen: 3,
         label: t.preis_je.replace("{einheit}", einheitswort),
-        wert: gesamtGefuehrt ? (je === null ? "" : festText(je, 3, ",")) : w.je,
+        wert: gesamtGefuehrt ? (je === null ? "" : festText(je, 3, dezimaltrenner(this.sprache))) : w.je,
         modus: "decimal",
         pflicht: true,
         einheit: `${waehrung}/${einheit}`,
@@ -1009,6 +1017,7 @@ export class TankungFormular extends LitElement {
       ${fremd
         ? html`${eingabefeld({
               id: "kurs",
+              stellen: 6,
               label: t.kurs,
               wert: kurs,
               einheit: `€/${w.waehrung}`,
@@ -1053,7 +1062,7 @@ export class TankungFormular extends LitElement {
         })}
       </div>
       ${this._strom
-        ? html`${w.voll ? html`<div class="platz"></div>` : this._paar(w, h.menge_fuellstand)} ${this._anzeige(w, h.reset)}`
+        ? html`${!w.voll ? this._paar(w, h.menge_fuellstand) : this.schmal ? nothing : html`<div class="platz"></div>`} ${this._anzeige(w, h.reset)}`
         : w.voll
           ? this._anzeige(w, h.verbrauch)
           : this._paar(w, h.menge_fuellstand)}
@@ -1064,6 +1073,7 @@ export class TankungFormular extends LitElement {
             ${w.adblue
               ? html`${eingabefeld({
                   id: "adblue-menge",
+                  stellen: 3,
                   label: t.adblue_menge,
                   wert: w.adblueMenge,
                   modus: "decimal",
@@ -1074,6 +1084,7 @@ export class TankungFormular extends LitElement {
                 })}
                 ${eingabefeld({
                   id: "adblue-betrag",
+                  stellen: 2,
                   label: t.adblue_betrag,
                   wert: w.adblueBetrag,
                   modus: "decimal",
@@ -1094,6 +1105,7 @@ export class TankungFormular extends LitElement {
         ${this._elektro
           ? html`<div class="ganz">${eingabefeld({
               id: "anzeigeReset",
+              stellen: 0,
               label: t.zaehler_reset,
               wert: w.anzeigeReset,
               modus: "numeric",
