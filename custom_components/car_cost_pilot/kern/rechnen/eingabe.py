@@ -128,6 +128,7 @@ def _posten(z: Zeile) -> Kostenposten:
         leistung_von=None if von is None else _datum(von, "leistung_von"),
         leistung_bis=None if bis is None else _datum(bis, "leistung_bis"),
         status=z["status"],
+        unterart=z["unterart"],
     )
 
 

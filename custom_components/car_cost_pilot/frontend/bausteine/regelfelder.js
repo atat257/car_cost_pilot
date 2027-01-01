@@ -5,6 +5,18 @@ import { kilometer } from "../eingabe.js";
 import "./auswahlfeld.js";
 import { mitErklaerung } from "./erklaerung.js";
 
+export const KATEGORIEN = [
+  "behoerde",
+  "versicherung",
+  "leasing_miete",
+  "pflege",
+  "wartung",
+  "tuning",
+  "sonstiges",
+  "dienstwagen",
+  "einnahme",
+  "einnahme_energie",
+];
 export const RHYTHMEN = [1, 3, 6, 12];
 export const MIT_ZEITRAUM = ["behoerde", "versicherung", "leasing_miete", "dienstwagen", "sonstiges"];
 export const EINNAHMEN = ["einnahme", "einnahme_energie"];

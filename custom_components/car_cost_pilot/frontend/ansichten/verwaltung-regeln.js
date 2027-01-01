@@ -4,19 +4,7 @@ import { eingabefeld, festText } from "../formular.js";
 import { betragZuCent } from "../eingabe.js";
 import { betrag, datum, dezimaltrenner } from "../format.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
-import { EINNAHMEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
-
-const KATEGORIEN = [
-  "behoerde",
-  "versicherung",
-  "leasing_miete",
-  "pflege",
-  "wartung",
-  "sonstiges",
-  "dienstwagen",
-  "einnahme",
-  "einnahme_energie",
-];
+import { EINNAHMEN, KATEGORIEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
 
 export class VerwaltungRegeln extends VerwaltungBasis {
   static properties = { ...VerwaltungBasis.properties, _info: { state: true } };

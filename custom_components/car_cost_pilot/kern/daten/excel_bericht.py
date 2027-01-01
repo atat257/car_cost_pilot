@@ -24,8 +24,8 @@ BLAETTER = (
     "blatt_werte",
 )
 KATEGORIEN = (
-    "tanken laden versicherung behoerde wartung pflege leasing_miete dienstwagen"
-    " sonstiges einnahme einnahme_energie"
+    "tanken laden versicherung behoerde wartung tuning pflege leasing_miete"
+    " dienstwagen sonstiges einnahme einnahme_energie"
 ).split()
 _AUFZAEHLUNGEN = {
     "kat": KATEGORIEN,

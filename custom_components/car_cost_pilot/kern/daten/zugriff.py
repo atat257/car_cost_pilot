@@ -397,6 +397,7 @@ def einstellung_setzen(
 BENUTZER_EINSTELLUNGEN = {
     "darstellung": ("auto", "hell", "dunkel"),
     "jahre_zusammenfassen": ("aus", "an"),
+    "start_mobil": ("tanken", "fahrzeuge", "tankungen", "kosten"),
 }
 
 

@@ -251,6 +251,7 @@ _KATEGORIEN = (
     "versicherung",
     "behoerde",
     "wartung",
+    "tuning",
     "pflege",
     "leasing_miete",
     "dienstwagen",
@@ -273,6 +274,18 @@ _STANDARD_UNTERARTEN = {
         "Kühlmittel",
         "Scheibenwasser",
     ],
+    "tuning": [
+        "Felgen/Räder",
+        "Fahrwerk",
+        "Abgasanlage",
+        "Motor/Leistung",
+        "Karosserie/Optik",
+        "Interior",
+        "Infotainment",
+        "Licht",
+        "Audio/Elektronik",
+        "Eintragung/Gutachten",
+    ],
     "pflege": ["Wäsche", "Aufbereitung", "Pflegemittel"],
     "leasing_miete": ["Rate", "Sonderzahlung", "Abrechnung"],
     "dienstwagen": ["Geldwerter Vorteil", "Eigenanteil"],
@@ -284,6 +297,7 @@ _STANDARD_UNTERARTEN = {
 _STANDARD_CHECKHEFT = {
     "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
     "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
+    "tuning": {"an": True, "ausnahmen": []},
 }
 _STANDARD_KRAFTSTOFFSORTEN = {
     "benzin": ["Super E10", "Super E5", "Super Plus", "Premium-Benzin"],

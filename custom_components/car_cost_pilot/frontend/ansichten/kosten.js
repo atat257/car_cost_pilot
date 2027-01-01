@@ -7,7 +7,8 @@ import { symbol } from "../symbole.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, inaktivSchalter, waehlbareFahrzeuge } from "../bausteine/wahl.js";
-import { KATEGORIEN } from "../bausteine/kosten-formular.js";
+import "../bausteine/kosten-formular.js";
+import { KATEGORIEN } from "../bausteine/regelfelder.js";
 
 const OFFEN_ADRESSE = "/car_cost_pilot/offen";
 

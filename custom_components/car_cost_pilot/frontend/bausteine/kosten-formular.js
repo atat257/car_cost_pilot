@@ -9,20 +9,9 @@ import { betragZuCent, kilometer } from "../eingabe.js";
 import { auswahlfeld, eingabefeld, festText, schalterfeld, schluesselfeld } from "../formular.js";
 import "./auswahlfeld.js";
 import { fahrzeugwahl, istInaktiv } from "./wahl.js";
-import { MIT_ZEITRAUM, regelPruefen, regelfelder } from "./regelfelder.js";
+import { KATEGORIEN, MIT_ZEITRAUM, regelPruefen, regelfelder } from "./regelfelder.js";
 import { kmFrage, kmMeldung, kmRahmen, kmSprung } from "./kilometer.js";
 
-export const KATEGORIEN = [
-  "behoerde",
-  "versicherung",
-  "leasing_miete",
-  "pflege",
-  "wartung",
-  "sonstiges",
-  "dienstwagen",
-  "einnahme",
-  "einnahme_energie",
-];
 const EINNAHME = ["einnahme", "einnahme_energie"];
 const MAX_POSITIONEN = 100;
 const VORSCHLAGSFELDER = ["durchgefuehrt_von", "material"];

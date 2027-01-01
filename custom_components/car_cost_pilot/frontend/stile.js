@@ -31,11 +31,13 @@ export const variablen = css`
   --ccp-d-wertverlust: #257de0; --ccp-d-leasing_miete: #257de0; --ccp-d-dienstwagen: #257de0;
   --ccp-d-tanken: #f47230; --ccp-d-laden: #00b894; --ccp-d-versicherung: #6a4ce2;
   --ccp-d-behoerde: #f2a600; --ccp-d-wartung: #ee7fac; --ccp-d-pflege: #008a17; --ccp-d-sonstiges: #8a8a8a;
+  --ccp-d-tuning: #0b5c73;
 }
 :host([dunkel]) {
   --ccp-d-wertverlust: #338ced; --ccp-d-leasing_miete: #338ced; --ccp-d-dienstwagen: #338ced;
   --ccp-d-tanken: #e76624; --ccp-d-laden: #00a888; --ccp-d-versicherung: #9887ef;
   --ccp-d-behoerde: #d28e05; --ccp-d-wartung: #e24d8b; --ccp-d-pflege: #0aac23; --ccp-d-sonstiges: #8f8f8f;
+  --ccp-d-tuning: #8cd3e6;
 }
 :host([schmal]) { --ccp-hoehe: 44px; }
 /* Eigene Farben nur, wenn die Wahl vom Thema abweicht. */
