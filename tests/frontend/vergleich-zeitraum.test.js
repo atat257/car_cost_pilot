@@ -417,3 +417,43 @@ describe("Vergleich mit Zeitraum: Verbrauch und Auswahl", () => {
     expect(t()).not.toContain("Servertext");
   });
 });
+
+// ------------------------------------------------------------------ Kategorien je Monat und Jahr im Zeitraum (AP12a P6)
+describe("Vergleich mit Zeitraum: Kategorien je Monat und Jahr", () => {
+  const posten = { gezahlt_cent: 28000, angerechnet_cent: 28000 };
+  /** Wie vom Server: unter 28 Tagen ohne Monats- und Jahreswerte. */
+  function imZeitraum(id, tage) {
+    const basis = eintrag(id, [44.4, 45000, 9000, 7.0]);
+    const wert = (faktor) => (tage < 28 ? null : Math.round((28000 / tage) * faktor));
+    return {
+      ...basis,
+      zeit: { ...basis.zeit, besitztage: tage },
+      kosten: {
+        ...basis.kosten,
+        kategorien: { versicherung: posten },
+        wertverlust: { restwert_cent: 1000000, wertverlust_cent: 0, schaetzung: false },
+        je_monat: { gesamt: wert(30.4375), gesamt_ohne_wertverlust: wert(30.4375) },
+        je_jahr: { gesamt: wert(365.25), gesamt_ohne_wertverlust: wert(365.25) },
+      },
+    };
+  }
+  const reihe = (t) => {
+    const ab = t.indexOf("Kosten nach Kategorie");
+    const block = t.slice(ab, t.indexOf("Nutzung", ab));
+    return block.slice(block.indexOf("Versicherung") + "Versicherung".length);
+  };
+
+  it.each([
+    ["ab 28 Tagen stehen Werte, darunter je Spalte ein Strich", 28, 27, ["304,38", "–"], ["3.652,50", "–"]],
+    ["unter 28 Tagen bei beiden Fahrzeugen ein Strich", 27, 20, ["–", "–"], ["–", "–"]],
+    ["über 28 Tagen zählen die Tage des Zeitraums", 70, 140, ["121,75", "60,88"], ["1.461,00", "730,50"]],
+  ])("test_p6_%s", async (_n, tageA, tageB, monat, jahr) => {
+    const antworten = { zeitraum: { eintraege: [imZeitraum("f1", tageA), imZeitraum("f2", tageB)] } };
+    const { sicht, t } = await auf({ fahrzeuge: [ALPHA, BRAVO], pfad: "vergleich/f1/f2", antworten });
+    await jahr2025(sicht);
+    for (const [darstellung, soll] of [["Je Monat", monat], ["Je Jahr", jahr]]) {
+      await klick(knopf(sicht(), darstellung));
+      expect(reihe(t()).match(/–|\d[\d.]*,\d\d/g), darstellung).toEqual(soll);
+    }
+  });
+});

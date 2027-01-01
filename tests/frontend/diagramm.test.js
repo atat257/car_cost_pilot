@@ -202,3 +202,42 @@ describe("Näherungen aus dem Füllstand im Diagramm", () => {
     expect(Math.abs(x - breite / 2)).toBeLessThan(40);
   });
 });
+
+describe("Striche an der Grundlinie der Liniendiagramme (AP12a P12)", () => {
+  const LANG = 6;
+  const KURZ = 3;
+  /** Senkrechte Linien einer Grafik mit der Länge eines Strichs. */
+  const striche = (svg, laenge) =>
+    suche(svg, "line").filter(
+      (l) => l.getAttribute("x1") === l.getAttribute("x2") && Math.abs(Math.abs(l.getAttribute("y2") - l.getAttribute("y1")) - laenge) < 0.01,
+    );
+  const punkte = () => ({
+    eintraege: verlaufspunkte(4).eintraege.map((p, i) => ({ ...p, datum: `${2016 + 3 * i}-03-10` })),
+  });
+
+  it("test_p12_lange Striche unter den Beschriftungen, kurze dazwischen, auf einer Grundlinie", async () => {
+    const { el } = await detail({ antworten: { verlauf: punkte() } });
+    await ruhe(10);
+    const grafiken = suche(el, "svg").filter((s) => striche(s, KURZ).length > 0);
+    expect(grafiken.length).toBeGreaterThan(0);
+    for (const svg of grafiken) {
+      const lang = striche(svg, LANG);
+      const kurz = striche(svg, KURZ);
+      const beschriftungen = suche(svg, "text").map((t) => Number(t.getAttribute("x")));
+      expect(lang.length).toBeGreaterThan(0);
+      for (const l of lang) expect(beschriftungen.some((x) => Math.abs(x - l.getAttribute("x1")) < 0.5), l.getAttribute("x1")).toBe(true);
+      const langeStellen = lang.map((l) => Number(l.getAttribute("x1")));
+      for (const k of kurz) expect(langeStellen.every((x) => Math.abs(x - k.getAttribute("x1")) > 0.5)).toBe(true);
+      const grundlinien = [...lang, ...kurz].map((l) => Math.min(Number(l.getAttribute("y1")), Number(l.getAttribute("y2"))));
+      expect(new Set(grundlinien).size).toBe(1);
+    }
+  });
+
+  it("test_p12_Säulendiagramm ohne Striche", async () => {
+    const { el } = await detail({ antworten: { kalenderjahre: { eintraege: jahreswerte(3) }, verlauf: { eintraege: [] } } });
+    await ruhe(10);
+    const saeulen = suche(el, "svg").filter((s) => suche(s, "text").some((t) => t.textContent.trim() === "2025") && suche(s, "rect").length > 0);
+    expect(saeulen.length).toBeGreaterThan(0);
+    for (const svg of saeulen) expect(striche(svg, KURZ)).toEqual([]);
+  });
+});

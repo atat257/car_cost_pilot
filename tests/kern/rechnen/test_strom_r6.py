@@ -150,6 +150,12 @@ def test_p4_erste_ladung_zaehlt_nur_im_preis():
     assert anders.preis_je_kwh_cent == sechs(Decimal(13000) / Decimal("213"))
 
 
+def test_p11_ladung_zu_null_euro_zaehlt_mit_ihrer_energie():
+    zeilen = referenz()
+    zeilen[0]["betrag_cent"] = 0
+    assert rechne(zeilen).strom.preis_je_kwh_cent == sechs(Decimal(4000) / Decimal("153"))
+
+
 @pytest.mark.parametrize("anzahl", [0, 1, 2])
 def test_p4_anzahl_der_ladungen(anzahl):
     k = rechne(referenz()[:anzahl])

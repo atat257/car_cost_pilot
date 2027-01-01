@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 const SCHAD = "<img src=x onerror=window.__ausgefuehrt=1>";
-const ueberschriften = ["Was ein Kilometer kostet", "Kosten je Kilometer", "Kosten je Kalenderjahr", "Aktueller Wert"];
+const ueberschriften = ["Kostenverteilung", "Kosten je Kilometer", "Kosten je Kalenderjahr", "Aktueller Wert"];
 const bilder = (el) => suche(el, "svg");
 const kopfLinks = (el) => suche(el, "button").map((b) => b.textContent.trim());
 
@@ -163,7 +163,7 @@ describe("Bereiche je Antrieb", () => {
     expect(t).not.toContain("Kraftstoffpreis");
     expect(t).not.toContain("Kraftstoffverbrauch");
     expect(kopfLinks(el)).toContain("Energie");
-    expect(t).toContain("Was ein Kilometer kostet");
+    expect(t).toContain("Kostenverteilung");
     expect(aufrufeVon(aufrufe, "kennzahlen").length).toBeGreaterThan(0);
   });
 });
@@ -193,7 +193,7 @@ describe("Bereiche je Besitzart", () => {
   });
 });
 
-describe("Was ein Kilometer kostet", () => {
+describe("Kostenverteilung", () => {
   it("die große Zahl kommt aus je_km und nicht aus der Summe der Anteile", async () => {
     const { el } = await detail();
     // Summe der Anteile: 840000 Cent / 20000 km = 42,0; je_km.gesamt ist 43,26.
@@ -389,7 +389,7 @@ describe("Fehler und Rechte der Bereiche", () => {
     const { el } = await detail({ antworten: { [befehl]: wirfFehler("nicht_bereit", "Servertext xyz") } });
     const t = text(el);
     expect(t).toContain(bereich);
-    expect(t).toContain("Was ein Kilometer kostet");
+    expect(t).toContain("Kostenverteilung");
     expect(t).toContain("Kilometerstand");
     expect(suche(el, '[role="alert"], [role="status"]').length).toBeGreaterThan(0);
   });
@@ -1252,9 +1252,9 @@ describe("Stromwerte in der Detailansicht", () => {
     expect(text(el)).not.toMatch(/NaN|undefined/);
   });
 
-  it("test_p7_„Als Tabelle“ fehlt nur in „Was ein Kilometer kostet“", async () => {
+  it("test_p7_„Als Tabelle“ fehlt nur in „Kostenverteilung“", async () => {
     const { el } = await seite(ELEKTRISCH, mitSegmenten(), { antworten: { ...ladeAntworten, kalenderjahre: { eintraege: jahreswerte(2) } } });
-    let bereich = suche(el, "h1, h2, h3, h4, [role=heading]").find((e) => e.textContent.includes("Was ein Kilometer kostet"));
+    let bereich = suche(el, "h1, h2, h3, h4, [role=heading]").find((e) => e.textContent.includes("Kostenverteilung"));
     expect(bereich).toBeDefined();
     const hatUmschalter = (e) => [...e.querySelectorAll("button, [role=radio], [role=tab]")].some((b) => b.textContent.trim() === "Gesamt");
     while (!hatUmschalter(bereich)) bereich = eltern(bereich);
@@ -1399,7 +1399,7 @@ describe("Schalter „Mit/Ohne Wertverlust“ in der Kopfkarte", () => {
     return r.el;
   };
 
-  it.each([false, true])("test_na_ein Schalter, unter den Werten der Kopfkarte und vor „Was ein Kilometer kostet“, Standard „mit“ (schmal=%s)", async (narrow) => {
+  it.each([false, true])("test_na_ein Schalter, unter den Werten der Kopfkarte und vor „Kostenverteilung“, Standard „mit“ (schmal=%s)", async (narrow) => {
     const el = await seiteMit({ narrow });
     const alle = alleElemente(el);
     const stellen = (name) => alle.flatMap((e, i) => (e.tagName === "BUTTON" && e.textContent.trim() === name ? [i] : []));
@@ -1411,7 +1411,7 @@ describe("Schalter „Mit/Ohne Wertverlust“ in der Kopfkarte", () => {
       expect(erste(name), name).toBeGreaterThanOrEqual(0);
       expect(erste(name), name).toBeLessThan(schalter);
     }
-    expect(erste("Was ein Kilometer kostet")).toBeGreaterThan(stellen("Ohne Wertverlust")[0]);
+    expect(erste("Kostenverteilung")).toBeGreaterThan(stellen("Ohne Wertverlust")[0]);
     expect(gedrueckt(el, "Mit Wertverlust")).toBe("true");
     expect(gedrueckt(el, "Ohne Wertverlust")).toBe("false");
   });
@@ -1517,7 +1517,7 @@ describe("Karte „Hinweise“", () => {
   it("test_p09 steht zwischen Kennzahlen und Diagrammen und fehlt ohne Hinweise", async () => {
     const t = text(await seiteMitHinweisen([{ code: "tankvolumen_fehlt", bezug_id: null }]));
     expect(t.indexOf("Das Tankvolumen fehlt")).toBeGreaterThan(-1);
-    expect(t.indexOf("Das Tankvolumen fehlt")).toBeLessThan(t.indexOf("Was ein Kilometer kostet"));
+    expect(t.indexOf("Das Tankvolumen fehlt")).toBeLessThan(t.indexOf("Kostenverteilung"));
     aufraeumen();
     expect(ueberschriftHinweise(await seiteMitHinweisen([]))).toHaveLength(0);
   });
@@ -1723,7 +1723,8 @@ describe("Karte „Abweichung Bordcomputer“", () => {
   it("test_p8_ohne Schnitt fehlt der zweite Satz", async () => {
     const { el } = await seite({ k: mitSchnitt(null), antworten: { ...TANKEN3, tankungsliste: zeilen([null], [-0.35], [0.5]) } });
     expect(text(el)).toContain("Unter 0 zeigt");
-    expect(text(el)).not.toContain("Im Durchschnitt");
+    // „Im Durchschnitt“ allein steht auch unter „Kraftstoffpreis“; gemeint ist der Satz der Abweichung.
+    expect(eng(text(el))).not.toMatch(/Im Durchschnitt [^€]{0,12}L\/100 km/);
   });
 
   it.each([
@@ -2241,5 +2242,211 @@ describe("Kopfkarte: Energiebedarf und Kilometer seit Übernahme", () => {
   ])("test_p5_km bei Übernahme %i: „km seit Übernahme“ vorhanden = %s", async (km_beginn, da) => {
     const el = await kopf({ besitzExtra: { km_beginn } });
     expect(glatt(el).includes("km seit Übernahme")).toBe(da);
+  });
+});
+
+// ------------------------------------------------------------------ Kostenverteilung mit Unterarten (AP12a P7)
+const anteilKat = (cent) => ({ gezahlt_cent: cent, angerechnet_cent: cent });
+const artenVon = (werte) => Object.fromEntries(Object.entries(werte).map(([name, cent]) => [name, anteilKat(cent)]));
+
+/** Gesamtausgaben 10.000 €, 20.000 km; Versicherung und Wartung mit benannten Unterarten, Pflege nur „ohne Unterart“. */
+function verteilung({ versicherung = { "": 60000, Assistance: 40000, Zusatzschutz: 100000 }, kosten = {}, km = {} } = {}) {
+  const basis = kennzahlen();
+  return kennzahlen("f1", {
+    km: { ...basis.km, ...km },
+    kosten: {
+      ...basis.kosten,
+      kategorien: artenVon({ tanken: 250000, versicherung: 200000, wartung: 100000, pflege: 50000, einnahme: -50000 }),
+      unterarten: {
+        versicherung: artenVon(versicherung),
+        wartung: artenVon({ Inspektion: 70000, Reifen: 30000 }),
+        pflege: artenVon({ "": 50000 }),
+        einnahme: artenVon({ "": -50000 }),
+      },
+      wertverlust: { ...basis.kosten.wertverlust, wertverlust_cent: 400000 },
+      unterhalt_cent: 600000,
+      unterhalt_ohne_wertverlust_cent: 600000,
+      energie_cent: 250000,
+      gesamt_cent: 1000000,
+      gesamt_ohne_wertverlust_cent: 600000,
+      je_km: { gesamt: 50, gesamt_ohne_wertverlust: 30 },
+      ...kosten,
+    },
+  });
+}
+
+describe("Kostenverteilung: Unterarten (P7)", () => {
+  const AUFKLAPPBAR = ["Versicherung", "Wartung"];
+  const schalterVon = (el, name) => suche(el, "button[aria-expanded]").find((b) => text(b).includes(name));
+  const zustaende = (el) => AUFKLAPPBAR.map((n) => schalterVon(el, n).getAttribute("aria-expanded"));
+  /** Die kleinste Listenzeile mit diesem Wortlaut. */
+  const zeileMit = (el, name) =>
+    suche(el, "li")
+      .filter((li) => text(li).includes(name))
+      .sort((a, b) => text(a).length - text(b).length)[0];
+  const balken = (e) => alleElemente(e).find((x) => x.style?.width);
+  const breite = (e) => parseFloat(balken(e).style.width);
+  const anteil = (e) => Number(/(\d+(?:,\d+)?)\s*%/.exec(text(e))[1].replace(",", "."));
+  const klick = async (ziel) => {
+    ziel.click();
+    await ruhe(6);
+  };
+  const offen = async (opts = {}) => {
+    const r = await detail({ k: verteilung(), ...opts });
+    await ruhe(8);
+    return r;
+  };
+
+  it("test_p7_am Anfang zu; Schaltfläche nur bei benannten Unterarten, ganze Zeile, per Tastatur erreichbar", async () => {
+    const { el } = await offen();
+    expect(zustaende(el)).toEqual(["false", "false"]);
+    for (const name of ["Kraftstoff", "Pflege", "Wertverlust", "Einnahme"]) {
+      expect(suche(el, "li button[aria-expanded]").filter((b) => text(b).includes(name)), name).toEqual([]);
+    }
+    for (const name of AUFKLAPPBAR) {
+      const b = schalterVon(el, name);
+      expect(b.localName).toBe("button");
+      expect(b.getAttribute("tabindex")).not.toBe("-1");
+    }
+    for (const teil of ["Zusatzschutz", "Assistance", "Ohne Unterart", "Inspektion"]) expect(text(el)).not.toContain(teil);
+  });
+
+  it("test_p7_Aufklappen und Zuklappen einer Kategorie", async () => {
+    const { el } = await offen();
+    await klick(schalterVon(el, "Versicherung"));
+    expect(zustaende(el)).toEqual(["true", "false"]);
+    expect(text(el)).toContain("Zusatzschutz");
+    expect(text(el)).not.toContain("Inspektion");
+    await klick(schalterVon(el, "Versicherung"));
+    expect(zustaende(el)).toEqual(["false", "false"]);
+    expect(text(el)).not.toContain("Zusatzschutz");
+  });
+
+  it("test_p7_„Alle aufklappen“ und „Alle zuklappen“", async () => {
+    const { el } = await offen();
+    await klick(knopf(el, "Alle aufklappen"));
+    expect(zustaende(el)).toEqual(["true", "true"]);
+    for (const teil of ["Zusatzschutz", "Inspektion", "Reifen"]) expect(text(el)).toContain(teil);
+    await klick(knopf(el, "Alle zuklappen"));
+    expect(zustaende(el)).toEqual(["false", "false"]);
+    expect(knopf(el, "Alle aufklappen")).toBeTruthy();
+  });
+
+  it("test_p7_Reihenfolge nach Betrag, „Ohne Unterart“ zuletzt; Anteile an den Gesamtausgaben; Balken im selben Maßstab", async () => {
+    const { el } = await offen();
+    const zeileVon = (name) => schalterVon(el, name).closest("li");
+    const versicherung = breite(zeileVon("Versicherung"));
+    const wartung = breite(zeileVon("Wartung"));
+    expect(versicherung / wartung).toBeCloseTo(2, 1);
+    await klick(schalterVon(el, "Versicherung"));
+    const t = text(el);
+    const stellen = ["Zusatzschutz", "Assistance", "Ohne Unterart"].map((n) => t.indexOf(n));
+    expect(stellen.every((s) => s >= 0)).toBe(true);
+    expect([...stellen].sort((a, b) => a - b)).toEqual(stellen);
+    for (const [name, prozent, teil] of [["Zusatzschutz", 10, 0.5], ["Assistance", 4, 0.2], ["Ohne Unterart", 6, 0.3]]) {
+      const zeile = zeileMit(el, name);
+      expect(anteil(zeile), name).toBe(prozent);
+      expect(breite(zeile) / versicherung, name).toBeCloseTo(teil, 1);
+    }
+  });
+
+  it("test_p7_„Je km | Gesamt“ wirkt auf die Unterarten, der Zustand bleibt dabei erhalten", async () => {
+    const { el } = await offen();
+    await klick(schalterVon(el, "Versicherung"));
+    await klick(knopf(el, "Gesamt"));
+    expect(text(zeileMit(el, "Zusatzschutz"))).toMatch(/1\.000(,00)?\s*€/);
+    expect(text(zeileMit(el, "Ohne Unterart"))).toMatch(/600(,00)?\s*€/);
+    await klick(knopf(el, "Je km"));
+    expect(text(zeileMit(el, "Zusatzschutz"))).toMatch(/(^|[^\d.,])5,0/);
+    expect(text(zeileMit(el, "Zusatzschutz"))).not.toMatch(/1\.000(,00)?\s*€/);
+    await klick(knopf(el, "Ohne Wertverlust"));
+    expect(zustaende(el)).toEqual(["true", "false"]);
+  });
+
+  it("test_p7_negative Unterart ohne Balken und Anteil", async () => {
+    const { el } = await offen({ k: verteilung({ versicherung: { Zusatzschutz: 220000, Gutschrift: -20000 } }) });
+    await klick(schalterVon(el, "Versicherung"));
+    const zeile = zeileMit(el, "Gutschrift");
+    expect(balken(zeile)).toBeUndefined();
+    expect(text(zeile)).not.toContain("%");
+    expect(balken(zeileMit(el, "Zusatzschutz"))).toBeTruthy();
+  });
+
+  it("test_p7_ohne Strecke lässt sich aufklappen, ohne unsinnige Zahlen", async () => {
+    const k = verteilung({ km: { gefahren: 0 }, kosten: { je_km: { gesamt: null, gesamt_ohne_wertverlust: null } } });
+    const { el } = await offen({ k });
+    await klick(schalterVon(el, "Versicherung"));
+    expect(text(el)).toContain("Zusatzschutz");
+    expect(text(el)).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("test_p7_Name einer Unterart erscheint als Text", async () => {
+    const { el } = await offen({ k: verteilung({ versicherung: { "<b>fett</b>": 200000 } }) });
+    await klick(schalterVon(el, "Versicherung"));
+    expect(text(el)).toContain("<b>fett</b>");
+    expect(suche(el, "b").filter((b) => b.textContent === "fett")).toEqual([]);
+  });
+
+  it.each([
+    ["anderes Fahrzeug", ["fahrzeuge/f2"]],
+    ["Verlassen der Ansicht", ["fahrzeuge", "fahrzeuge/f1"]],
+  ])("test_p7_%s: wieder alles zugeklappt", async (_n, wege) => {
+    const { el } = await offen({ fahrzeuge: [benziner(1), benziner(2, { name: "Zweitwagen" })] });
+    await klick(knopf(el, "Alle aufklappen"));
+    for (const weg of wege) {
+      setzeRoute(el, `/${weg}`);
+      await ruhe(12);
+    }
+    expect(zustaende(el)).toEqual(["false", "false"]);
+    expect(text(el)).not.toContain("Zusatzschutz");
+  });
+});
+
+// ------------------------------------------------------------------ Durchschnittlicher Energiepreis (AP12a P11)
+describe("Durchschnittlicher Energiepreis (P11)", () => {
+  const mitPreis = (k, liter, kwh) => ({
+    ...k,
+    verbrauch: { ...k.verbrauch, preis_je_liter_cent: liter },
+    ...(k.strom ? { strom: { ...k.strom, preis_je_kwh_cent: kwh } } : {}),
+  });
+  const seiteMit = async (kraftstoff, k, hass) => {
+    const r = await detail({
+      fahrzeuge: [benziner(1, kraftstoff)],
+      k,
+      antworten: TANKEN3,
+      ...(hass ? { hass: { ...hass, config: { time_zone: "Europe/Berlin" } } } : {}),
+    });
+    await ruhe(10);
+    return eng(text(r.el));
+  };
+
+  it.each([
+    ["Benzin", {}, () => mitPreis(kennzahlen(), 174.2), [["Kraftstoffpreis", "1,742 €/L"]]],
+    ["Erdgas", { kraftstoffart: "cng" }, () => mitPreis(kennzahlen(), 117.9), [["Kraftstoffpreis", "1,179 €/kg"]]],
+    ["Elektro", ELEKTRISCH, () => mitPreis(elektroKennzahlen(), null, 31.2), [["Strompreis", "0,312 €/kWh"]]],
+    ["Elektro, Ladungen zu 0 €", ELEKTRISCH, () => mitPreis(elektroKennzahlen(), null, 0), [["Strompreis", "0,000 €/kWh"]]],
+    ["Plug-in-Hybrid", HYBRID, () => mitPreis(hybridKennzahlen(), 174.2, 31.2), [["Kraftstoffpreis", "1,742 €/L"], ["Strompreis", "0,312 €/kWh"]]],
+  ])("test_p11_%s: Satz unter dem Preis", async (_n, fz, k, soll) => {
+    const t = await seiteMit(fz, k());
+    for (const [titel, wert] of soll) {
+      expect(t).toContain(`Im Durchschnitt ${wert}`);
+      expect(t.indexOf(`Im Durchschnitt ${wert}`)).toBeGreaterThan(t.indexOf(titel));
+    }
+    expect(t.match(/Im Durchschnitt [\d,]+ €/g)).toHaveLength(soll.length);
+  });
+
+  it.each([
+    ["Benzin", {}, () => mitPreis(kennzahlen(), null)],
+    ["Elektro", ELEKTRISCH, () => mitPreis(elektroKennzahlen(), null, null)],
+    ["Plug-in-Hybrid", HYBRID, () => mitPreis(hybridKennzahlen(), null, null)],
+  ])("test_p11_%s ohne Werte: kein Satz", async (_n, fz, k) => {
+    expect(await seiteMit(fz, k())).not.toMatch(/Im Durchschnitt [\d,]+ €/);
+  });
+
+  it("test_p11_englisch: Wert mit Dezimalpunkt und ohne deutschen Wortlaut", async () => {
+    const t = await seiteMit(HYBRID, mitPreis(hybridKennzahlen(), 174.2, 31.2), { language: "en" });
+    expect(t).toMatch(/1\.742 ?€\/L/);
+    expect(t).toMatch(/0\.312 ?€\/kWh/);
+    expect(t).not.toContain("Im Durchschnitt");
   });
 });
