@@ -369,3 +369,70 @@ def test_p7_km_verlauf_mit_ladungen():
 def test_p14_warnung_ab_ohne_begonnenen_besitz(besitze, tage, warnung_ab):
     """100 km je Tag; gewarnt wird über 1.500 km und über dem Fünffachen."""
     assert kz.warnung_ab(daten(besitze), d("2030-03-31"), 10_000, tage) == warnung_ab
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+ENDE = {"ende": "2030-03-20", "ende_geplant": False}
+
+
+def _tankungen_vor_ende():
+    return [
+        tankung("2030-01-15", 10_500, 30_000, 5_000),
+        tankung("2030-02-10", 11_000, 30_000, 5_000),
+    ]
+
+
+@pytest.mark.parametrize("art", ["kauf", "leasing_miete", "dienstwagen"])
+def test_p16_km_ende_zaehlt_als_messpunkt_am_endtag(art):
+    tk = _tankungen_vor_ende()
+    angaben = ENDE | {"art": art}
+    if art == "kauf":
+        angaben["kaufpreis_cent"] = 2_000_000
+    ohne = _k(tk, **angaben)
+    k = _k(tk, km_ende=11_800, **angaben)
+    assert ohne.km.km_aktuell == 11_000
+    assert k.km.km_aktuell == 11_800
+    assert k.km.gefahren == 1_800
+    assert k.km.fahrleistung_tag == Decimal("22.784810")  # 1.800 / 79
+    assert "km_nicht_monoton" not in codes(k.hinweise)
+    gleich = _k(tk, km_ende=11_000, **angaben)
+    assert (gleich.km.km_aktuell, gleich.km.gefahren) == (11_000, 1_000)
+    assert "km_nicht_monoton" not in codes(gleich.hinweise)
+
+
+@pytest.mark.parametrize(
+    ("heute", "ende_geplant", "erwartet"),
+    [
+        ("2030-03-31", True, 11_000),  # geplantes Ende zählt nicht
+        ("2030-03-01", False, 11_000),  # Stichtag vor dem Ende
+        ("2030-03-20", False, 11_800),  # Stichtag am Endtag
+    ],
+)
+def test_p16_km_ende_erst_ab_tatsaechlichem_ende(heute, ende_geplant, erwartet):
+    k = _k(
+        _tankungen_vor_ende(),
+        heute=heute,
+        ende="2030-03-20",
+        ende_geplant=ende_geplant,
+        km_ende=11_800,
+    )
+    assert k.km.km_aktuell == erwartet
+
+
+def test_p16_km_ende_nach_den_belegen_des_endtags():
+    am_endtag = [posten("2030-03-20", "wartung", 1_000, km=11_700)]
+    k = _k(_tankungen_vor_ende(), am_endtag, km_ende=11_800, **ENDE)
+    assert k.km.km_aktuell == 11_800
+    assert "km_nicht_monoton" not in codes(k.hinweise)
+
+
+def test_p16_beleg_nach_dem_ende_ohne_hinweis():
+    nachher = [posten("2030-03-25", "wartung", 1_000, km=12_000)]
+    k = _k(_tankungen_vor_ende(), nachher, km_ende=11_800, **ENDE)
+    assert "km_nicht_monoton" not in codes(k.hinweise)
+
+
+def test_p16_unpassender_wert_nur_hinweis():
+    k = _k(_tankungen_vor_ende(), km_ende=10_800, **ENDE)
+    assert "km_nicht_monoton" in codes(k.hinweise)
+    assert k.km.km_beginn == 10_000

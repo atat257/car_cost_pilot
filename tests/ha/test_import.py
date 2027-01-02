@@ -411,7 +411,7 @@ KOPF_FALSCH = {
     "version": {"version": 2},
     "version_als_text": {"version": "1"},
     "schema_version_aelter": {"schema_version": 1},
-    "schema_version_neuer": {"schema_version": 8},
+    "schema_version_neuer": {"schema_version": 9},
     "schema_version_drei": {"schema_version": 3},
     "tabellen_als_liste": {"tabellen": []},
 }
@@ -1533,3 +1533,38 @@ async def test_p1_p2_import_eines_exports_vor_tuning(umgebung, hass_client):
     for tabelle in bericht["tabellen"]:
         stand = zaehler(bericht, tabelle)
         assert {k for k, n in stand.items() if n} <= {"unveraendert"}, (tabelle, stand)
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+async def test_p16_export_und_import_mit_und_ohne_km_ende(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    ende = {"ende": "2025-06-30", "ende_geplant": False, "km_ende": 23_457}
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz} | ende)
+
+    def stand(v):
+        return v.execute(
+            "SELECT km_ende FROM besitz WHERE fahrzeug_id = ?", (fz,)
+        ).fetchone()[0]
+
+    neu = await _export(umgebung, client)
+    assert 23_457 in [z.get("km_ende") for z in neu["tabellen"]["besitz"]]
+
+    await _neue_datenbank(umgebung)
+    antwort = await vorschau(client, neu)
+    assert antwort["pruefbericht"]["gueltig"], antwort["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+    assert await umgebung.db(stand) == 23_457
+
+    # ältere Dateien kennen das Feld nicht: kein Konflikt, der Wert bleibt
+    for version in (6, 7):
+        alt = json.loads(json.dumps(neu)) | {"schema_version": version}
+        for zeile in alt["tabellen"]["besitz"]:
+            del zeile["km_ende"]
+        antwort = await vorschau(client, alt)
+        bericht = antwort["pruefbericht"]
+        assert bericht["gueltig"], bericht["meldungen"]
+        staende = zaehler(bericht, "besitz")
+        assert {k for k, n in staende.items() if n} == {"unveraendert"}, staende
+        await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+        assert await umgebung.db(stand) == 23_457

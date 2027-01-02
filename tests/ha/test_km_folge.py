@@ -415,3 +415,89 @@ async def test_p14_warnung_ab_an_beiden_grenzen(umgebung):
     )
     await pruefe("Vorbesitzer", alt, "2024-12-11", 6501)
     a.melden()
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+ENDTAG = "2025-06-30"
+MIT_ENDE = BESITZ | {"ende": ENDTAG, "ende_geplant": False}
+
+
+async def _besessen(umgebung, *staende: tuple[str, int]) -> tuple[str, str]:
+    fz = await _wagen(umgebung, *staende)
+    besitz_id = await umgebung.db(
+        lambda v: v.execute(
+            "SELECT id FROM besitz WHERE fahrzeug_id = ?", (fz,)
+        ).fetchone()[0]
+    )
+    return fz, besitz_id
+
+
+async def _gespeichert(umgebung, besitz_id):
+    return await umgebung.db(
+        lambda v: v.execute(
+            "SELECT km_ende FROM besitz WHERE id = ?", (besitz_id,)
+        ).fetchone()[0]
+    )
+
+
+async def test_p16_besitz_speichern_prueft_km_ende(umgebung):
+    a = Abweichungen()
+    fz, besitz_id = await _besessen(
+        umgebung, ("2025-03-01", 12_000), (ENDTAG, 14_000), ("2025-08-01", 15_000)
+    )
+
+    async def speichern(km):
+        return await umgebung.ws(
+            "admin",
+            "besitz_speichern",
+            eintrag_id=besitz_id,
+            werte=MIT_ENDE | {"fahrzeug_id": fz, "km_ende": km},
+        )
+
+    # unter dem Beginn, unter dem Stand bis zum Endtag, negativ
+    for km in (9_999, 11_999, 13_999, -1):
+        vorher = await umgebung.dump()
+        antwort = await speichern(km)
+        a.pruefe(f"{km} abgelehnt", "admin", True, ergebnis(antwort) in ABGELEHNT)
+        if not antwort["success"]:
+            meldung = antwort["error"]["message"]
+            a.pruefe(f"{km} am Feld", "admin", True, "km_ende" in meldung)
+        a.pruefe(f"{km} unverändert", "admin", True, await umgebung.dump() == vorher)
+    # gleich, höher (der spätere Beleg darf darüber liegen), leer
+    for km in (14_000, 16_000, 14_500, None):
+        antwort = await speichern(km)
+        a.pruefe(f"{km} angenommen", "admin", "ok", ergebnis(antwort))
+        if antwort["success"]:
+            stand = await _gespeichert(umgebung, besitz_id)
+            a.pruefe(f"{km} gespeichert", "admin", km, stand)
+    a.melden()
+
+
+async def test_p16_km_ende_begrenzt_belege_bis_zum_ende(umgebung):
+    a = Abweichungen()
+    fz, besitz_id = await _besessen(umgebung, ("2025-03-01", 12_000))
+    await umgebung.ok(
+        "besitz_speichern",
+        eintrag_id=besitz_id,
+        werte=MIT_ENDE | {"fahrzeug_id": fz, "km_ende": 14_500},
+    )
+    rahmen = await umgebung.ok(
+        "km_rahmen", fahrzeug_id=fz, zeit="2025-05-01T12:00:00+02:00"
+    )
+    a.pruefe("Rahmen oben", "admin", 14_500, (rahmen["oben"] or {}).get("km"))
+    for tag in ("2025-05-01", ENDTAG):
+        daten = _neu("tankung_speichern", fz, tag, 14_501)
+        await _abgelehnt(umgebung, a, f"{tag} 14501", "tankung_speichern", **daten)
+    for tag, km in ((ENDTAG, 14_500), ("2025-08-01", 16_000)):
+        daten = _neu("tankung_speichern", fz, tag, km)
+        await _angenommen(umgebung, a, f"{tag} {km}", "tankung_speichern", **daten)
+
+    geplant, geplant_id = await _besessen(umgebung, ("2025-03-01", 12_000))
+    await umgebung.ok(
+        "besitz_speichern",
+        eintrag_id=geplant_id,
+        werte=MIT_ENDE | {"fahrzeug_id": geplant, "ende_geplant": True},
+    )
+    daten = _neu("tankung_speichern", geplant, "2025-05-01", 30_000)
+    await _angenommen(umgebung, a, "geplantes Ende", "tankung_speichern", **daten)
+    a.melden()

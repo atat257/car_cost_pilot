@@ -24,6 +24,7 @@ from .test_migration_fuellstand import EINSTELLUNGEN, FAHRZEUG_A, altbestand_anl
 
 SCHEMA_V6 = Path(__file__).parent / "schema_ap12a_v6.sql"
 BIS_V6 = [s for s in SCHRITTE if s.version <= 6]
+BIS_V7 = [s for s in SCHRITTE if s.version <= 7]
 TUNING = {"schluessel": "tuning", "name": None, "aktiv": True}
 REGEL_ID = "50000000-0000-4000-8000-000000000001"
 POSTEN_ID = "60000000-0000-4000-8000-000000000001"
@@ -132,7 +133,7 @@ def test_p1_p2_bestand_bleibt_und_ruecksetzen_ist_wiederholbar(tmp_path):
     spalten_vorher = {t: _spalten(pfad, t) for t in _tabellen(pfad)}
     protokoll_vorher = roh(pfad, "SELECT * FROM protokoll")
 
-    assert migrieren(pfad, uhr=FesteUhr()) == 7
+    assert migrieren(pfad, schritte=BIS_V7, uhr=FesteUhr()) == 7
     assert user_version(pfad) == 7
     assert _inhalt(pfad) == vorher
     assert set(protokoll_vorher) <= set(roh(pfad, "SELECT * FROM protokoll"))
@@ -150,7 +151,7 @@ def test_p1_p2_bestand_bleibt_und_ruecksetzen_ist_wiederholbar(tmp_path):
     assert zuruecksetzen(pfad, FesteUhr()) == 6
     assert _inhalt(pfad) == vorher
     migration_freigeben(pfad, FesteUhr())
-    assert migrieren(pfad, uhr=FesteUhr()) == 7
+    assert migrieren(pfad, schritte=BIS_V7, uhr=FesteUhr()) == 7
     assert _inhalt(pfad) == vorher
     _pruefungen(pfad)
 
@@ -162,22 +163,22 @@ def test_p1_liste_mit_eigenen_namen_und_ausgeblendeten_bleibt(tmp_path):
     pfad = tmp_path / "alt.db"
     einstellungen = {**EINSTELLUNGEN, "auswahl_kategorien": alt}
     _bestand(pfad, einstellungen)
-    migrieren(pfad, uhr=FesteUhr())
+    migrieren(pfad, schritte=BIS_V7, uhr=FesteUhr())
     assert json.loads(_einstellungen(pfad)["auswahl_kategorien"]) == [*alt, TUNING]
 
 
 def test_p1_ohne_gespeicherte_liste_wird_keine_angelegt(tmp_path):
     pfad = tmp_path / "alt.db"
     _bestand(pfad, {"papierkorb_tage": 30})
-    assert migrieren(pfad, uhr=FesteUhr()) == 7
+    assert migrieren(pfad, schritte=BIS_V7, uhr=FesteUhr()) == 7
     assert "auswahl_kategorien" not in _einstellungen(pfad)
 
 
 def test_p1_leere_datenbank_und_frisch_gleich_migriert(tmp_path):
     alt, frisch = tmp_path / "alt.db", tmp_path / "frisch.db"
     _schema_laden(alt, SCHEMA_V6)
-    assert migrieren(alt, uhr=FesteUhr()) == 7
-    assert migrieren(frisch, uhr=FesteUhr()) == 7
+    assert migrieren(alt, schritte=BIS_V7, uhr=FesteUhr()) == 7
+    assert migrieren(frisch, schritte=BIS_V7, uhr=FesteUhr()) == 7
     assert _tabellen(alt) == _tabellen(frisch)
     for tabelle in _tabellen(frisch):
         assert _spalten(alt, tabelle) == _spalten(frisch, tabelle), tabelle
@@ -195,7 +196,7 @@ def test_p1_leere_datenbank_und_frisch_gleich_migriert(tmp_path):
 def test_p1_pruefregel_nimmt_tuning_und_lehnt_unbekanntes_ab(tmp_path):
     pfad = tmp_path / "alt.db"
     _bestand(pfad)
-    migrieren(pfad, uhr=FesteUhr())
+    migrieren(pfad, schritte=BIS_V7, uhr=FesteUhr())
     _posten_kopie(pfad, "60000000-0000-4000-8000-000000000005", kategorie="tuning")
     _ausfuehren(pfad, "UPDATE regel SET kategorie = 'tuning' WHERE id = ?", REGEL_ID)
     for sql, kennung in (

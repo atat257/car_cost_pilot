@@ -105,6 +105,7 @@ async def test_schreibbefehl_ap07c_auf_migriertem_bestand(altbestand, befehl):
             "darstellung": "dunkel",
             "jahre_zusammenfassen": "aus",
             "start_mobil": "tanken",
+            "checkheft_sortierung": "alt_neu",
         }
     elif befehl == "fahrzeugbild_speichern":
         bild = await altbestand.ok("fahrzeugbild", fahrzeug_id=a)

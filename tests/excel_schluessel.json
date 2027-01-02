@@ -6,7 +6,7 @@
   "gefahren", "gesamt", "gesamt_ohne", "gezahlt", "hersteller", "hinweis", "ja", "jahr", "je_100km", "je_jahr",
   "je_monat", "kat_behoerde", "kat_dienstwagen", "kat_einnahme", "kat_einnahme_energie", "kat_laden",
   "kat_leasing_miete", "kat_pflege", "kat_sonstiges", "kat_tanken", "kat_versicherung", "kat_wartung", "kat_tuning",
-  "kategorie", "kaufpreis", "kennzeichen", "km", "km_beginn", "kommentar", "kraftstoff_benzin", "kraftstoff_cng",
+  "kategorie", "kaufpreis", "kennzeichen", "km", "km_beginn", "km_ende","kommentar", "kraftstoff_benzin", "kraftstoff_cng",
   "kraftstoff_diesel", "kraftstoff_lpg", "kraftstoff_strom", "kraftstoffart", "kurs", "ladeart", "ladeart_ac",
   "ladeart_dc", "land", "leistung_bis", "leistung_von", "material", "menge", "modell", "noch_nicht", "nummer", "original",
   "position", "preis", "quelle_dat_schwacke", "quelle_haendlerangebot", "quelle_schaetzung", "rate", "soc_nach",

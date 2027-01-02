@@ -593,3 +593,21 @@ async def test_p1_bericht_mit_und_ohne_tuning(demo, hass_client):
     assert _enthaelt(_zeilen(mappe.worksheets[0])[nr + 1], 123.45)
     kopf = next(z for z in jahre if "kat_wartung" in z)
     assert kopf[kopf.index("kat_wartung") + 1] == "kat_tuning"
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+async def test_p16_km_ende_im_bericht(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    ende = {"ende": "2025-06-30", "ende_geplant": False, "km_ende": 23_457}
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz} | ende)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    # Wert neben oder unter seiner Beschriftung
+    treffer = [
+        (zelle.offset(0, 1).value, zelle.offset(1, 0).value)
+        for blatt in mappe
+        for zeile in _zeilen(blatt)
+        for zelle in zeile
+        if zelle.value == "km_ende"
+    ]
+    assert any(23_457 in paar for paar in treffer), treffer
