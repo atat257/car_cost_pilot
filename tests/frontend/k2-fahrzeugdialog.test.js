@@ -620,6 +620,26 @@ describe("Kilometerstand am Ende des Besitzes", () => {
     expect(fehlertext(feld(r.el, VERKAUF)) || "").toBe("");
   });
 
+  it("test_p16_beim Inaktivsetzen steht die Ablehnung des Servers am Kilometerfeld und nennt den Stand", async () => {
+    const r = await starte(
+      { art: "kauf", km_beginn: 100 },
+      {
+        antworten: {
+          besitz_speichern: wirfFehler("ungueltige_daten", "km_ende"),
+          km_rahmen: { unten: { km: 64500, datum: "2026-05-20", art: "tankung" }, oben: null },
+        },
+      },
+    );
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "64000");
+    await druecke(r.el, "Inaktiv setzen");
+    const meldung = fehlertext(feld(r.el, VERKAUF));
+    expect(meldung).toContain("64.500 km");
+    expect(meldung).toContain("20.05.2026");
+    expect(meldung).toContain("Tankung");
+    expect(aufrufeVon(r.aufrufe, "fahrzeug_speichern")).toHaveLength(0);
+  });
+
   it("test_p16_Ablehnung des Servers steht am Feld und nennt den Stand", async () => {
     const r = await starte(BEENDET, {
       antworten: {

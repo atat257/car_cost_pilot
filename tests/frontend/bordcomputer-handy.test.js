@@ -15,9 +15,13 @@ afterEach(() => {
 });
 
 describe("Tanken am Handy", () => {
-  it("test_p13_AB01: kein leerer Platzhalter vor „Datum“ und „Uhrzeit“", async () => {
-    const { el } = await rahmen({ route: adr("tanken"), fahrzeuge: [benziner(1)], narrow: true });
+  it.each([
+    ["Benzin", {}],
+    ["Diesel mit AdBlue-Schalter", { kraftstoffart: "diesel" }],
+  ])("test_p13_AB01 (%s): kein leerer Platzhalter vor „Datum“ und „Uhrzeit“", async (_n, angaben) => {
+    const { el } = await rahmen({ route: adr("tanken"), fahrzeuge: [benziner(1, angaben)], narrow: true });
     await ruhe(8);
+    expect(Boolean(schalter(el, "AdBlue"))).toBe(angaben.kraftstoffart === "diesel");
     for (const voll of [true, false]) {
       const schalt = schalter(el, "Vollgetankt");
       const an = schalt.checked ?? schalt.getAttribute("aria-checked") === "true";
