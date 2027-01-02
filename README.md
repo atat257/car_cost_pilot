@@ -15,7 +15,7 @@ Fuel is only the beginning. Insurance, tax, servicing, tyres, lease instalments 
 
 ## Status
 
-**Version 1.0.0 is here**, and it is ready for everyday use with combustion, hybrid and electric vehicles, whether bought or leased.
+**Version 1.1.0 is here**, and it is ready for everyday use with combustion, hybrid and electric vehicles, whether bought or leased. See the [changelog](CHANGELOG.md) for what is new.
 
 **Next on the road:**
 
