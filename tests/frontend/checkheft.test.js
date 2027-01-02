@@ -1,6 +1,6 @@
 // Checkheft: Ansicht und Druckansicht. Alle Daten sind erfunden.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RECHTE, aufraeumen, aufrufeVon, navLinks, ruhe, setzeRoute, suche, text } from "./hilfen.js";
+import { RECHTE, aufraeumen, aufrufeVon, navLinks, ruhe, setzeRoute, suche, text, wirfFehler } from "./hilfen.js";
 import { benziner, knopf, schalter, setze, umschalten } from "./hilfen-erfassung.js";
 import { adr, rahmen, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -56,13 +56,16 @@ const antwort = (rechte, liste = EINTRAEGE) => () => ({
     : liste.map(({ betrag_cent, positionen, ...e }) => ({ ...e, positionen: positionen.map(({ betrag_cent: b, ...p }) => p) })),
 });
 
-async function oeffnen({ rechte = RECHTE.admin, eintraege, fahrzeuge, id = "f1", narrow = false, language } = {}) {
+async function oeffnen({ rechte = RECHTE.admin, eintraege, fahrzeuge, id = "f1", narrow = false, language, einstellungen } = {}) {
   return rahmen({
     route: adr(`checkheft/${id}`),
     rechte,
     narrow,
     fahrzeuge: fahrzeuge ?? [benziner(1), benziner(2)],
-    antworten: { checkheft: antwort(rechte, eintraege) },
+    antworten: {
+      checkheft: antwort(rechte, eintraege),
+      ...(einstellungen === undefined ? {} : { eigene_einstellungen: einstellungen }),
+    },
     hass: language ? { language } : {},
   });
 }
@@ -268,5 +271,163 @@ describe("Checkheft, Druckansicht", () => {
     expect(drucke).toHaveLength(2);
     zweiter.contentWindow.dispatchEvent(new zweiter.contentWindow.Event("afterprint"));
     expect(document.querySelectorAll("iframe")).toHaveLength(0);
+  });
+});
+
+const schilder = (el, wert) => suche(el, "*").filter((e) => e.childElementCount === 0 && e.textContent.trim() === wert);
+
+describe("Checkheft, Materialien als Schilder", () => {
+  const LISTE = [
+    eintrag("e1", "2022-01-10", {
+      material: "Mahle OC 47, 10W-40, mahle oc 47",
+      positionen: [{ bezeichnung: "Dichtsatz", material: "4,5 L,<b>Ring</b>", betrag_cent: 1000 }],
+    }),
+  ];
+
+  it.each([
+    ["admin", false],
+    ["erfassen", true],
+  ])("test_p19_jedes Material steht als eigenes Schild (%s, schmal: %s)", async (profil, narrow) => {
+    const { el } = await oeffnen({ rechte: RECHTE[profil], narrow, eintraege: LISTE });
+    for (const teil of ["Mahle OC 47", "10W-40", "4,5 L", "<b>Ring</b>"]) expect(schilder(el, teil), teil).toHaveLength(1);
+    expect(schilder(el, "mahle oc 47")).toHaveLength(0);
+    expect(suche(el, "b").filter((b) => b.textContent === "Ring")).toHaveLength(0);
+  });
+
+  it("test_p19_im Druck bleibt das Material Text", async () => {
+    const { el } = await oeffnen({ eintraege: LISTE });
+    const r = await drucke1(el);
+    expect(seitentext(r)).toContain("Mahle OC 47, 10W-40, mahle oc 47");
+    expect(seitentext(r)).toContain("4,5 L,<b>Ring</b>");
+    expect([...r.contentDocument.querySelectorAll("b")].map((b) => b.textContent)).not.toContain("Ring");
+  });
+});
+
+const ALT = ["e1", "e2", "e3", "e4"];
+const NEU = ["e4", "e3", "e2", "e1"];
+const gespeichert = (wert) => ({ darstellung: "auto", checkheft_sortierung: wert });
+
+describe("Checkheft, Sortierung", () => {
+  it.each([
+    ["ohne den Schlüssel", { darstellung: "auto" }, ALT],
+    ["Abruf schlägt fehl", wirfFehler("unbekannt", "x"), ALT],
+    ["alt_neu", gespeichert("alt_neu"), ALT],
+    ["neu_alt", gespeichert("neu_alt"), NEU],
+  ])("test_p20_%s: Reihenfolge am PC, am Handy und im Druck", async (_, einstellungen, erwartet) => {
+    for (const narrow of [false, true]) {
+      const { el } = await oeffnen({ narrow, einstellungen });
+      expect(reihenfolge(text(el)), `schmal: ${narrow}`).toEqual(erwartet);
+      // Gedruckt wird nur in der PC-Darstellung.
+      if (!narrow) {
+        const r = await drucke1(el);
+        expect(reihenfolge(listentext(r)), "Druck").toEqual(erwartet);
+        r.remove();
+      }
+      aufraeumen();
+    }
+  });
+
+  it.each([
+    ["alt_neu", ["Lauf A", "Lauf B", "Lauf C"]],
+    ["neu_alt", ["Lauf C", "Lauf B", "Lauf A"]],
+  ])("test_p20_%s: Einträge vom gleichen Tag folgen dem Kilometerstand", async (wert, erwartet) => {
+    const liste = [
+      eintrag("a", "2022-03-01", { km: 100, bezeichnung: "Lauf A" }),
+      eintrag("b", "2022-03-01", { km: 200, bezeichnung: "Lauf B" }),
+      eintrag("c", "2023-03-01", { km: 300, bezeichnung: "Lauf C" }),
+    ];
+    const folge = (t) => [...t.matchAll(/Lauf [ABC]/g)].map((m) => m[0]);
+    const { el } = await oeffnen({ eintraege: liste, einstellungen: gespeichert(wert) });
+    expect(folge(text(el))).toEqual(erwartet);
+    const r = await drucke1(el);
+    expect(folge(listentext(r))).toEqual(erwartet);
+  });
+
+  it.each([
+    ["ohne Filter", "", NEU, "463,00", 1],
+    ["mit Zeitraum", "2021-01-01", ["e4", "e3"], "200,00", 0],
+  ])("test_p20_neueste zuerst %s: Summe und Kennzeichen bleiben", async (_, von, erwartet, summe, vorbesitzer) => {
+    const { el } = await oeffnen({ einstellungen: gespeichert("neu_alt") });
+    umschalten(schalter(el, "Kosten zeigen"));
+    if (von) setze(el, "Von", von);
+    await ruhe(4);
+    const muster = new RegExp(`Summe seit Übernahme\\s*${summe}\\s*€`);
+    expect(reihenfolge(text(el))).toEqual(erwartet);
+    expect(text(el)).toMatch(muster);
+    expect(zaehle(text(el), "Vorbesitzer")).toBe(vorbesitzer);
+    if (vorbesitzer) expect(text(el)).toMatch(/10\.03\.2019\s*Vorbesitzer/);
+    const r = await drucke1(el);
+    expect(reihenfolge(listentext(r))).toEqual(erwartet);
+    expect(seitentext(r)).toMatch(muster);
+    expect(zaehle(seitentext(r), "Vorbesitzer")).toBe(vorbesitzer);
+  });
+});
+
+describe("Darstellung: Karte Checkheft", () => {
+  const auswahl = (el) =>
+    suche(el, "select").find((s) => [...s.options].some((o) => /Älteste zuerst|Oldest first/i.test(o.textContent)));
+  const optionsTexte = (s) => [...s.options].map((o) => o.textContent.trim());
+
+  async function darstellung({ wert, speichern, language } = {}) {
+    let stand = wert;
+    const r = await rahmen({
+      route: adr("verwaltung/darstellung"),
+      rechte: RECHTE.admin,
+      fahrzeuge: [benziner(1)],
+      antworten: {
+        checkheft: antwort(RECHTE.admin),
+        eigene_einstellungen: () => (stand === undefined ? { darstellung: "auto" } : gespeichert(stand)),
+        eigene_einstellung_speichern:
+          speichern ??
+          ((n) => {
+            if (n.schluessel === "checkheft_sortierung") stand = n.wert;
+            return {};
+          }),
+      },
+      hass: language ? { language } : {},
+    });
+    await ruhe(8);
+    return r;
+  }
+  async function waehleText(el, beschriftung) {
+    const s = auswahl(el);
+    s.value = [...s.options].find((o) => o.textContent.trim() === beschriftung).value;
+    s.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    s.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    await ruhe(8);
+  }
+  const gewaehlt = (el) => auswahl(el).selectedOptions[0].textContent.trim();
+
+  it.each([
+    [undefined, "Älteste zuerst"],
+    ["neu_alt", "Neueste zuerst"],
+  ])("test_p20_die Karte zeigt den gespeicherten Wert %s", async (wert, erwartet) => {
+    const { el } = await darstellung({ wert });
+    expect(suche(el, "h2, h3").map((h) => h.textContent.trim())).toContain("Checkheft");
+    expect(optionsTexte(auswahl(el))).toEqual(["Älteste zuerst", "Neueste zuerst"]);
+    expect(gewaehlt(el)).toBe(erwartet);
+  });
+
+  it("test_p20_die Wahl wird sofort gespeichert und wirkt im Checkheft", async () => {
+    const { el, aufrufe } = await darstellung();
+    await waehleText(el, "Neueste zuerst");
+    expect(aufrufeVon(aufrufe, "eigene_einstellung_speichern").map(({ schluessel, wert }) => [schluessel, wert])).toEqual([
+      ["checkheft_sortierung", "neu_alt"],
+    ]);
+    setzeRoute(el, "/checkheft/f1");
+    await ruhe(12);
+    expect(reihenfolge(text(el))).toEqual(NEU);
+  });
+
+  it("test_p20_scheitert das Speichern, steht wieder der alte Wert da", async () => {
+    const { el, aufrufe } = await darstellung({ wert: "alt_neu", speichern: wirfFehler("unbekannt", "x") });
+    await waehleText(el, "Neueste zuerst");
+    expect(aufrufeVon(aufrufe, "eigene_einstellung_speichern")).toHaveLength(1);
+    expect(gewaehlt(el)).toBe("Älteste zuerst");
+  });
+
+  it("test_p20_die Auswahl ist auf Englisch beschriftet", async () => {
+    const { el } = await darstellung({ language: "en" });
+    expect(optionsTexte(auswahl(el))).toEqual(["Oldest first", "Newest first"]);
   });
 });
