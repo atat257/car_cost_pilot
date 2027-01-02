@@ -19,6 +19,7 @@ from ..kern.daten.test_migration_ap07c import EINSTELLUNGEN_K1, SCHEMA_K1, SCHEM
 from ..kern.daten.test_migration_ap07c_k2 import SCHEMA_V4
 from ..kern.daten.test_migration_ap07d import SCHEMA_V5
 from ..kern.daten.test_migration_fuellstand import FAHRZEUG_A, altbestand_anlegen
+from ..kern.daten.test_migration_tuning import SCHEMA_V6
 from .hilfen_ha import db_pfad, gesamter_logtext, roh, zeilen_der_integration
 from .hilfen_ws import Abweichungen, Umgebung, ergebnis, umgebung_fixture  # noqa: F401
 
@@ -46,15 +47,18 @@ def test_auswahl_der_lesenden_befehle():
     } <= set(LESEND)
 
 
-@pytest.fixture(params=["ap07a", "k1", "v3", "v4", "v5"])
+@pytest.fixture(params=["ap07a", "k1", "v3", "v4", "v5", "v6"])
 async def altbestand(request, hass, hass_ws_client):
     """Datenbank im Stand AP7a, AP7b-K1 (Version 2) und AP7c-Schritt 3 (Version 3)."""
     if request.param == "ap07a":
         anlegen = partial(altbestand_anlegen, db_pfad(hass))
     else:
-        schema = {"k1": SCHEMA_K1, "v4": SCHEMA_V4, "v5": SCHEMA_V5}.get(
-            request.param, SCHEMA_V3
-        )
+        schema = {
+            "k1": SCHEMA_K1,
+            "v4": SCHEMA_V4,
+            "v5": SCHEMA_V5,
+            "v6": SCHEMA_V6,
+        }.get(request.param, SCHEMA_V3)
         anlegen = partial(
             altbestand_anlegen, db_pfad(hass), EINSTELLUNGEN_K1, schema=schema
         )
@@ -100,6 +104,8 @@ async def test_schreibbefehl_ap07c_auf_migriertem_bestand(altbestand, befehl):
         assert await altbestand.ok("eigene_einstellungen") == {
             "darstellung": "dunkel",
             "jahre_zusammenfassen": "aus",
+            "start_mobil": "tanken",
+            "checkheft_sortierung": "alt_neu",
         }
     elif befehl == "fahrzeugbild_speichern":
         bild = await altbestand.ok("fahrzeugbild", fahrzeug_id=a)

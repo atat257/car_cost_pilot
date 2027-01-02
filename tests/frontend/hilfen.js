@@ -41,11 +41,12 @@ export function besitz(extra = {}) {
   };
 }
 
-/** Die neun Kategorien in der Reihenfolge der Vorgabe (A2). */
+/** Die zehn Kategorien in der Reihenfolge der Vorgabe. */
 export const KATEGORIEN_REIHE = [
   "versicherung",
   "behoerde",
   "wartung",
+  "tuning",
   "pflege",
   "leasing_miete",
   "dienstwagen",
@@ -54,16 +55,17 @@ export const KATEGORIEN_REIHE = [
   "einnahme_energie",
 ];
 
-/** Unterarten in der echten Form (A2): alle neun Kategorien kommen immer vor, auch leer. */
+/** Unterarten in der echten Form (A2): alle Kategorien kommen immer vor, auch leer. */
 export const unterartenVoll = (extra = {}) => ({ ...Object.fromEntries(KATEGORIEN_REIHE.map((k) => [k, []])), ...extra });
 
-/** Auswahl fürs Checkheft im Standard (AP9 A6): sieben wählbare Kategorien, ohne Einnahmen. */
+/** Auswahl fürs Checkheft im Standard: acht wählbare Kategorien, ohne Einnahmen. */
 export const CHECKHEFT_STANDARD = {
   ...Object.fromEntries(
     ["versicherung", "leasing_miete", "pflege", "sonstiges", "dienstwagen"].map((k) => [k, { an: false, ausnahmen: [] }]),
   ),
   behoerde: { an: false, ausnahmen: ["Hauptuntersuchung"] },
   wartung: { an: true, ausnahmen: ["AdBlue"] },
+  tuning: { an: true, ausnahmen: [] },
 };
 
 /** Antwort von `auswahllisten` in der echten Form (A2), alle Listen leer, alle Kategorien aktiv. */

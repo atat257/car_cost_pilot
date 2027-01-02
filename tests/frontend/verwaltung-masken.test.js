@@ -1222,7 +1222,7 @@ describe("Besitzmaske: Prüfungen und Befehle", () => {
 
   it("test_p28 ein bestehender Besitz wird vorbelegt; beim Artwechsel entfällt der Kaufpreis", async () => {
     const { el, aufrufe } = await dialog(ALT);
-    expect(feld(el, "Kaufpreis").value).toBe("20000,50");
+    expect(feld(el, "Kaufpreis").value).toBe("20.000,50");
     expect(feld(el, "Zinssatz").value).toBe("3,5");
     await nimm(el, "Art", "Dienstwagen");
     await nimm(el, "Bezugsweg", "freier Anbieter");
@@ -1654,5 +1654,46 @@ describe("Verwaltung: Baustein mehrfach laden", () => {
     vi.resetModules();
     await expect(import(datei)).resolves.toBeDefined();
     expect(customElements.get("ccp-verwaltung-fahrzeuge")).toBe(erste);
+  });
+});
+
+describe("Regeln: Tabellen je Fahrzeug", () => {
+  const LANG = "Sehr lange Bezeichnung einer erfundenen Versicherung mit Zusatzschutz und Beitragsnachlass";
+  const liste = [
+    { ...REGEL, bezeichnung: "A" },
+    { ...REGEL, id: "r2", fahrzeug_id: "f2", bezeichnung: LANG },
+  ];
+  const oeffnen = (narrow) =>
+    verwaltung("regeln", {
+      narrow,
+      fahrzeuge: [benziner(1), benziner(2)],
+      antworten: { regeln: { eintraege: liste } },
+    });
+  const stile = (knoten) => {
+    const wurzel = knoten.getRootNode();
+    const blaetter = [...(wurzel.adoptedStyleSheets ?? [])].flatMap((b) => [...b.cssRules].map((r) => r.cssText));
+    return [...blaetter, ...[...wurzel.querySelectorAll("style")].map((s) => s.textContent)].join("\n");
+  };
+
+  it("test_p18_alle Tabellen haben dieselben festen Spaltenbreiten", async () => {
+    const { el } = await oeffnen(false);
+    const tabellen = suche(el, "table");
+    expect(tabellen).toHaveLength(2);
+    const breiten = tabellen.map((t) =>
+      [...t.querySelectorAll(":scope > colgroup > col")].map((c) => c.style.width || c.getAttribute("width") || ""),
+    );
+    const spalten = tabellen[0].querySelectorAll("thead th").length;
+    expect(breiten[0]).toHaveLength(spalten);
+    expect(breiten[0].every((b) => b !== "" && b !== "auto"), breiten[0].join(" ")).toBe(true);
+    expect(breiten[1]).toEqual(breiten[0]);
+    for (const t of tabellen) {
+      expect(t.style.tableLayout === "fixed" || /table[^{}]*\{[^}]*table-layout:\s*fixed/.test(stile(t))).toBe(true);
+    }
+  });
+
+  it("test_p18_am Handy bleibt es eine Liste ohne Tabellen", async () => {
+    const { el } = await oeffnen(true);
+    expect(suche(el, "table")).toHaveLength(0);
+    for (const name of ["A", LANG]) expect(text(el)).toContain(name);
   });
 });

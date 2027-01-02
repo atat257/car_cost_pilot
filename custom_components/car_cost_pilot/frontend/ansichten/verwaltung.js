@@ -1,5 +1,6 @@
 // Einstellungen: Darstellung für alle; Standardwerte, Auswahllisten, Aufbewahrung und Version nur für Admins.
 import { css, html, live, nothing } from "../vendor/lit/lit-all.min.js";
+import { nachText } from "../format.js";
 import { eingabefeld } from "../formular.js";
 import "../bausteine/auswahlfeld.js";
 import { umschaltgruppe } from "../bausteine/wahl.js";
@@ -40,15 +41,8 @@ function ganzeZahl(text, von, bis) {
 }
 
 const NAME_EINZEILIG = 24;
-/** Am Handy bleibt neben Griff, Kästchen und Symbolen weniger Platz. */
+/** Am Handy bleibt neben Kästchen und Symbolen weniger Platz. */
 const NAME_EINZEILIG_SCHMAL = 10;
-
-/** Kopie von `werte`, in der der Eintrag von `von` an der Stelle `nach` steht. */
-const verschoben = (werte, von, nach) => {
-  const neu = [...werte];
-  neu.splice(nach, 0, ...neu.splice(von, 1));
-  return neu;
-};
 
 export class Verwaltung extends AnsichtBasis {
   static properties = {
@@ -65,8 +59,6 @@ export class Verwaltung extends AnsichtBasis {
     _abschnitt: { state: true },
     _kat: { state: true },
     _gesperrt: { state: true },
-    _zug: { state: true },
-    _ansage: { state: true },
     _meldung: { state: true },
     _neu: { state: true },
     _neuFehler: { state: true },
@@ -74,6 +66,8 @@ export class Verwaltung extends AnsichtBasis {
     _monate: { state: true },
     _gespeichert: { state: true },
     _aufFehler: { state: true },
+    _start: { state: true },
+    _checkheft: { state: true },
   };
 
   static styles = [
@@ -145,14 +139,6 @@ export class Verwaltung extends AnsichtBasis {
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
-      }
-      .griff {
-        flex: none;
-        cursor: grab;
-        touch-action: none;
-      }
-      .zeile.gezogen {
-        background: var(--ccp-ton);
       }
       .zeile textarea.name {
         field-sizing: content;
@@ -286,12 +272,12 @@ export class Verwaltung extends AnsichtBasis {
     this._abschnitt = "darstellung";
     this._darstellung = "auto";
     this._jahre = false;
+    this._start = "tanken";
+    this._checkheft = "alt_neu";
     this._land = "";
     this._waehrung = "";
     this._kat = null;
     this._gesperrt = false;
-    this._zug = null;
-    this._ansage = "";
     this._meldung = null;
     this._neu = {};
     this._neuFehler = {};
@@ -318,6 +304,8 @@ export class Verwaltung extends AnsichtBasis {
       const { eigene, einst, auswahl } = this._daten;
       this._darstellung = DARSTELLUNGEN.includes(eigene?.darstellung) ? eigene.darstellung : "auto";
       this._jahre = eigene?.jahre_zusammenfassen === "an";
+      this._start = eigene?.start_mobil ?? "tanken";
+      this._checkheft = eigene?.checkheft_sortierung ?? "alt_neu";
       if (!einst) return;
       this._land = einst.standard_land;
       this._waehrung = einst.standard_waehrung;
@@ -384,60 +372,6 @@ export class Verwaltung extends AnsichtBasis {
     else if (wert.length > MAX_NAME) fehler = "fehler_listenwert_lang";
     else if (wert !== ausser && vorhandene.includes(wert)) fehler = "fehler_listenwert_doppelt";
     return { wert, fehler };
-  }
-
-  /** Reihenfolge der Anzeige; während des Ziehens ist die Verschiebung vorweggenommen. */
-  _reihe(werte) {
-    const zug = this._zug;
-    return zug?.basis === werte ? verschoben(werte, zug.von, zug.nach) : werte;
-  }
-
-  /** Speichert die neue Stelle, sagt sie an und hält den Fokus am Griff des Eintrags. */
-  async _ordne(basis, von, nach, name, speichern, liste) {
-    if (this._gesperrt || nach === von || nach < 0 || nach >= basis.length) return;
-    this._ansage = "";
-    await speichern(verschoben(basis, von, nach));
-    if (this._meldung?.fehler) return;
-    this._ansage = this.t.stelle.replace("{name}", name).replace("{n}", nach + 1).replace("{m}", basis.length);
-    await this.updateComplete;
-    liste.querySelectorAll(".griff")[nach]?.focus();
-  }
-
-  _griff(basis, i, name, ordne) {
-    const text = `${this.t.verschieben}: ${name}`;
-    return html`<button
-      type="button"
-      class="symbolknopf griff"
-      aria-label=${text}
-      title=${text}
-      aria-disabled=${String(this._gesperrt)}
-      @keydown=${(e) => {
-        const schritt = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-        if (!schritt) return;
-        e.preventDefault();
-        ordne(i, i + schritt, e.currentTarget.closest("ul"));
-      }}
-      @pointerdown=${(e) => {
-        if (this._gesperrt || e.button > 0) return;
-        e.preventDefault();
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        this._zug = { basis, von: i, nach: i };
-      }}
-      @pointermove=${(e) => {
-        if (!this._zug) return;
-        const zeilen = [...e.currentTarget.closest("ul").children];
-        const nach = zeilen.findIndex((z) => e.clientY < z.getBoundingClientRect().bottom);
-        this._zug = { ...this._zug, nach: nach < 0 ? zeilen.length - 1 : nach };
-      }}
-      @pointerup=${(e) => {
-        const zug = this._zug;
-        this._zug = null;
-        if (zug) ordne(zug.von, zug.nach, e.currentTarget.closest("ul"));
-      }}
-      @pointercancel=${() => (this._zug = null)}
-    >
-      ${symbol("griff")}
-    </button>`;
   }
 
   /** Name als Feld; lange Namen brechen in einem mehrzeiligen Feld um. */
@@ -567,6 +501,74 @@ export class Verwaltung extends AnsichtBasis {
     }
   }
 
+  /** Wirkt sofort wie die Darstellung. */
+  async _waehleStart(wert) {
+    const alt = this._start;
+    this._meldung = null;
+    this._setzeStart(wert);
+    try {
+      await this.api.eigeneEinstellungSpeichern("start_mobil", wert);
+    } catch (fehler) {
+      this._setzeStart(alt);
+      this._fehlerMelden(fehler);
+    }
+  }
+
+  _setzeStart(wert) {
+    this._start = wert;
+    this.dispatchEvent(new CustomEvent("ccp-start", { detail: { wert }, bubbles: true, composed: true }));
+  }
+
+  /** Reihenfolge im Checkheft; wirkt sofort wie die Darstellung. */
+  async _waehleCheckheft(wert) {
+    const alt = this._checkheft;
+    this._meldung = null;
+    this._checkheft = wert;
+    try {
+      await this.api.eigeneEinstellungSpeichern("checkheft_sortierung", wert);
+    } catch (fehler) {
+      this._checkheft = alt;
+      this._fehlerMelden(fehler);
+    }
+  }
+
+  _checkheftKarte() {
+    const t = this.t;
+    return html`<section class="karte">
+      <h3>${t.checkheft}</h3>
+      <label for="checkheft_sortierung">${t.checkheft_sortierung}</label>
+      <div class="eingabe">
+        <select id="checkheft_sortierung" @change=${(ev) => this._waehleCheckheft(ev.target.value)}>
+          ${["alt_neu", "neu_alt"].map((w) => html`<option value=${w} .selected=${w === this._checkheft}>${t[`checkheft_${w}`]}</option>`)}
+        </select>
+      </div>
+    </section>`;
+  }
+
+  /** Startseite am Handy; angeboten wird nur, was der Benutzer sehen darf. */
+  _startKarte() {
+    const t = this.t;
+    const r = this.rechte;
+    if (!r?.erfassen && !r?.finanzdetails) return nothing;
+    const optionen = ["tanken", "tankungen", "fahrzeuge", "kosten"]
+      .filter((w) => w !== "tanken" || r.erfassen)
+      .sort(nachText(this.sprache, (w) => t[`ansicht_${w}`]));
+    return html`<section class="karte">
+      <h3 id="start-titel">${t.start_mobil}</h3>
+      <div class="eingabe">
+        <select
+          id="start_mobil"
+          aria-labelledby="start-titel"
+          aria-describedby="start-hinweis"
+          @change=${(ev) => this._waehleStart(ev.target.value)}
+        >
+          ${optionen.map((w) => html`<option value=${w} .selected=${w === this._start}>${t[`ansicht_${w}`]}</option>`)}
+        </select>
+      </div>
+      <p class="hinweis" id="start-hinweis">${t.start_mobil_hinweis}</p>
+    </section>`;
+  }
+
   _setzeJahre(wert) {
     this._jahre = wert;
     this.dispatchEvent(new CustomEvent("ccp-jahre", { detail: { wert }, bubbles: true, composed: true }));
@@ -594,6 +596,8 @@ export class Verwaltung extends AnsichtBasis {
           beschriftung: t.darstellung,
         })}
       </section>
+      ${this._startKarte()}
+      ${this._checkheftKarte()}
       <section class="karte">
         <h3>${t.listen_titel}</h3>
         <label class="schalter">
@@ -715,15 +719,12 @@ export class Verwaltung extends AnsichtBasis {
     const kategorien = this._auswahl.kategorien;
     const sperre = this._gesperrt;
     const aktive = kategorien.filter((k) => k.aktiv).length;
-    const ordne = (von, nach, ul) =>
-      this._ordne(kategorien, von, nach, this._kategorieName(kategorien[von]), (neu) => this._speichere("kategorien", neu), ul);
     return html`<ul>
-      ${this._reihe(kategorien).map((k, stelle) => {
+      ${[...kategorien].sort(nachText(this.sprache, (k) => this._kategorieName(k))).map((k) => {
         const i = kategorien.indexOf(k);
         const name = this._kategorieName(k);
         const letzte = k.aktiv && aktive === 1;
-        return html`<li class=${this._zug?.basis === kategorien && this._zug.nach === stelle ? "zeile gezogen" : k.aktiv ? "zeile" : "zeile aus"}>
-          ${this._griff(kategorien, stelle, name, ordne)}
+        return html`<li class=${k.aktiv ? "zeile" : "zeile aus"}>
           <button
             type="button"
             class="symbolknopf"
@@ -757,12 +758,9 @@ export class Verwaltung extends AnsichtBasis {
     const t = this.t;
     const werte = this._hole(liste, gruppe);
     const sperre = this._gesperrt;
-    const speichern = (neu) => this._speichere(liste, this._komplett(liste, gruppe, neu));
-    const ordne = (von, nach, ul) => this._ordne(werte, von, nach, werte[von], speichern, ul);
     return html`<ul>
-        ${this._reihe(werte).map(
-          (wert, stelle) => html`<li class=${this._zug?.basis === werte && this._zug.nach === stelle ? "zeile gezogen" : "zeile"}>
-            ${this._griff(werte, stelle, wert, ordne)}
+        ${[...werte].sort(nachText(this.sprache)).map(
+          (wert) => html`<li class="zeile">
             <label class="namenfeld">
               <span class="nurlesen">${wert}</span>
               ${this._namensfeld(wert, null, sperre, (w) => this._benenneUm(liste, gruppe, wert, w))}
@@ -901,7 +899,6 @@ export class Verwaltung extends AnsichtBasis {
       ueber: this._ueber(),
     };
     return html`${meldung}
-      <p class="nurlesen" aria-live="polite">${this._ansage}</p>
       <div class="einstellungen">
         <nav class="abschnitte" data-rollt>
           ${ABSCHNITTE.map(

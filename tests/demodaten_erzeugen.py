@@ -510,7 +510,13 @@ def _kostenposten(t: dict, f: dict, fz: str, stand: list) -> None:
         "insp2",
         date(2026, 3, 17),
         *inspektion,
-        (("Arbeitszeit", 15200), ("Motoröl", 6500), ("Bremsflüssigkeit", 4100)),
+        (
+            ("Arbeitszeit", 15200),
+            ("Motoröl", 6500, "5W-30 Longlife, 4,5 L"),
+            ("Bremsflüssigkeit", 4100),
+        ),
+        # Mehrere Materialien, mit Komma getrennt.
+        material="Ölfilter MW-100, Dichtring MW-200, Scheibenreiniger",
     )
     mit_positionen(
         "brems",

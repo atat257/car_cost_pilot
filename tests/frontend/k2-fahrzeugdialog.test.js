@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bildErsatz, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { bildErsatz, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode } from "./hilfen.js";
 import { benziner, feld, fehlertext, knopf, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, setzeSteuer, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -409,7 +409,7 @@ describe("Besitzdialog: Abbrechen und Löschen", () => {
     await druecke(oberster(el), "Abbrechen");
     expect(text(el)).toContain("Änderungen verwerfen?");
     await druecke(el, "Weiter bearbeiten");
-    expect(feld(el, "Kaufpreis").value).toBe("21000");
+    expect(feld(el, "Kaufpreis").value).toBe("21.000");
     await druecke(oberster(el), "Abbrechen");
     await druecke(el, "Verwerfen");
     expect(feld(el, "Kaufpreis")).toBeFalsy();
@@ -488,5 +488,181 @@ describe("Kraftstoffart ohne Standardsorte", () => {
     const [gesendet] = aufrufeVon(aufrufe, "fahrzeug_speichern");
     expect(gesendet.werte.kraftstoffart).toBe("diesel");
     expect(gesendet.werte.kraftstoffsorte_standard ?? null).toBeNull();
+  });
+});
+
+describe("Kilometerstand am Ende des Besitzes", () => {
+  const VERKAUF = "Kilometerstand bei Verkauf";
+  const RUECKGABE = "Kilometerstand bei Rückgabe";
+  const BEENDET = { art: "kauf", ende: "2026-06-01", ende_geplant: 0, km_beginn: 100, km_ende: 63000 };
+
+  // Pflichtangaben je Besitzart, damit sich der Besitz speichern lässt.
+  const VOLLSTAENDIG = {
+    kauf: { bezugsweg: "haendlerkauf" },
+    leasing_miete: { bezugsweg: "freier_markt", rate_cent: 29900, kaufpreis_cent: null },
+    dienstwagen: { bezugsweg: "freier_markt", kaufpreis_cent: null },
+  };
+  const starte = async (besitz, optionen = {}) => {
+    const r = await verwaltung({
+      fahrzeuge: [benziner(1, {}, { id: "b1", ...VOLLSTAENDIG[besitz.art], ...besitz })],
+      antworten: { besitz_speichern: { id: "b1" }, fahrzeug_speichern: { id: "f1" }, ...optionen.antworten },
+      ...(optionen.language ? { hass: { language: optionen.language } } : {}),
+    });
+    return r;
+  };
+  const inaktivDialog = async (r) => {
+    umschalten(schalter(r.el, r.language === "en" ? "Vehicle is active" : "Fahrzeug ist aktiv"));
+    await ruhe(8);
+  };
+  const besitzDialog = async (el) => {
+    await oeffneFahrzeug(el);
+    await druecke(el, "Besitz bearbeiten");
+  };
+  const speichern = async (el) => {
+    await druecke(el, "Übernehmen");
+    await druecke(el, "Speichern");
+  };
+  const gesendet = (aufrufe) => aufrufeVon(aufrufe, "besitz_speichern")[0].werte;
+
+  it.each([
+    ["kauf", VERKAUF, RUECKGABE],
+    ["leasing_miete", RUECKGABE, VERKAUF],
+    ["dienstwagen", RUECKGABE, VERKAUF],
+  ])("test_p16_beim Inaktivsetzen (%s) heißt das Feld „%s“ und wird mitgespeichert", async (art, name, anderer) => {
+    const r = await starte({ art, km_beginn: 100 });
+    await inaktivDialog(r);
+    expect(feld(r.el, anderer)).toBeFalsy();
+    expect(feld(r.el, name), name).toBeTruthy();
+    setze(r.el, name, "63000");
+    await druecke(r.el, "Inaktiv setzen");
+    expect(gesendet(r.aufrufe)).toMatchObject({ ende: "2026-12-15", km_ende: 63000 });
+  });
+
+  it("test_p16_das Feld darf beim Inaktivsetzen leer bleiben", async () => {
+    const r = await starte({ art: "kauf", km_beginn: 100 });
+    await inaktivDialog(r);
+    await druecke(r.el, "Inaktiv setzen");
+    expect(gesendet(r.aufrufe)).toMatchObject({ ende: "2026-12-15" });
+    expect(gesendet(r.aufrufe).km_ende ?? null).toBeNull();
+  });
+
+  it("test_p16_wieder aktivieren leert den Kilometerstand am Ende", async () => {
+    const r = await starte(BEENDET);
+    await inaktivDialog(r);
+    await druecke(r.el, "Aktiv setzen");
+    expect(gesendet(r.aufrufe).ende ?? null).toBeNull();
+    expect(gesendet(r.aufrufe).km_ende).toBeNull();
+  });
+
+  it.each([
+    ["kauf", VERKAUF],
+    ["leasing_miete", RUECKGABE],
+  ])("test_p16_im Besitzdialog (%s) erscheint „%s“ erst mit festem Ende", async (art, name) => {
+    const r = await starte({ art, km_beginn: 100 });
+    await besitzDialog(r.el);
+    expect(feld(r.el, name)).toBeFalsy();
+    setze(r.el, "Ende", "2026-06-01");
+    await ruhe(5);
+    expect(feld(r.el, name), name).toBeTruthy();
+    umschalten(schalter(r.el, "Ende geplant"));
+    await ruhe(5);
+    expect(feld(r.el, name)).toBeFalsy();
+    umschalten(schalter(r.el, "Ende geplant"));
+    await ruhe(5);
+    setze(r.el, name, "63000");
+    await speichern(r.el);
+    expect(gesendet(r.aufrufe)).toMatchObject({ ende: "2026-06-01", km_ende: 63000 });
+  });
+
+  it.each([
+    ["Ende entfernt", (el) => setze(el, "Ende", "")],
+    ["Ende auf geplant gestellt", (el) => umschalten(schalter(el, "Ende geplant"))],
+  ])("test_p16_%s leert den Kilometerstand am Ende", async (_fall, aendere) => {
+    const r = await starte(BEENDET);
+    await besitzDialog(r.el);
+    expect(feld(r.el, VERKAUF).value.replace(/\./g, "")).toBe("63000");
+    aendere(r.el);
+    await ruhe(5);
+    await speichern(r.el);
+    expect(gesendet(r.aufrufe).km_ende).toBeNull();
+  });
+
+  it("test_p16_ein Stand unter dem bei Beginn steht am Feld und wird nicht gespeichert", async () => {
+    const r = await starte(BEENDET);
+    await besitzDialog(r.el);
+    setze(r.el, VERKAUF, "50");
+    await druecke(r.el, "Übernehmen");
+    const meldung = fehlertext(feld(r.el, VERKAUF));
+    expect(meldung).toContain("100 km");
+    expect(meldung).toContain("Übernahme");
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(0);
+  });
+
+  it("test_p16_beim Inaktivsetzen wird eine unlesbare Angabe am Feld gemeldet und nichts gespeichert", async () => {
+    const r = await starte({ art: "kauf", km_beginn: 100 });
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "abc");
+    await druecke(r.el, "Inaktiv setzen");
+    expect(fehlertext(feld(r.el, VERKAUF))).toBeTruthy();
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(0);
+  });
+
+  it.each([
+    ["am Enddatum", wirfFehler("ungueltige_daten", "ende")],
+    ["mit bekanntem Grund", wirfFehler("ungueltige_daten", "fahrzeug_geloescht")],
+    ["ohne Fehlercode", wirfOhneCode()],
+  ])("test_p16_eine andere Ablehnung (%s) beim Inaktivsetzen steht nicht am Kilometerfeld", async (_fall, antwort) => {
+    const r = await starte({ art: "kauf", km_beginn: 100 }, { antworten: { besitz_speichern: antwort } });
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "63000");
+    await druecke(r.el, "Inaktiv setzen");
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(1);
+    expect(fehlertext(feld(r.el, VERKAUF)) || "").toBe("");
+  });
+
+  it("test_p16_beim Inaktivsetzen steht die Ablehnung des Servers am Kilometerfeld und nennt den Stand", async () => {
+    const r = await starte(
+      { art: "kauf", km_beginn: 100 },
+      {
+        antworten: {
+          besitz_speichern: wirfFehler("ungueltige_daten", "km_ende"),
+          km_rahmen: { unten: { km: 64500, datum: "2026-05-20", art: "tankung" }, oben: null },
+        },
+      },
+    );
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "64000");
+    await druecke(r.el, "Inaktiv setzen");
+    const meldung = fehlertext(feld(r.el, VERKAUF));
+    expect(meldung).toContain("64.500 km");
+    expect(meldung).toContain("20.05.2026");
+    expect(meldung).toContain("Tankung");
+    expect(aufrufeVon(r.aufrufe, "fahrzeug_speichern")).toHaveLength(0);
+  });
+
+  it("test_p16_Ablehnung des Servers steht am Feld und nennt den Stand", async () => {
+    const r = await starte(BEENDET, {
+      antworten: {
+        besitz_speichern: wirfFehler("ungueltige_daten", "km_ende"),
+        km_rahmen: { unten: { km: 64500, datum: "2026-05-20", art: "tankung" }, oben: null },
+      },
+    });
+    await besitzDialog(r.el);
+    setze(r.el, VERKAUF, "64000");
+    await speichern(r.el);
+    const meldung = fehlertext(feld(r.el, VERKAUF));
+    expect(meldung).toContain("64.500 km");
+    expect(meldung).toContain("20.05.2026");
+    expect(meldung).toContain("Tankung");
+  });
+
+  it.each([
+    ["kauf", "Odometer at sale"],
+    ["leasing_miete", "Odometer at return"],
+  ])("test_p16_englische Beschriftung (%s): %s", async (art, name) => {
+    const r = await starte({ art, km_beginn: 100 }, { language: "en" });
+    r.language = "en";
+    await inaktivDialog(r);
+    expect(feld(r.el, name), name).toBeTruthy();
   });
 });

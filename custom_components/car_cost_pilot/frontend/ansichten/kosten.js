@@ -4,10 +4,12 @@ import { betrag, datum, zahl, zustand } from "../format.js";
 import { normal } from "../bausteine/auswahlfeld.js";
 import { SEITE, Jahresstand, jahresbalken, jahresStile } from "../bausteine/jahresgruppen.js";
 import { symbol } from "../symbole.js";
+import { materialschilder, materialStile } from "../bausteine/material.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, inaktivSchalter, waehlbareFahrzeuge } from "../bausteine/wahl.js";
-import { KATEGORIEN } from "../bausteine/kosten-formular.js";
+import "../bausteine/kosten-formular.js";
+import { KATEGORIEN } from "../bausteine/regelfelder.js";
 
 const OFFEN_ADRESSE = "/car_cost_pilot/offen";
 
@@ -30,6 +32,7 @@ export class Kosten extends DialogeBasis {
   static styles = [
     DialogeBasis.styles,
     jahresStile,
+    materialStile,
     css`
       .werkzeuge {
         align-items: flex-end;
@@ -101,6 +104,19 @@ export class Kosten extends DialogeBasis {
       .steckbrief dd,
       .text {
         white-space: pre-line;
+      }
+      .zwischensumme {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+        margin: 0 0 12px;
+      }
+      .zwischensumme span {
+        flex-basis: 100%;
+      }
+      .zwischensumme b + span {
+        flex-basis: auto;
       }
       .abschnitt h3 {
         margin: 16px 0 8px;
@@ -259,7 +275,7 @@ export class Kosten extends DialogeBasis {
       [t.kilometerstand, w.km],
       [t.leistung_von, w.zeitraum],
       [t.durchgefuehrt_von, w.von],
-      [t.material, e.material ?? ""],
+      [t.material, e.material ? materialschilder(e.material) : ""],
       [t.tags, (e.tags ?? []).join(", ")],
       [t.spalte_betrag, w.betrag],
     ].filter(([, wert]) => wert !== "");
@@ -272,7 +288,7 @@ export class Kosten extends DialogeBasis {
             <h3>${t.positionen}</h3>
             <ul class="positionsliste">
               ${positionen.map(
-                (p) => html`<li><span>${p.bezeichnung}${p.material ? html` <small>${p.material}</small>` : nothing}</span><span class="zahl">${betrag(p.betrag_cent, this.sprache)}</span></li>`,
+                (p) => html`<li><span>${p.bezeichnung}${p.material ? materialschilder(p.material) : nothing}</span><span class="zahl">${betrag(p.betrag_cent, this.sprache)}</span></li>`,
               )}
               <li><b>${t.gesamtbetrag}</b><b class="zahl">${w.betrag}</b></li>
             </ul>
@@ -376,6 +392,24 @@ export class Kosten extends DialogeBasis {
     </span>`;
   }
 
+  /** Summe aller Treffer, auch der noch nicht angezeigten; offene Posten zählen nicht. */
+  _zwischensumme(treffer, fahrzeug) {
+    const t = this.t;
+    const s = this.sprache;
+    const gebucht = treffer.filter((e) => e.status !== "offen");
+    const summe = (posten) => betrag(posten.reduce((cent, e) => cent + e.betrag_cent, 0), s);
+    const text = (schluessel, n) => t[`${schluessel}_${n === 1 ? "eins" : "viele"}`].replace("{n}", zahl(n, s));
+    // Ohne Besitz ist der Vergleich immer falsch.
+    const vorher = gebucht.filter((e) => e.datum < fahrzeug.besitz?.beginn);
+    const offen = treffer.length - gebucht.length;
+    return html`<p class="zwischensumme">
+      <b class="zahl">${t.zwischensumme.replace("{betrag}", summe(gebucht))}</b>
+      <span class="leise">${text("summe_eintraege", gebucht.length)}</span>
+      ${vorher.length ? html`<span class="leise">${t.davon_vor_uebernahme.replace("{betrag}", summe(vorher))}</span>` : nothing}
+      ${offen ? html`<span class="leise">${text("ohne_offene", offen)}</span>` : nothing}
+    </p>`;
+  }
+
   _tabelle(sichtbar, fahrzeug, gruppen) {
     const t = this.t;
     return html`<div class="tabelle">
@@ -473,12 +507,14 @@ export class Kosten extends DialogeBasis {
     const fahrzeug = fahrzeuge.find((f) => f.id === this._wahl);
     let liste = nothing;
     let treffer = "";
+    let summe = nothing;
     if (fahrzeug) {
       if (this._liste === null) liste = html`<p class="leise">${t.laedt}</p>`;
       else {
         const gefiltert = this._gefiltert();
         const suche = this._suche.trim() !== "";
         if (suche) treffer = (gefiltert.length === 1 ? t.treffer_eins : t.treffer_viele).replace("{n}", gefiltert.length);
+        if (r.finanzdetails && this._liste.length && (this._filter || suche)) summe = this._zwischensumme(gefiltert, fahrzeug);
         if (gefiltert.length === 0) liste = html`<p>${this._liste.length ? t.keine_treffer : t.keine_kosten}</p>`;
         else {
           const sortiert = [...gefiltert].sort((a, b) => (a.datum < b.datum ? 1 : a.datum > b.datum ? -1 : 0));
@@ -525,7 +561,7 @@ export class Kosten extends DialogeBasis {
       </div>
       ${!r.finanzdetails ? html`<p class="hinweis">${t.nur_eigene}</p>` : nothing}
       <span class="nur-leser" aria-live="polite">${treffer}</span>
-      ${this.meldungHtml()} ${liste} ${this.dialogHtml()}`;
+      ${this.meldungHtml()} ${summe} ${liste} ${this.dialogHtml()}`;
   }
 }
 

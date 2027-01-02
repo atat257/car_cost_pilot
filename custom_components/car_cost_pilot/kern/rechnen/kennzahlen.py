@@ -106,6 +106,10 @@ class _Auswertung:
             + [Messpunkt(lv.datum, lv.km, lv.id) for lv in self.ladungen]
             + [Messpunkt(p.datum, p.km, p.id) for p in self.posten if p.km is not None],
         )
+        if besitz.km_ende is not None and beendet(besitz, heute):
+            self.kilometer.messpunkte.append(
+                Messpunkt(besitz.ende, besitz.km_ende, besitz.id, ende=True)
+            )
         self.kurve = None
         if besitz.art == "kauf":
             self.kurve = Restwertkurve(
@@ -138,6 +142,17 @@ class _Auswertung:
             stichtag,
             beendet(self.besitz, stichtag),
             self.zaehlende_ladungen(stichtag),
+        )
+
+    def unterarten(self, tag: date) -> dict[str, dict[str, Kategoriewert]]:
+        """Aufteilung der Posten am Ende eines Tages."""
+        if tag < self.besitz.beginn:
+            return {}
+        return kosten.unterarten(
+            self.gebuchte_posten(tag),
+            tag,
+            beendet(self.besitz, tag),
+            self.kategorien(tag),
         )
 
     def wertverlust(self, stichtag: date) -> Wertverlustwerte:
@@ -300,7 +315,10 @@ def kennzahlen(
 ) -> Kennzahlen:
     """Alle Kennzahlen eines Fahrzeugs zum Stichtag."""
     auswertung, bis = _massgeblich(daten, heute, stichtag)
-    return auswertung.kennzahlen(bis)
+    werte = auswertung.kennzahlen(bis)
+    # Nur hier: `verlauf` rechnet je Punkt und braucht keine Aufteilung.
+    kosten_werte = replace(werte.kosten, unterarten=auswertung.unterarten(bis))
+    return replace(werte, kosten=kosten_werte)
 
 
 def warnung_ab(daten: Fahrzeugdaten, heute: date, unten_km: int, tage: int) -> int:
@@ -531,6 +549,13 @@ def zeitraum(
         [],
         tage,
         teil.km,
+    )
+    werte = replace(
+        werte,
+        unterarten=kosten.unterarten_differenz(
+            auswertung.unterarten(bis),
+            auswertung.unterarten(von - timedelta(days=1)),
+        ),
     )
     fahrleistung = None
     if tage >= _MINDEST_TAGE:

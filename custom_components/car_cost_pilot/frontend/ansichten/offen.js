@@ -1,7 +1,7 @@
 // Ansicht „Offene Posten“: aus Regeln vorgeschlagene Kostenposten prüfen und im Dialog buchen.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { betragZuCent } from "../eingabe.js";
-import { betrag, datum } from "../format.js";
+import { dezimaltrenner, betrag, datum } from "../format.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
 import { formularstile } from "../stile.js";
 import { DialogeBasis } from "./dialoge-basis.js";
@@ -110,7 +110,7 @@ export class Offen extends DialogeBasis {
     this._form =
       art === "aendern"
         ? {
-            betrag: festText(Math.abs(eintrag.betrag_cent), 2, ","),
+            betrag: festText(Math.abs(eintrag.betrag_cent), 2, dezimaltrenner(this.sprache)),
             art: eintrag.betrag_cent < 0 ? "einnahme" : "ausgabe",
             datum: eintrag.datum ?? "",
             bemerkung: eintrag.bemerkung ?? "",
@@ -192,6 +192,7 @@ export class Offen extends DialogeBasis {
     return html`<form class="formular" novalidate @submit=${(ev) => ev.preventDefault()}>
       ${eingabefeld({
         id: "bestaetigen-betrag",
+        stellen: 2,
         label: t.betrag,
         wert: f.betrag,
         modus: "decimal",

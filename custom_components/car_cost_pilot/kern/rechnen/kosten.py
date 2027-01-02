@@ -25,6 +25,7 @@ UNTERHALT = (
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
     "einnahme",
@@ -64,6 +65,61 @@ def kategorien(
     return {
         name: Kategoriewert(gezahlt[name], cent(anteile[name])) for name in KATEGORIEN
     }
+
+
+def unterarten(
+    posten: Iterable[Kostenposten],
+    stichtag: date,
+    beendet: bool,
+    werte: dict[str, Kategoriewert],
+) -> dict[str, dict[str, Kategoriewert]]:
+    """Je Kategorie die Summen der Unterarten; zusammen ergeben sie die Kategorie."""
+    summen: dict[str, dict[str, tuple[int, int | Fraction]]] = {}
+    for p in posten:
+        je = summen.setdefault(p.kategorie, {})
+        gezahlt, anteil = je.get(p.unterart or "", (0, 0))
+        je[p.unterart or ""] = (
+            gezahlt + p.betrag_cent,
+            anteil + angerechnet(p, stichtag, beendet),
+        )
+    ergebnis = {}
+    for kategorie, je in summen.items():
+        gerundet = {name: cent(je[name][1]) for name in sorted(je)}
+        # Rundungsrest zum größten Betrag, bei Gleichstand zum ersten Namen.
+        groesste = max(gerundet, key=lambda name: abs(gerundet[name]))
+        gerundet[groesste] += werte[kategorie].angerechnet_cent - sum(gerundet.values())
+        teile = {
+            name: Kategoriewert(je[name][0], anteil)
+            for name, anteil in gerundet.items()
+            if je[name][0] or anteil
+        }
+        if teile:
+            ergebnis[kategorie] = teile
+    return ergebnis
+
+
+def unterarten_differenz(
+    neu: dict[str, dict[str, Kategoriewert]],
+    alt: dict[str, dict[str, Kategoriewert]],
+) -> dict[str, dict[str, Kategoriewert]]:
+    """Unterschied zweier Stände je Unterart, ohne leere Einträge."""
+    null = Kategoriewert(0, 0)
+    ergebnis = {}
+    # Auch nur im alten Stand: später gegengebuchte Einträge entfallen im neuen.
+    for kategorie in sorted(neu.keys() | alt.keys()):
+        jetzt, frueher = neu.get(kategorie, {}), alt.get(kategorie, {})
+        teile = {}
+        for name in sorted(jetzt.keys() | frueher.keys()):
+            wert, vorher = jetzt.get(name, null), frueher.get(name, null)
+            unterschied = Kategoriewert(
+                wert.gezahlt_cent - vorher.gezahlt_cent,
+                wert.angerechnet_cent - vorher.angerechnet_cent,
+            )
+            if unterschied != null:
+                teile[name] = unterschied
+        if teile:
+            ergebnis[kategorie] = teile
+    return ergebnis
 
 
 def bloecke(werte: dict[str, Kategoriewert], wertverlust: int | None) -> dict[str, int]:

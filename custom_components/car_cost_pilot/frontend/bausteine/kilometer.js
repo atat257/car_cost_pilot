@@ -22,6 +22,10 @@ export async function kmMeldung(api, anfrage, km, sprache, rahmen = null) {
     .replace("{art}", t.km_art[stand.art]);
 }
 
+/** Meldung zum abgelehnten Stand am Ende; gefragt wird nach dem Folgetag, dort begrenzen alle Belege bis zum Ende. */
+export const kmEndeMeldung = (api, fahrzeug_id, ende, km, sprache) =>
+  kmMeldung(api, { fahrzeug_id, zeit: new Date(Date.parse(ende) + 86400000).toISOString().slice(0, 10) }, km, sprache);
+
 /** Satz zur Rückfrage oder `null`. Was der Server ohnehin ablehnt, wird nicht erfragt. */
 export function kmSprung({ unten, oben, warnung_ab }, km, tag, sprache) {
   if (warnung_ab == null || km < warnung_ab || (oben && km > oben.km)) return null;

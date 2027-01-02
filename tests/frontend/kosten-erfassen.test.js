@@ -1,6 +1,8 @@
 // AP7b C3, C5: Dialog "Neuer Kostenposten" (ersetzt kosten-formular.test.js und luecken-kosten-formular.test.js).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import faelle from "./kosten-faelle.json";
+import trennfaelle from "../material_trennfaelle.json";
+import { trenne } from "../../custom_components/car_cost_pilot/frontend/bausteine/material.js";
 import { aufraeumen, aufrufeVon, aufschiebbar, RECHTE, text, wirfFehler, wirfOhneCode } from "./hilfen.js";
 import {
   alsText,
@@ -49,7 +51,7 @@ import {
   rahmen,
   vorbereiten,
 } from "./hilfen-ap7b.js";
-import { eingabe as eingabeVon, optionTexte, taste, zugaenglicherName } from "./hilfen-ap7c-b.js";
+import { eingabe as eingabeVon, optionen as eintraege, optionTexte, taste, zugaenglicherName } from "./hilfen-ap7c-b.js";
 
 beforeEach(() => {
   vorbereiten();
@@ -159,7 +161,7 @@ describe("Felder und Vorgaben", () => {
     expect(ungueltig(el)).toContain(feld(el, "Datum"));
   });
 
-  it("Kategorie ist Pflicht ohne Vorauswahl und bietet genau die neun Schlüssel mit ihren Texten", async () => {
+  it("Kategorie ist Pflicht ohne Vorauswahl und bietet genau die zehn Schlüssel mit ihren Texten", async () => {
     const { el, aufrufe } = await formularOeffnen();
     const ctrl = kategorieFeld(el);
     expect(istPflicht(ctrl)).toBe(true);
@@ -180,7 +182,7 @@ describe("Felder und Vorgaben", () => {
     const werte = Object.fromEntries(optionen(kategorieFeld(el)).filter(([w]) => w !== ""));
     expect(werte.pflege).toBe("Autopflege");
     expect(werte.sonstiges).toBeUndefined();
-    expect(Object.keys(werte)).toHaveLength(8);
+    expect(Object.keys(werte)).toHaveLength(9);
   });
 
   it("Bezeichnung und Betrag sind Pflicht", async () => {
@@ -218,6 +220,8 @@ describe("Felder und Vorgaben", () => {
     ["0", 0],
     ["0,00", 0],
     ["999999,99", 99999999],
+    ["12.345", 1234500],
+    ["1.234,50", 123450],
   ])("Betrag %j wird als %i Cent gesendet", async (eingabe, cent) => {
     const { el, aufrufe } = await formularOeffnen();
     await kostenFuellen(el, { betrag: eingabe });
@@ -225,7 +229,7 @@ describe("Felder und Vorgaben", () => {
     expect(werteVon(aufrufe).betrag_cent).toBe(cent);
   });
 
-  it.each(["", "abc", "12,345", "1.2.3", "-5"])("Betrag %j ist ungültig", async (eingabe) => {
+  it.each(["", "abc", "1.23.456", "12.34,5", "1.2.3", "-5"])("Betrag %j ist ungültig", async (eingabe) => {
     const { el, aufrufe } = await formularOeffnen();
     await kostenFuellen(el, { betrag: eingabe });
     await kostenSpeichern(el);
@@ -883,5 +887,134 @@ describe("Ohne aktives Fahrzeug und Datumsfehler (D2, D3)", () => {
     await kostenSpeichern(r.el);
     expect(aufrufeVon(r.aufrufe, SPEICHERN)).toHaveLength(0);
     expect(suche(r.el, '[aria-invalid="true"]').length).toBeGreaterThan(0);
+  });
+});
+
+describe("Material mit Trennzeichen", () => {
+  const VORSCHLAEGE = ["Mahle OC 47", "10W-40", "4,5 L"];
+  const HINWEIS = "Mehrere mit Komma und Leerzeichen trennen";
+
+  const felder = (el, name) => suche(el, "ccp-auswahlfeld").filter((f) => name.test(zugaenglicherName(eingabeVon(f))));
+
+  /** Neuer Posten mit einer Position; `feldEl` ist das Materialfeld der Position. */
+  async function mitPosition() {
+    const r = await formularOeffnen({
+      antworten: {
+        kostenposten_vorschlaege: (n) => ({ werte: n.feld === "material" ? VORSCHLAEGE : ["Halle Nord"] }),
+      },
+    });
+    const vorher = felder(r.el, /^Material/);
+    positionHinzufuegen(r.el);
+    await ruhe(6);
+    const neu = felder(r.el, /^Material/).filter((f) => !vorher.includes(f));
+    expect(neu).toHaveLength(1);
+    return { ...r, feldEl: neu[0] };
+  }
+  async function tippeAn(feldEl, wert, stelle = wert.length) {
+    const e = eingabeVon(feldEl);
+    e.focus();
+    e.value = wert;
+    e.setSelectionRange(stelle, stelle);
+    e.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await ruhe(6);
+  }
+  async function klickeAn(feldEl, vorschlag) {
+    const ziel = eintraege(feldEl).find((o) => o.textContent.replace(/\s+/g, " ").trim() === vorschlag);
+    expect(ziel, vorschlag).toBeTruthy();
+    for (const art of ["pointerdown", "mousedown", "mouseup", "click"]) {
+      ziel.dispatchEvent(new MouseEvent(art, { bubbles: true, composed: true, cancelable: true }));
+    }
+    await ruhe(6);
+  }
+
+  it.each(trennfaelle)("test_p19_Trennregel $text", ({ text: wert, teile }) => {
+    expect(trenne(wert)).toEqual(teile);
+  });
+
+  it("test_p19_ohne Text gibt es keine Materialien", () => {
+    expect(trenne(null)).toEqual([]);
+    expect(trenne(undefined)).toEqual([]);
+  });
+
+  it.each([
+    ["Pfeiltaste", () => new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true, composed: true })],
+    ["Markieren", () => new Event("select", { bubbles: true, composed: true })],
+  ])("test_p19_wandert die Schreibmarke (%s), gelten die Vorschläge dem Teil an der Marke", async (_, ereignis) => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "10W, Mah");
+    const e = eingabeVon(feldEl);
+    e.setSelectionRange(2, 2);
+    e.dispatchEvent(ereignis());
+    await ruhe(6);
+    await klickeAn(feldEl, "10W-40");
+    expect(e.value).toBe("10W-40, Mah");
+  });
+
+  it.each([
+    ["am Anfang", "Mah, Dichtung", 3, "Mahle OC 47", "Mahle OC 47, Dichtung"],
+    ["in der Mitte", "Ring, 10W, Dichtung", 9, "10W-40", "Ring, 10W-40, Dichtung"],
+    ["am Ende", "Ring,  Mah", 10, "Mahle OC 47", "Ring,  Mahle OC 47"],
+    ["bei einer Dezimalzahl", "Ring, 4,5", 9, "4,5 L", "Ring, 4,5 L"],
+  ])("test_p19_Auswahl %s ersetzt nur diesen Teil", async (_, wert, stelle, vorschlag, erwartet) => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, wert, stelle);
+    expect(optionTexte(feldEl)).toEqual([vorschlag]);
+    await klickeAn(feldEl, vorschlag);
+    expect(eingabeVon(feldEl).value).toBe(erwartet);
+  });
+
+  it("test_p19_Auswahl hinter dem Komma ohne Text hängt das Material an", async () => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "Ring, ");
+    await klickeAn(feldEl, "Mahle OC 47");
+    expect(eingabeVon(feldEl).value).toBe("Ring, Mahle OC 47");
+  });
+
+  it("test_p19_Auswahl mit der Tastatur ersetzt nur den Teil am Cursor", async () => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "Ring, 10W, Dichtung", 9);
+    await taste(feldEl, "ArrowDown");
+    await taste(feldEl, "Enter");
+    await ruhe(4);
+    expect(eingabeVon(feldEl).value).toBe("Ring, 10W-40, Dichtung");
+  });
+
+  it("test_p19_eingetragene Materialien werden nicht noch einmal vorgeschlagen", async () => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "mahle oc 47, ");
+    await taste(feldEl, "ArrowDown");
+    expect(optionTexte(feldEl).sort()).toEqual(["10W-40", "4,5 L"]);
+  });
+
+  it("test_p19_andere Auswahlfelder filtern mit dem ganzen Text", async () => {
+    const { el } = await mitPosition();
+    const [werkstatt] = felder(el, /Werkstatt|Durchgeführt/);
+    await tippeAn(werkstatt, "Halle");
+    expect(optionTexte(werkstatt)).toContain("Halle Nord");
+    await tippeAn(werkstatt, "Halle Süd, Hal");
+    expect(optionTexte(werkstatt)).not.toContain("Halle Nord");
+  });
+
+  it("test_p19_am Feld steht der Hinweis zum Trennen", async () => {
+    const { feldEl } = await mitPosition();
+    const e = eingabeVon(feldEl);
+    const beschreibung = (e.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .filter(Boolean)
+      .map((id) => e.getRootNode().getElementById(id)?.textContent ?? "")
+      .join(" ");
+    expect(beschreibung).toContain(HINWEIS);
+  });
+
+  it("test_p19_gespeichert wird der Text wie eingegeben, ohne weitere Positionen", async () => {
+    const { el, aufrufe } = await formularOeffnen();
+    kostenFuellen(el);
+    await posAnlegen(el, [{ bezeichnung: "Dichtsatz", betrag: "12,50" }]);
+    const [material] = felder(el, /^Material/).slice(-1);
+    await tippeAn(material, "Filter,Öl , x,, filter");
+    await kostenSpeichern(el);
+    const { positionen } = werteVon(aufrufe);
+    expect(positionen).toHaveLength(1);
+    expect(positionen[0]).toMatchObject({ material: "Filter,Öl , x,, filter", betrag_cent: 1250 });
   });
 });

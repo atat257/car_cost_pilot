@@ -356,6 +356,14 @@ describe("Vergleich: Nebeneinander", () => {
     expect(abschnitt(block, "Pflege", "Einnahme")).toContain("1,10");
   });
 
+  it("test_p07 unbekannter Wertverlust steht in seiner Zeile als „–“, nicht als Null", async () => {
+    const ohne = { ...K.f2, kosten: { ...K.f2.kosten, wertverlust: { restwert_cent: null, wertverlust_cent: null, schaetzung: false } } };
+    const { t } = await auf({ pfad: "vergleich/f1/f2", antworten: { vergleich: vergleich([K.f1, ohne]) } });
+    const zeile = abschnitt(abschnitt(t(), "Kosten nach Kategorie", "Nutzung"), "Wertverlust", "Kraftstoff");
+    expect(zahlen(zeile)).toHaveLength(1);
+    expect(zeile).toContain("–");
+  });
+
   it("test_p07 ohne Finanzdetails bleibt nur „Nutzung“", async () => {
     const { t } = await auf({ pfad: "vergleich/f1/f2", rechte: RECHTE.erfassen });
     for (const teil of ["Nutzung", "Alpha", "Bravo", "km seit Übernahme"]) expect(t()).toContain(teil);
@@ -662,5 +670,179 @@ describe("Vergleich: Namen der Kosten", () => {
       expect(neben.t()).toContain("Costs by category");
       expect(neben.t()).not.toMatch(/Energy(?! cost)/);
     }
+  });
+});
+
+// ------------------------------------------------------------------ Je Strecke, je Monat, je Jahr (AP12a P6, P7)
+const TAGE = 730;
+const je = (cent, tage) => (cent / tage) * 30.4375;
+
+/** Kennzahlen, deren Zeit- und Streckenwerte genau aus den Beträgen folgen. */
+function stimmig(id, { kategorien, wertverlust, gefahren, unterarten = {} }) {
+  const unterhalt = Object.values(kategorien).reduce((s, c) => s + c, 0);
+  const paar = (rechne) => ({ gesamt: rechne(unterhalt + wertverlust), gesamt_ohne_wertverlust: rechne(unterhalt) });
+  const basis = werte(id, { jeKm: null, ohne: null, energie: null, monat: 0, jahr: 0, fahr: 8000, gefahren, kategorien, wertverlust });
+  return {
+    ...basis,
+    zeit: { ...basis.zeit, besitztage: TAGE, besitzmonate: [24, 0] },
+    kosten: {
+      ...basis.kosten,
+      unterarten: Object.fromEntries(
+        Object.entries(unterarten).map(([k, arten]) => [k, Object.fromEntries(Object.entries(arten).map(([n, c]) => [n, posten(c)]))]),
+      ),
+      je_monat: paar((c) => Math.round(je(c, TAGE))),
+      je_jahr: paar((c) => Math.round((c / TAGE) * 365.25)),
+      je_km: { ...paar((c) => (gefahren ? c / gefahren : null)), energie: gefahren ? (kategorien.tanken ?? 0) / gefahren : null },
+    },
+  };
+}
+
+const BETRAEGE = {
+  f1: { kategorien: { tanken: 146000, versicherung: 73000, wartung: 21900, einnahme: -7300 }, wertverlust: 219000, gefahren: 10000 },
+  f2: { kategorien: { tanken: 219000, versicherung: 87600, wartung: 29200, einnahme: -2920 }, wertverlust: 328500, gefahren: 20000 },
+  f3: { kategorien: { tanken: 58400, versicherung: 51100, wartung: 14600, einnahme: -1460 }, wertverlust: 401500, gefahren: 12500 },
+};
+const ZEILEN = [
+  ["Wertverlust", null],
+  ["Kraftstoff", "tanken"],
+  ["Versicherung", "versicherung"],
+  ["Wartung", "wartung"],
+  ["Einnahme", "einnahme"],
+];
+const DARSTELLUNG = {
+  "Je Strecke": (cent, b) => cent / b.gefahren,
+  "Je Monat": (cent) => je(cent, TAGE) / 100,
+  "Je Jahr": (cent) => ((cent / TAGE) * 365.25) / 100,
+};
+const kategorienBlock = (t) => abschnitt(t, "Kosten nach Kategorie", "Nutzung");
+
+/** Zahlen je Kategorienzeile, in der Reihenfolge der Fahrzeuge. */
+function kategorieWerte(t, mitWertverlust) {
+  const block = kategorienBlock(t);
+  const zeilen = ZEILEN.filter(([name]) => mitWertverlust || name !== "Wertverlust");
+  if (!mitWertverlust) expect(block).not.toContain("Wertverlust ");
+  const stellen = zeilen.map(([name]) => block.indexOf(name));
+  const reihen = zeilen.map(([name, schluessel]) => {
+    const ab = block.indexOf(name);
+    expect(ab, name).toBeGreaterThan(-1);
+    const bis = Math.min(...stellen.filter((s) => s > ab), block.length);
+    return { name, schluessel, werte: zahlen(block.slice(ab + name.length, bis)) };
+  });
+  return reihen;
+}
+
+describe("Vergleich: Kosten nach Kategorie je Strecke, Monat und Jahr", () => {
+  const antwort = (ids) => ({ vergleich: vergleich(ids.map((id) => stimmig(id, BETRAEGE[id]))) });
+
+  it.each([
+    ["zwei Fahrzeuge am PC", ["f1", "f2"], false],
+    ["drei Fahrzeuge am PC", ["f1", "f2", "f3"], false],
+    ["zwei Fahrzeuge am Handy", ["f1", "f2"], true],
+    ["drei Fahrzeuge am Handy", ["f1", "f2", "f3"], true],
+  ])("test_p6_%s: drei Darstellungen mit und ohne Wertverlust, Zeilensumme gleicht den Gesamtwerten", async (_n, ids, narrow) => {
+    const { sicht, t } = await auf({ pfad: `vergleich/${ids.join("/")}`, narrow, antworten: antwort(ids) });
+    expect(istGewaehlt(knopf(sicht(), "Je Strecke"))).toBe(true);
+    for (const wv of ["Mit Wertverlust", "Ohne Wertverlust"]) {
+      await klick(knopf(sicht(), wv));
+      for (const [darstellung, rechne] of Object.entries(DARSTELLUNG)) {
+        await klick(knopf(sicht(), darstellung));
+        expect(istGewaehlt(knopf(sicht(), darstellung)), darstellung).toBe(true);
+        const reihen = kategorieWerte(t(), wv === "Mit Wertverlust");
+        for (const { name, schluessel, werte: ist } of reihen) {
+          expect(ist, `${wv}, ${darstellung}, ${name}`).toHaveLength(ids.length);
+          ids.forEach((id, nr) => {
+            const b = BETRAEGE[id];
+            const soll = rechne(schluessel ? b.kategorien[schluessel] : b.wertverlust, b);
+            expect(Math.abs(ist[nr] - soll), `${wv}, ${darstellung}, ${name}, ${id}`).toBeLessThanOrEqual(0.0051);
+          });
+        }
+        const oben = kostenzeilen(t());
+        const gesamt = zahlen({ "Je Strecke": oben.jeKm, "Je Monat": oben.monat, "Je Jahr": oben.jahr }[darstellung]);
+        expect(gesamt).toHaveLength(ids.length);
+        gesamt.forEach((g, nr) => {
+          const summe = reihen.reduce((s, r) => s + r.werte[nr], 0);
+          expect(Math.abs(summe - g), `${wv}, ${darstellung}, Summe ${ids[nr]}`).toBeLessThanOrEqual(0.01 * reihen.length + 1e-9);
+        });
+      }
+    }
+  });
+
+  it("test_p6_der Schalter je km wirkt nur auf „Je Strecke“", async () => {
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2", antworten: antwort(["f1", "f2"]) });
+    const block = () => zahlen(kategorienBlock(t()));
+    const strecke = block();
+    await klick(knopf(sicht(), "Je Monat"));
+    const monat = block();
+    await klick(knopf(sicht(), "€/km"));
+    expect(block()).toEqual(monat);
+    await klick(knopf(sicht(), "Je Jahr"));
+    const jahr = block();
+    await klick(knopf(sicht(), "€/100 km"));
+    expect(block()).toEqual(jahr);
+    await klick(knopf(sicht(), "Je Strecke"));
+    expect(block()).toEqual(strecke);
+    await klick(knopf(sicht(), "€/km"));
+    block().forEach((w, i) => expect(Math.abs(w - strecke[i] / 100)).toBeLessThanOrEqual(0.0051));
+  });
+
+  it("test_p6_ohne gefahrene km: „Je Strecke“ mit Strich, je Monat und Jahr mit Werten", async () => {
+    const steht = { ...BETRAEGE.f2, gefahren: 0 };
+    const antworten = { vergleich: vergleich([stimmig("f1", BETRAEGE.f1), stimmig("f2", steht)]) };
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2", antworten });
+    const versicherung = () => abschnitt(kategorienBlock(t()), "Versicherung", "Wartung");
+    expect(zahlen(versicherung())).toEqual([7.3]);
+    expect(versicherung()).toContain("–");
+    await klick(knopf(sicht(), "Je Monat"));
+    expect(zahlen(versicherung())).toEqual([30.44, 36.53]);
+    await klick(knopf(sicht(), "Je Jahr"));
+    expect(zahlen(versicherung())).toEqual([365.25, 438.3]);
+  });
+});
+
+describe("Vergleich: Unterarten aufklappen", () => {
+  const MIT = {
+    f1: { ...BETRAEGE.f1, unterarten: { wartung: { "": 2920, Inspektion: 14600, "<b>Reifen</b>": 4380 }, versicherung: { "": 73000 } } },
+    f2: { ...BETRAEGE.f2, unterarten: { wartung: { Inspektion: 29200 }, versicherung: { "": 87600 } } },
+  };
+  const klappbar = (sicht, name) => suche(sicht, "button[aria-expanded]").find((b) => text(b).includes(name));
+
+  it.each([
+    ["am PC", false],
+    ["am Handy", true],
+  ])("test_p7_Vergleich %s: Unterart an nur einem Fahrzeug, beim anderen Strich, „Ohne Unterart“ zuletzt", async (_n, narrow) => {
+    const antworten = { vergleich: vergleich([stimmig("f1", MIT.f1), stimmig("f2", MIT.f2)]) };
+    const { sicht, t } = await auf({ pfad: "vergleich/f1/f2", narrow, antworten });
+    for (const ohne of ["Versicherung", "Kraftstoff", "Wertverlust", "Einnahme"]) expect(klappbar(sicht(), ohne), ohne).toBeUndefined();
+    expect(klappbar(sicht(), "Wartung").getAttribute("aria-expanded")).toBe("false");
+    expect(t()).not.toContain("Inspektion");
+    await klick(klappbar(sicht(), "Wartung"));
+    expect(klappbar(sicht(), "Wartung").getAttribute("aria-expanded")).toBe("true");
+
+    const arten = () => {
+      const block = kategorienBlock(t());
+      return {
+        inspektion: abschnitt(block, "Inspektion", "<b>Reifen</b>"),
+        reifen: abschnitt(block, "<b>Reifen</b>", "Ohne Unterart"),
+        ohne: abschnitt(block, "Ohne Unterart", "Einnahme"),
+      };
+    };
+    const pruefe = (rechne) => {
+      const ist = arten();
+      const soll = (cent, id) => Math.round(rechne(cent, BETRAEGE[id]) * 100) / 100;
+      expect(zahlen(ist.inspektion)).toEqual([soll(14600, "f1"), soll(29200, "f2")]);
+      expect(zahlen(ist.reifen)).toEqual([soll(4380, "f1")]);
+      expect(ist.reifen).toContain("–");
+      expect(zahlen(ist.ohne)).toEqual([soll(2920, "f1")]);
+      expect(ist.ohne).toContain("–");
+    };
+    for (const [darstellung, rechne] of Object.entries(DARSTELLUNG)) {
+      await klick(knopf(sicht(), darstellung));
+      pruefe(rechne);
+    }
+    expect(suche(sicht(), "b").filter((b) => text(b).includes("Reifen"))).toHaveLength(0);
+
+    await klick(klappbar(sicht(), "Wartung"));
+    expect(klappbar(sicht(), "Wartung").getAttribute("aria-expanded")).toBe("false");
+    expect(t()).not.toContain("Inspektion");
   });
 });

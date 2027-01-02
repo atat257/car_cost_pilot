@@ -39,6 +39,7 @@ AUSGABEN = (
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
 )
@@ -559,3 +560,54 @@ async def test_p2_ohne_hinweise_keine_spalte(umgebung, hass_client):
     for blatt in mappe.worksheets:
         assert not _hat_spalte_hinweis(blatt), blatt.title
         assert not any(c.value in HINWEISE for z in _zeilen(blatt) for c in z)
+
+
+def _nachbarn(mappe, text):
+    """Werte rechts und unter jeder Zelle mit dem Text."""
+    for blatt in mappe.worksheets:
+        for zeile in blatt.iter_rows():
+            for zelle in zeile:
+                if zelle.value == text:
+                    yield blatt.cell(zelle.row + 1, zelle.column).value
+                    yield blatt.cell(zelle.row, zelle.column + 1).value
+
+
+async def test_p1_bericht_mit_und_ohne_tuning(demo, hass_client):
+    umgebung, ids = demo
+    client = await hass_client(umgebung.token["admin"])
+    fz = next(iter(ids.values()))
+    # ohne Posten: Spalten ohne Werte fehlen in den Kalenderjahren
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    assert not any(c.value == "kat_tuning" for z in mappe.worksheets[1] for c in z)
+
+    werte = posten(fz, "2026-07-02", kategorie="tuning", betrag_cent=12345)
+    await umgebung.ok("kostenposten_speichern", werte=werte)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    # Übersicht: Zeile nach Wartung; Kalenderjahre: Spalte nach Wartung
+    uebersicht, jahre = (
+        [[c.value for c in z] for z in blatt.iter_rows()]
+        for blatt in mappe.worksheets[:2]
+    )
+    nr = next(i for i, z in enumerate(uebersicht) if "kat_wartung" in z)
+    assert "kat_tuning" in uebersicht[nr + 1]
+    assert _enthaelt(_zeilen(mappe.worksheets[0])[nr + 1], 123.45)
+    kopf = next(z for z in jahre if "kat_wartung" in z)
+    assert kopf[kopf.index("kat_wartung") + 1] == "kat_tuning"
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+async def test_p16_km_ende_im_bericht(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    ende = {"ende": "2025-06-30", "ende_geplant": False, "km_ende": 23_457}
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz} | ende)
+    mappe = _mappe(await _bericht(umgebung, client, fz))
+    # Wert neben oder unter seiner Beschriftung
+    treffer = [
+        (zelle.offset(0, 1).value, zelle.offset(1, 0).value)
+        for blatt in mappe
+        for zeile in _zeilen(blatt)
+        for zelle in zeile
+        if zelle.value == "km_ende"
+    ]
+    assert any(23_457 in paar for paar in treffer), treffer

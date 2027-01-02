@@ -289,11 +289,23 @@ def _einstellung(
         raise UngueltigeDaten(_FALSCHE_ZEILE)
     if schluessel not in zugriff.EINSTELLUNG_SCHLUESSEL:
         raise UngueltigeDaten(_UNBEKANNTE_SPALTE)
+    wert = zeile["wert"]
+    if schluessel == "auswahl_kategorien":
+        wert = _mit_tuning(wert)
     vorhanden = zugriff.einstellung_lesen(v, schluessel, _FEHLT)
     if vorhanden is _FEHLT:
-        zugriff.einstellung_setzen(v, schluessel, zeile["wert"], kontext)
+        zugriff.einstellung_setzen(v, schluessel, wert, kontext)
         return "neu"
-    return "unveraendert" if vorhanden == zeile["wert"] else "konflikt"
+    return "unveraendert" if vorhanden == wert else "konflikt"
+
+
+def _mit_tuning(wert: Any) -> Any:
+    """Listen aus Exporten vor 1.1.0 ergänzen, wie es die Migration 0007 tut."""
+    if not isinstance(wert, list) or any(
+        isinstance(e, dict) and e.get("schluessel") == "tuning" for e in wert
+    ):
+        return wert
+    return [*wert, {"schluessel": "tuning", "name": None, "aktiv": True}]
 
 
 def _berechtigung(

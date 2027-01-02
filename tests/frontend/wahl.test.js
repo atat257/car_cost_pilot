@@ -81,12 +81,12 @@ describe("Umschaltgruppe und Fahrzeugwahl", () => {
     expect(knoepfe.map((k) => k.textContent.trim())).toEqual([
       "Testwagen 1",
       "Testwagen 2",
-      "Testwagen 3 (inaktiv)",
       "Testwagen 4",
+      "Testwagen 3 (inaktiv)",
     ]);
     expect(div.querySelector("[role=group]").getAttribute("aria-label")).toBe("Fahrzeug");
     expect(knoepfe[0].getAttribute("aria-pressed")).toBe("true");
-    knoepfe[2].click();
+    knoepfe[3].click();
     expect(gemeldet).toEqual(["c"]);
   });
 });

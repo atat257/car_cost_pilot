@@ -411,7 +411,7 @@ KOPF_FALSCH = {
     "version": {"version": 2},
     "version_als_text": {"version": "1"},
     "schema_version_aelter": {"schema_version": 1},
-    "schema_version_neuer": {"schema_version": 7},
+    "schema_version_neuer": {"schema_version": 9},
     "schema_version_drei": {"schema_version": 3},
     "tabellen_als_liste": {"tabellen": []},
 }
@@ -1487,3 +1487,163 @@ async def test_aktion_interner_fehler_ohne_interna(leer, monkeypatch, caplog):
     assert WERT not in gesamter_logtext(caplog)
     assert "RuntimeError" in gesamter_logtext(caplog)
     assert await umgebung.dump() == vorher
+
+
+# ------------------------------------------------- Dateien vor der Kategorie Tuning
+def _ohne_tuning(inhalt):
+    """Export so umformen, wie ihn Version 1.0.0 geschrieben hat."""
+    for zeile in inhalt["tabellen"]["einstellung"]:
+        if zeile["schluessel"] == "auswahl_kategorien":
+            liste = zeile["wert"]
+            als_text = isinstance(liste, str)
+            liste = json.loads(liste) if als_text else liste
+            liste = [k for k in liste if k["schluessel"] != "tuning"]
+            zeile["wert"] = json.dumps(liste) if als_text else liste
+    return inhalt | {"schema_version": 6}
+
+
+async def test_p1_p2_import_eines_exports_vor_tuning(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    werte = posten(
+        umgebung.ids["a"],
+        "2025-07-02",
+        material="Dichtung",
+        betrag_cent=900,
+        positionen=[{"bezeichnung": "Öl", "betrag_cent": 900, "material": "5W-30"}],
+    )
+    await umgebung.ok("kostenposten_speichern", werte=werte)
+    alte_liste = [k for k in KATEGORIEN_VOLL if k["schluessel"] != "tuning"]
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="kategorien", werte=list(KATEGORIEN_VOLL)
+    )
+    alt = _ohne_tuning(await _export(umgebung, client))
+    assert "tuning" not in json.dumps(alt)
+
+    await _neue_datenbank(umgebung)
+    ergebnis = await vorschau(client, alt)
+    assert ergebnis["pruefbericht"]["gueltig"], ergebnis["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=ergebnis["import_id"])
+    gespeichert = (await umgebung.ok("auswahllisten"))["kategorien"]
+    assert {k["schluessel"] for k in gespeichert} == {
+        k["schluessel"] for k in alte_liste
+    } | {"tuning"}
+
+    bericht = (await vorschau(client, alt))["pruefbericht"]
+    assert bericht["gueltig"], bericht["meldungen"]
+    for tabelle in bericht["tabellen"]:
+        stand = zaehler(bericht, tabelle)
+        assert {k for k, n in stand.items() if n} <= {"unveraendert"}, (tabelle, stand)
+
+
+# ------------------------------------------------- Kilometerstand am Ende (km_ende)
+async def test_p16_export_und_import_mit_und_ohne_km_ende(umgebung, hass_client):
+    client = await hass_client(umgebung.token["admin"])
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    ende = {"ende": "2025-06-30", "ende_geplant": False, "km_ende": 23_457}
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz} | ende)
+
+    def stand(v):
+        return v.execute(
+            "SELECT km_ende FROM besitz WHERE fahrzeug_id = ?", (fz,)
+        ).fetchone()[0]
+
+    neu = await _export(umgebung, client)
+    assert 23_457 in [z.get("km_ende") for z in neu["tabellen"]["besitz"]]
+
+    await _neue_datenbank(umgebung)
+    antwort = await vorschau(client, neu)
+    assert antwort["pruefbericht"]["gueltig"], antwort["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+    assert await umgebung.db(stand) == 23_457
+
+    # ältere Dateien kennen das Feld nicht: kein Konflikt, der Wert bleibt
+    for version in (6, 7):
+        alt = json.loads(json.dumps(neu)) | {"schema_version": version}
+        for zeile in alt["tabellen"]["besitz"]:
+            del zeile["km_ende"]
+        antwort = await vorschau(client, alt)
+        bericht = antwort["pruefbericht"]
+        assert bericht["gueltig"], bericht["meldungen"]
+        staende = zaehler(bericht, "besitz")
+        assert {k for k, n in staende.items() if n} == {"unveraendert"}, staende
+        await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+        assert await umgebung.db(stand) == 23_457
+
+
+async def test_p16_import_behaelt_unpassendes_km_ende(umgebung, hass_client):
+    # der Wert bleibt, meldet sich höchstens als Hinweis und stört nichts
+    client = await hass_client(umgebung.token["admin"])
+    endtag = "2025-06-30"
+    ende = {"ende": endtag, "ende_geplant": False}
+    # Name, Angaben zum Besitz in der Datei, Hinweis km_nicht_monoton
+    faelle = [
+        ("ohne Ende", {"ende": None, "ende_geplant": False, "km_ende": 9_999}, False),
+        ("geplantes Ende", ende | {"ende_geplant": True, "km_ende": 9_999}, False),
+        ("unter Beginn", ende | {"km_ende": 9_999}, True),
+        ("unter Tankung", ende | {"km_ende": 13_999}, True),
+        ("unter Kostenposten", ende | {"km_ende": 14_499}, True),
+        ("gleich höchstem Stand", ende | {"km_ende": 14_500}, False),
+        ("darüber", ende | {"km_ende": 14_600}, False),
+    ]
+    wagen = {}
+    for name, _, _ in faelle:
+        werte = FAHRZEUG | {"name": name}
+        fz = wagen[name] = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+        await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz})
+        # der spätere Beleg nach dem Ende zählt nicht
+        for tag, km in ((endtag, 14_000), ("2025-08-01", 15_000)):
+            await umgebung.ok("tankung_speichern", werte=tankung(fz, tag, km))
+    for name in ("unter Kostenposten", "gleich höchstem Stand"):
+        werte = posten(wagen[name], endtag, km=14_500)
+        await umgebung.ok("kostenposten_speichern", werte=werte)
+
+    export = await _export(umgebung, client)
+    for name, angaben, _ in faelle:
+        for zeile in export["tabellen"]["besitz"]:
+            if zeile["fahrzeug_id"] == wagen[name]:
+                zeile.update(angaben)
+
+    await _neue_datenbank(umgebung)
+    antwort = await vorschau(client, export)
+    assert antwort["pruefbericht"]["gueltig"], antwort["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+
+    async def gespeichert():
+        zeilen = await umgebung.db(
+            lambda v: [
+                tuple(z)
+                for z in v.execute("SELECT fahrzeug_id, km_ende FROM besitz").fetchall()
+            ]
+        )
+        staende = dict(zeilen)
+        return {name: staende[wagen[name]] for name, _, _ in faelle}
+
+    datei_werte = {name: angaben["km_ende"] for name, angaben, _ in faelle}
+    assert await gespeichert() == datei_werte
+
+    abweichungen = []
+    for name, _, hinweis in faelle:
+        fz = wagen[name]
+        for befehl, daten in (
+            ("kennzahlen", {}),
+            ("tankungsliste", {}),
+            ("km_rahmen", {"zeit": "2025-05-01T12:00:00+02:00"}),
+        ):
+            antwort = await umgebung.ws("admin", befehl, fahrzeug_id=fz, **daten)
+            if not antwort["success"]:
+                abweichungen.append((name, befehl, antwort["error"]["code"]))
+            elif befehl == "kennzahlen":
+                codes = {h["code"] for h in antwort["result"]["hinweise"]}
+                if ("km_nicht_monoton" in codes) is not hinweis:
+                    abweichungen.append((name, "Hinweis", sorted(codes)))
+    assert not abweichungen
+
+    # dieselbe Datei noch einmal: alles unverändert, kein Konflikt
+    antwort = await vorschau(client, export)
+    bericht = antwort["pruefbericht"]
+    assert bericht["gueltig"], bericht["meldungen"]
+    for tabelle in bericht["tabellen"]:
+        stand = zaehler(bericht, tabelle)
+        assert {k for k, n in stand.items() if n} <= {"unveraendert"}, (tabelle, stand)
+    await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+    assert await gespeichert() == datei_werte

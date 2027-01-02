@@ -18,14 +18,29 @@ export const BETRAG = [
   ["8,2", 820],
   ["19,99", 1999],
   ["99999,99", 9999999],
+  // Tausendertrennung: beide Zeichen, ein Zeichen mehrfach oder genau drei Ziffern dahinter.
+  ["1.234,50", 123450],
+  ["1,234.50", 123450],
+  ["1.234,56", 123456],
+  ["1,234.56", 123456],
+  ["1.234", 123400],
+  ["1,234", 123400],
+  ["12.345", 1234500],
+  ["12,345", 1234500],
+  ["1.234.567", 123456700],
+  ["1,234,567", 123456700],
+  ["1.234.567,89", 123456789],
+  ["45.12", 4512],
+  ["1234,5", 123450],
 ];
 export const BETRAG_UNGUELTIG = [
   "",
   "abc",
-  "12,345",
-  "12.345",
-  "1.234,56",
-  "1,234.56",
+  "1.23.456",
+  "12.34,5",
+  "1,23,456",
+  "1.234.56",
+  "1234.567,0",
   "1 234,56",
   "12,34,5",
   "1e3",
@@ -47,8 +62,16 @@ export const MENGE = [
   ["999,999", 999999],
   ["1,15", 1150],
   ["0.29", 290],
+  ["45.12", 45120],
+  // Liter und kWh erlauben drei Nachkommastellen: ein einzelnes Zeichen bleibt Dezimalzeichen.
+  ["1.234", 1234],
+  ["1,234", 1234],
+  ["1.234,5", 1234500],
+  ["1,234.5", 1234500],
+  ["1.234,567", 1234567],
+  ["1.234.567", 1234567000],
 ];
-export const MENGE_UNGUELTIG = ["", "abc", "42,1234", "1.234,567", "1 000", "4,2,1", "-", null];
+export const MENGE_UNGUELTIG = ["", "abc", "42,1234", "1.23.456", "12.34,5", "1 000", "4,2,1", "-", null];
 
 export const DEZIMAL = [
   ["7,5", 2, "7.5"],
@@ -56,13 +79,18 @@ export const DEZIMAL = [
   ["7", 2, "7"],
   ["0,0402", 6, "0.0402"],
   ["0.123456", 6, "0.123456"],
+  ["1.234,5", 2, "1234.5"],
+  ["1.234", 2, "1234"],
+  ["7,123", 2, "7123"],
+  ["1.234", 3, "1.234"],
+  ["1,234", 6, "1.234"],
 ];
 export const DEZIMAL_UNGUELTIG = [
-  ["7,123", 2],
+  ["7,1234", 2],
   ["0,1234567", 6],
   ["abc", 2],
   ["", 2],
-  ["1.234,5", 2],
+  ["1.23.456", 2],
   ["7,5,1", 2],
   [null, 2],
 ];
@@ -71,8 +99,12 @@ export const KILOMETER = [
   ["0", 0],
   ["54321", 54321],
   ["9999999", 9999999],
+  ["1.234", 1234],
+  ["1,234", 1234],
+  ["145.230", 145230],
+  ["1.234.567", 1234567],
 ];
-export const KILOMETER_UNGUELTIG = ["", "10000000", "-1", "12,5", "12.5", "1 000", "abc", "1e3", "٣", null];
+export const KILOMETER_UNGUELTIG = ["", "10000000", "-1", "12,5", "12.5", "1.23.456", "12.34", "1 000", "abc", "1e3", "٣", null];
 
 export const FREMD = [
   [150000, "0.0402", 6030],
@@ -147,6 +179,26 @@ export function pruefeTabelle(laden) {
     });
     it.each(MENGE_UNGUELTIG.map((x) => [x]))("Menge %j ist ungültig", async (eingabe) => {
       expect((await laden()).mengeZuMl(eingabe)).toBeNull();
+    });
+  });
+
+  // Ob diese Schreibweisen gelten, bleibt wie bisher; eine andere Zahl darf nie entstehen.
+  describe("Randfälle ohne geratene Zahl", () => {
+    it.each([
+      [".5", 50],
+      [" 61,45 ", 6145],
+      ["1\u00a0234,50", 123450],
+    ])("%j ist ungültig oder %i Cent", async (eingabe, cent) => {
+      expect([null, cent]).toContain((await laden()).betragZuCent(eingabe));
+    });
+    it("Eingaben mit Trennzeichen und ohne ergeben denselben Wert", async () => {
+      const m = await laden();
+      for (let cent = 1; cent < 2_000_000_000; cent = cent * 7 + 13) {
+        const de = (cent / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 });
+        const en = (cent / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
+        expect(m.betragZuCent(de), de).toBe(cent);
+        expect(m.betragZuCent(en), en).toBe(cent);
+      }
     });
   });
 

@@ -116,7 +116,7 @@ describe("Anordnung (C2)", () => {
 
 describe("Kraftstoffsorte (C2)", () => {
   it.each([
-    ["benzin", {}, ["Super E10", "Super E5"], "Super E10"],
+    ["benzin", {}, ["Super E5", "Super E10"], "Super E10"],
     ["diesel", DIESEL, ["Diesel", "Premium-Diesel"], "Diesel"],
   ])("bietet die Sorten der Kraftstoffart %s an, vorbelegt mit der Standardsorte", async (_n, extra, sorten, standard) => {
     const { el } = await bereit({ fahrzeuge: [benziner(1, extra)] });
@@ -264,7 +264,7 @@ describe("Preis (C1, Pflichtprüfung 7)", () => {
 
     it("beide Felder gelten in der Fremdwährung, darunter steht der Betrag in Euro", async () => {
       const { el, aufrufe } = await mitFremd();
-      expect(wert(el, "Gesamtpreis")).toMatch(/^1500[.,]00$/);
+      expect(wert(el, "Gesamtpreis")).toMatch(/^1\.500,00$/);
       expect(text(el)).toContain("60,30");
       await absenden(el);
       expect(werteVon(aufrufe)).toMatchObject({
@@ -482,17 +482,22 @@ describe("Bleibendes Verhalten aus AP7a", () => {
     await fuelle(el, GUELTIG);
     setze(el, "Kommentar", "Notiz");
     await absenden(el);
-    expect(wert(el, "Kilometerstand")).toBe("5000");
+    expect(wert(el, "Kilometerstand")).toBe("5.000");
     expect(wert(el, "Menge")).toBe("40");
     expect(wert(el, "Kommentar")).toBe("Notiz");
   });
 
   it("Eingaben überstehen einen Sprachwechsel", async () => {
-    const { el, hass } = await bereit();
+    const { el, hass, aufrufe } = await bereit();
     await fuelle(el, GUELTIG);
     el.hass = { ...hass, language: "en" };
     await ruhe(6);
-    expect(suche(el, "input").some((i) => i.value === "5000")).toBe(true);
+    expect(suche(el, "input").some((i) => /^5[.,]?000$/.test(i.value))).toBe(true);
+    // Zurück in der Ausgangssprache hat sich an der Bedeutung nichts geändert.
+    el.hass = { ...hass };
+    await ruhe(6);
+    await absenden(el);
+    expect(werteVon(aufrufe)).toMatchObject({ km: 5000, menge_ml: 40000, betrag_cent: 6000 });
   });
 
   it("Erfassen wählt bei mehreren Fahrzeugen keines vor und sendet dann nichts", async () => {

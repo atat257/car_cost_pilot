@@ -1,0 +1,18 @@
+[
+  {"text": "Mahle OC 47, 10W-40", "teile": ["Mahle OC 47", "10W-40"]},
+  {"text": "4,5 L", "teile": ["4,5 L"]},
+  {"text": "12,34 L", "teile": ["12,34 L"]},
+  {"text": "10W-40, 4,5 L", "teile": ["10W-40", "4,5 L"]},
+  {"text": "OC 47, 10 W 40", "teile": ["OC 47", "10 W 40"]},
+  {"text": "4, 5", "teile": ["4", "5"]},
+  {"text": "4 ,5", "teile": ["4", "5"]},
+  {"text": "47,10W-40", "teile": ["47,10W-40"]},
+  {"text": "a,b", "teile": ["a", "b"]},
+  {"text": "a,,b", "teile": ["a", "b"]},
+  {"text": ",a,b,", "teile": ["a", "b"]},
+  {"text": "Filter\nDichtung", "teile": ["Filter", "Dichtung"]},
+  {"text": "Dichtung, dichtung\nDICHTUNG", "teile": ["Dichtung"]},
+  {"text": "", "teile": []},
+  {"text": " , ,", "teile": []},
+  {"text": "<b>Filter</b>, Ring", "teile": ["<b>Filter</b>", "Ring"]}
+]

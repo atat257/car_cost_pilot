@@ -412,6 +412,17 @@ describe("Bearbeiten (Dialog, nur Geändertes)", () => {
     expect(suche(r.el, "input").filter((i) => i.value === "A" || i.value === "B")).toHaveLength(2);
   });
 
+  it("test_am04_eine entfallene Unterart bleibt beim Bearbeiten erhalten", async () => {
+    // Wartung verlangt einen Kilometerstand.
+    const r = await bearbeiten(posten(1, { kategorie: "wartung", unterart: "Nachrüstung", km: 51000 }));
+    expect(feld(r.el, "Unterart").value).toBe("Nachrüstung");
+    setze(r.el, "Bezeichnung", "Neu");
+    await sichern(r);
+    const a = aufrufeVon(r.aufrufe, "kostenposten_speichern");
+    expect(a).toHaveLength(1);
+    expect(a[0].werte).toEqual({ bezeichnung: "Neu" });
+  });
+
   it("eine Erstattung mit Positionen zeigt positive Beträge", async () => {
     const r = await bearbeiten(
       posten(1, { kategorie: "einnahme", betrag_cent: -3000, positionen: [{ bezeichnung: "A", betrag_cent: -3000 }] }),
@@ -1016,3 +1027,31 @@ async function oeffneEintragMit(el, teil) {
   await oeffneEintrag(el, i);
   await ruhe(6);
 }
+
+describe("Materialien in der Einzelansicht", () => {
+  const schilder = (el, wert) => suche(el, "*").filter((e) => e.childElementCount === 0 && e.textContent.trim() === wert);
+  const ZEILE = () =>
+    posten(1, {
+      bezeichnung: "Inspektion",
+      kategorie: "wartung",
+      betrag_cent: 5000,
+      material: "Mahle OC 47, 10W-40,mahle oc 47",
+      positionen: [{ bezeichnung: "Dichtsatz", betrag_cent: 5000, material: "4,5 L\n<b>Ring</b>, Öl,Fett" }],
+    });
+
+  it.each([false, true])("test_p19_jedes Material steht als eigenes Schild (schmal: %s)", async (narrow) => {
+    const { el } = await kosten({ zeilen: [ZEILE()], narrow });
+    await oeffneEintrag(el, 0);
+    for (const teil of ["Mahle OC 47", "10W-40", "4,5 L", "<b>Ring</b>", "Öl", "Fett"]) {
+      expect(schilder(el, teil), teil).toHaveLength(1);
+    }
+    expect(schilder(el, "mahle oc 47")).toHaveLength(0);
+    expect(suche(el, "b").filter((b) => b.textContent === "Ring")).toHaveLength(0);
+  });
+
+  it("test_p19_unverändert speichern sendet nichts", async () => {
+    const r = await bearbeiten(ZEILE());
+    await sichern(r);
+    expect(aufrufeVon(r.aufrufe, "kostenposten_speichern")).toHaveLength(0);
+  });
+});

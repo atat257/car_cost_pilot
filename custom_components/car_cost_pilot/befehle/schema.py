@@ -100,7 +100,7 @@ _SPALTEN = {
         " satz_mehr_eur_km satz_minder_eur_km zinssatz",
         DATUM: "beginn anmeldedatum ende",
         SCHALTER: "ende_geplant versicherung_inklusive",
-        GANZ: "km_beginn kaufpreis_cent verkaufspreis_cent rate_cent"
+        GANZ: "km_beginn km_ende kaufpreis_cent verkaufspreis_cent rate_cent"
         " sonderzahlung_cent vereinbarte_laufleistung_km bruttolistenpreis_cent",
     },
     "regel": {

@@ -96,12 +96,8 @@ function kandidatMarken([art, k], lo, hi, grenze) {
   return liste;
 }
 
-/**
- * Zeitachse: Marken auf Kalendergrenzen, `von`/`bis` als `JJJJ-MM-TT`, Bereich = Daten plus 2 % Rand.
- * Gewählt wird der kleinste Kandidat mit höchstens floor(breite / 72) Marken.
- * Rückgabe: [{ datum, oben, unten }], `unten` (größere Einheit) nur an der ersten Marke und beim Wechsel.
- */
-export function zeitachse(von, bis, breite, sprache = aktiveSprache()) {
+/** Bereich der Achse (Daten plus 2 % Rand) und der kleinste Kandidat mit höchstens floor(breite / 72) Marken. */
+function achsenwahl(von, bis, breite) {
   const vonNr = Date.parse(von) / TAG_MS;
   const bisNr = Date.parse(bis) / TAG_MS;
   const rand = 0.02 * (bisNr - vonNr);
@@ -118,6 +114,32 @@ export function zeitachse(von, bis, breite, sprache = aktiveSprache()) {
       break;
     }
   }
+  return { lo, hi, gewaehlt, nummern };
+}
+
+const isoTag = (nr) => new Date(nr * TAG_MS).toISOString().slice(0, 10);
+
+/** Intervall der kurzen Striche zur gewählten Beschriftung; null, wenn schon jeder Tag oder Monat beschriftet ist. */
+function zwischenschritt([art, k]) {
+  if (art === "jahr") return k === 1 ? ["monat", 3] : ["jahr", 1];
+  if (art === "woche") return k === 1 ? ["tag", 1] : ["woche", 1];
+  return k === 1 ? null : [art, 1];
+}
+
+/** Tage (`JJJJ-MM-TT`) der kurzen Striche: Kalendergrenzen in der Achse ohne Beschriftung. */
+export function zwischenstriche(von, bis, breite) {
+  const { lo, hi, gewaehlt, nummern } = achsenwahl(von, bis, breite);
+  const schritt = zwischenschritt(gewaehlt);
+  if (!schritt) return [];
+  return kandidatMarken(schritt, lo, hi, Infinity).filter((nr) => !nummern.includes(nr)).map(isoTag);
+}
+
+/**
+ * Zeitachse: Marken auf Kalendergrenzen, `von`/`bis` als `JJJJ-MM-TT`.
+ * Rückgabe: [{ datum, oben, unten }], `unten` (größere Einheit) nur an der ersten Marke und beim Wechsel.
+ */
+export function zeitachse(von, bis, breite, sprache = aktiveSprache()) {
+  const { gewaehlt, nummern } = achsenwahl(von, bis, breite);
   const [art] = gewaehlt;
   const oben = art === "jahr" ? "jahr" : art === "monat" ? "monat" : "tag";
   const schluessel = (nr) => {
@@ -130,7 +152,7 @@ export function zeitachse(von, bis, breite, sprache = aktiveSprache()) {
     const wechsel = art !== "jahr" && aktuell !== letzte;
     letzte = aktuell;
     return {
-      datum: new Date(nr * TAG_MS).toISOString().slice(0, 10),
+      datum: isoTag(nr),
       oben: achsentext(nr, oben, sprache),
       unten: wechsel ? achsentext(nr, art === "monat" ? "jahr" : "monatjahr", sprache) : null,
     };
@@ -207,12 +229,16 @@ const ARTEN = {
         return svg`<path class="linie" d=${pfad} style="stroke:var(${r.farbe})"></path>${punkte}
           ${ende.p.marke ? "" : svg`<circle class="ende" cx=${x(ende.i)} cy=${y(ende.w)} r="4" style="fill:var(${r.farbe})"></circle>`}`;
       });
-      const marken = zeitachse(k.punkte[0].datum, k.punkte[n - 1].datum, breite, sprache).map((m) => {
+      const [von, bis] = [k.punkte[0].datum, k.punkte[n - 1].datum];
+      const strich = (mx, klasse, laenge) =>
+        svg`<line class=${klasse} x1=${mx} x2=${mx} y1=${HOEHE - UNTEN} y2=${HOEHE - UNTEN + laenge}></line>`;
+      const marken = zeitachse(von, bis, breite, sprache).map((m) => {
         const mx = tagX(k, tagNr(m.datum), breite);
-        return svg`<text x=${mx} y=${HOEHE - 20} text-anchor="middle">${m.oben}</text>
+        return svg`${strich(mx, "strich", 6)}<text x=${mx} y=${HOEHE - 20} text-anchor="middle">${m.oben}</text>
           ${m.unten ? svg`<text class="achse-unten" x=${mx} y=${HOEHE - 6} text-anchor="middle">${m.unten}</text>` : ""}`;
       });
-      return svg`${gitter}${reihen}${marken}
+      const kurze = zwischenstriche(von, bis, breite).map((d) => strich(tagX(k, tagNr(d), breite), "strich kurz", 3));
+      return svg`${gitter}${reihen}${kurze}${marken}
         ${cursor >= 0 ? svg`<line class="zeiger" x1=${x(cursor)} x2=${x(cursor)} y1=${OBEN} y2=${HOEHE - UNTEN}></line>` : ""}`;
     },
   },

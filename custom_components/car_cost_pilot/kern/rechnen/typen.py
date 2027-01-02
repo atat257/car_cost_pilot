@@ -5,7 +5,7 @@ Geld in ganzen Cent, Mengen in ml, Kennzahlen als `Decimal` mit sechs Stellen.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -86,6 +86,7 @@ class Besitz:
     kaufpreis_cent: int | None
     verkaufspreis_cent: int | None
     km_modell: str | None
+    km_ende: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +117,7 @@ class Kostenposten:
     leistung_von: date | None
     leistung_bis: date | None
     status: str
+    unterart: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +157,7 @@ class Messpunkt:
     datum: date
     km: int
     id: str | None = None
+    ende: bool = False  # Stand am Ende des Besitzes, nach allen Belegen des Tages
 
 
 # ------------------------------------------------------------------ Ergebnisse
@@ -242,6 +245,8 @@ class Kostenwerte:
     je_monat: dict[str, Decimal | None]
     je_jahr: dict[str, Decimal | None]
     je_km: dict[str, Decimal | None]
+    # Kategorie → Unterart ("" ohne) → Werte; nur Kategorien mit Posten
+    unterarten: dict[str, dict[str, Kategoriewert]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

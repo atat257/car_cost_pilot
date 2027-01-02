@@ -104,6 +104,7 @@ SPALTEN = {
         "satz_minder_eur_km",
         "bruttolistenpreis_cent",
         "zinssatz",
+        "km_ende",
     },
     "regel": META
     | {
@@ -238,6 +239,7 @@ KATEGORIEN = [
     "leasing_miete",
     "pflege",
     "wartung",
+    "tuning",
     "sonstiges",
     "dienstwagen",
     "einnahme",

@@ -22,6 +22,7 @@ export const KATEGORIEN = {
   leasing_miete: "Leasing/Miete",
   pflege: "Pflege",
   wartung: "Wartung/Reparatur",
+  tuning: "Tuning/Nachrüstung",
   sonstiges: "Sonstiges",
   dienstwagen: "Dienstwagen",
   einnahme: "Einnahme",

@@ -1,25 +1,25 @@
 // Verwaltungsbereich Regeln: wiederkehrende Kosten je Fahrzeug.
-import { html, nothing } from "../vendor/lit/lit-all.min.js";
+import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText } from "../formular.js";
 import { betragZuCent } from "../eingabe.js";
 import { betrag, datum, dezimaltrenner } from "../format.js";
+import { istInaktiv } from "../bausteine/wahl.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
-import { EINNAHMEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
-
-const KATEGORIEN = [
-  "behoerde",
-  "versicherung",
-  "leasing_miete",
-  "pflege",
-  "wartung",
-  "sonstiges",
-  "dienstwagen",
-  "einnahme",
-  "einnahme_energie",
-];
+import { EINNAHMEN, KATEGORIEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelder } from "../bausteine/regelfelder.js";
 
 export class VerwaltungRegeln extends VerwaltungBasis {
   static properties = { ...VerwaltungBasis.properties, _info: { state: true } };
+
+  /* Je Fahrzeug eine Tabelle, alle mit denselben Spaltenbreiten. */
+  static styles = [
+    ...VerwaltungBasis.styles,
+    css`
+      :host(:not([schmal])) h3 { margin: 16px 0 8px; }
+      table { table-layout: fixed; width: 100%; }
+      td { overflow-wrap: anywhere; }
+      td .zeilenknopf { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+    `,
+  ];
 
   async laden() {
     const [regeln, fahrzeuge, listen] = await Promise.all([
@@ -113,6 +113,7 @@ export class VerwaltungRegeln extends VerwaltungBasis {
           })}
           ${eingabefeld({
             id: `betrag${i}`,
+            stellen: 2,
             label: t.betrag,
             modus: "decimal",
             einheit: "€",
@@ -145,7 +146,7 @@ export class VerwaltungRegeln extends VerwaltungBasis {
     const unterarten = (this._daten.unterarten[w.kategorie] ?? []).map((u) => [u, u]);
     const vorGebucht = r?.erzeugt_bis && w.start && w.start < r.start && w.start < r.erzeugt_bis;
     return html`<div class="formular">
-      ${this.wahlFeld("fahrzeug_id", t.fahrzeug, this._daten.fahrzeuge.map((f) => [f.id, f.name]), { pflicht: true })}
+      ${this.wahlFeld("fahrzeug_id", t.fahrzeug, this._daten.fahrzeuge.map((f) => [f.id, f.name, istInaktiv(f)]), { pflicht: true })}
       ${this.wahlFeld("kategorie", t.kategorie, KATEGORIEN.map((k) => [k, t.kat[k]]), { pflicht: true })}
       ${this.wahlFeld("unterart", t.unterart, unterarten, { frei: true })}
       ${this.textFeld("bezeichnung", t.bezeichnung, { pflicht: true })} ${this._betraege()}
@@ -245,6 +246,9 @@ export class VerwaltungRegeln extends VerwaltungBasis {
   _tabellenform(regeln, takt) {
     const t = this.t;
     return html`<table class="tabelle">
+      <colgroup>
+        ${[26, 19, 13, 14, 14, 14].map((breite) => html`<col style=${`width:${breite}%`} />`)}
+      </colgroup>
       <thead>
         <tr>
           <th>${t.bezeichnung}</th>

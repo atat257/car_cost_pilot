@@ -54,7 +54,40 @@ def grenzen(
     if besitze and besitze[-1].get("km_beginn") is not None:
         beginn = date.fromisoformat(besitze[-1]["beginn"])
         uebernahme = Stand("uebernahme", beginn, None, besitze[-1]["km_beginn"])
-    return rahmen(staende, uebernahme, *_wann(a, wann))
+    unten, oben = rahmen(staende, uebernahme, *_wann(a, wann))
+    # Der Stand am eingetretenen Ende begrenzt alle Belege bis zu diesem Tag.
+    letzter = besitze[-1] if besitze else {}
+    if (
+        letzter.get("km_ende") is not None
+        and letzter.get("ende")
+        and not letzter.get("ende_geplant")
+    ):
+        ende = date.fromisoformat(letzter["ende"])
+        if kalendertag(a, wann) <= ende <= a.heute and (
+            oben is None or letzter["km_ende"] < oben.km
+        ):
+            oben = Stand("ende", ende, None, letzter["km_ende"])
+    return unten, oben
+
+
+def ende_pruefen(a: Anfrage, besitz: dict, vorher: dict | None) -> None:
+    """Der Stand am Ende liegt nicht unter der Übernahme und den Belegen bis dahin."""
+    felder = ("km_ende", "beginn", "km_beginn", "ende")
+    if besitz["km_ende"] is None or (
+        vorher is not None and all(besitz[f] == vorher[f] for f in felder)
+    ):
+        return
+    beginn = date.fromisoformat(besitz["beginn"])
+    ende = date.fromisoformat(besitz["ende"])
+    staende = [besitz["km_beginn"] or 0]
+    for tabelle, feld in _ZEITFELD.items():
+        for satz in _sichtbar(a, tabelle, besitz["fahrzeug_id"]):
+            if satz.get("km") is not None and (
+                beginn <= kalendertag(a, satz[feld]) <= ende
+            ):
+                staende.append(satz["km"])
+    if besitz["km_ende"] < max(staende):
+        raise UngueltigeDaten("Ungültiger Wert in Spalte km_ende.", "km_ende")
 
 
 def pruefen(a: Anfrage, tabelle: str, satz: dict, vorher: dict | None) -> None:

@@ -70,6 +70,7 @@ def _besitz(z: Zeile) -> Besitz:
         kaufpreis_cent=z["kaufpreis_cent"],
         verkaufspreis_cent=z["verkaufspreis_cent"],
         km_modell=z["km_modell"],
+        km_ende=z.get("km_ende"),
     )
 
 
@@ -128,6 +129,7 @@ def _posten(z: Zeile) -> Kostenposten:
         leistung_von=None if von is None else _datum(von, "leistung_von"),
         leistung_bis=None if bis is None else _datum(bis, "leistung_bis"),
         status=z["status"],
+        unterart=z["unterart"],
     )
 
 

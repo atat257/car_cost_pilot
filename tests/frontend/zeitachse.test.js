@@ -1,6 +1,6 @@
 // AP7c Teil B4, Pflichtprüfung 11: Zeitachse. Schnittstelle siehe hilfen-ap7c-b.js.
 import { describe, expect, it } from "vitest";
-import { zeitachse } from "../../custom_components/car_cost_pilot/frontend/bausteine/diagramm.js";
+import { zeitachse, zwischenstriche } from"../../custom_components/car_cost_pilot/frontend/bausteine/diagramm.js";
 import { isoVon, markenListe, monatsNr, tagNr, teile, wochentag, zufall } from "./hilfen-ap7c-b.js";
 
 const marken = (von, bis, breite) => markenListe(zeitachse(von, bis, breite));
@@ -120,6 +120,107 @@ describe("P11 Eigenschaften bei zufälligen Fällen", () => {
       }
       const unten = m.map((x) => x.unten).filter((u) => u !== null && u !== "");
       expect(new Set(unten).size, fall).toBe(unten.length);
+      geprueft += 1;
+    }
+    expect(geprueft).toBeGreaterThan(150);
+  });
+});
+
+// ------------------------------------------------------------ Kurze Striche (AP12a P12)
+// Schnittstelle: `zwischenstriche(von, bis, breite)` liefert die Tage der kurzen Striche (ohne die beschrifteten).
+
+const montag = (iso) => wochentag(iso) === 1;
+const erster = (iso) => teile(iso).tag === 1;
+const RASTER = {
+  tag: () => true,
+  woche: montag,
+  monat: erster,
+  quartal: (iso) => erster(iso) && (teile(iso).monat - 1) % 3 === 0,
+  jahr: (iso) => erster(iso) && teile(iso).monat === 1,
+  keine: () => false,
+};
+
+/** Welche kurzen Striche die Tabelle zu dieser Beschriftung verlangt. */
+function raster(d) {
+  const abstaende = d.slice(1).map((x, i) => tagNr(x) - tagNr(d[i]));
+  if (d.every(erster) && Math.min(...abstaende) >= 28) {
+    const monate = monatsNr(d[1]) - monatsNr(d[0]);
+    if (monate === 1) return "keine";
+    if (monate < 12) return "monat";
+    return monate === 12 ? "quartal" : "jahr";
+  }
+  if (abstaende.every((a) => a === 1)) return "keine";
+  return abstaende.every((a) => a === 14) ? "woche" : "tag";
+}
+
+function pruefeStriche(von, bis, breite) {
+  const beschriftet = daten(von, bis, breite);
+  const art = raster(beschriftet);
+  const kurz = zwischenstriche(von, bis, breite);
+  const fall = `${von} bis ${bis} bei ${breite} (${art})`;
+  const rand = Math.ceil((tagNr(bis) - tagNr(von)) * 0.02) + 1;
+  expect(new Set(kurz).size, fall).toBe(kurz.length);
+  for (const k of kurz) {
+    expect(RASTER[art](k), `${fall}: ${k}`).toBe(true);
+    expect(beschriftet, `${fall}: ${k}`).not.toContain(k);
+    expect(tagNr(k), `${fall}: ${k}`).toBeGreaterThanOrEqual(tagNr(von) - rand);
+    expect(tagNr(k), `${fall}: ${k}`).toBeLessThanOrEqual(tagNr(bis) + rand);
+  }
+  const fehlen = [];
+  for (let n = tagNr(von); n <= tagNr(bis); n += 1) {
+    const tag = isoVon(n);
+    if (RASTER[art](tag) && !beschriftet.includes(tag) && !kurz.includes(tag)) fehlen.push(tag);
+  }
+  expect(fehlen, fall).toEqual([]);
+  return { art, beschriftet, kurz };
+}
+
+describe("P12 kurze Striche zwischen den Beschriftungen", () => {
+  it.each([
+    ["alle 5 Tage: jeder Tag", "2025-03-02", "2025-03-22", 640, "tag"],
+    ["jede Woche: jeder Tag", "2025-03-01", "2025-04-10", 640, "tag"],
+    ["alle 2 Wochen: jede Woche", "2025-03-01", "2025-05-20", 640, "woche"],
+    ["alle 2 Monate: jeder Monat", "2025-08-01", "2026-02-01", 340, "monat"],
+    ["alle 3 Monate: jeder Monat", "2024-07-20", "2026-07-20", 640, null],
+    ["alle 6 Monate: jeder Monat", "2023-05-01", "2026-05-01", 640, "monat"],
+    ["jedes Jahr: jedes Quartal", "2023-06-01", "2026-06-01", 340, "quartal"],
+    ["alle 2 Jahre: jedes Jahr", "2016-03-10", "2026-03-10", 640, "jahr"],
+    ["alle 5 Jahre: jedes Jahr", "2016-03-10", "2026-03-10", 340, "jahr"],
+    ["alle 10 Jahre: jedes Jahr", "1996-03-10", "2026-03-10", 340, "jahr"],
+    ["jeder Tag beschriftet: keine", "2025-03-02", "2025-03-08", 640, "keine"],
+    ["jeder Monat beschriftet: keine", "2025-01-10", "2025-07-10", 640, "keine"],
+  ])("test_p12_%s", (_n, von, bis, breite, soll) => {
+    const { art, kurz } = pruefeStriche(von, bis, breite);
+    if (soll) expect(art).toBe(soll);
+    expect(kurz.length > 0).toBe(art !== "keine");
+  });
+
+  it("test_p12_Oktober bis Dezember beschriftet in Quartalen: November hat einen kurzen Strich", () => {
+    const { beschriftet, kurz } = pruefeStriche("2024-07-20", "2026-07-20", 640);
+    expect(beschriftet).toContain("2025-10-01");
+    expect(beschriftet).not.toContain("2025-11-01");
+    expect(kurz).toContain("2025-11-01");
+  });
+
+  it("test_p12_Schaltjahr: der 29. Februar 2024 hat einen Strich", () => {
+    const { beschriftet, kurz } = pruefeStriche("2024-02-20", "2024-03-10", 340);
+    expect([...beschriftet, ...kurz]).toContain("2024-02-29");
+  });
+
+  it("test_p12_ein einzelner Datenpunkt: nur der lange Strich", () => {
+    expect(zwischenstriche("2025-05-17", "2025-05-17", 340)).toEqual([]);
+  });
+
+  it.each([340, 640])("test_p12_zufällige Zeiträume bei %i px folgen der Tabelle", (breite) => {
+    const z = zufall(20270102 + breite);
+    let geprueft = 0;
+    for (let i = 0; i < 200; i += 1) {
+      const tage = 2 + Math.floor(z() * z() * 9000);
+      if (tage > 3652 * (grenze(breite) - 1)) continue;
+      const von = isoVon(tagNr("1995-01-01") + Math.floor(z() * 11000));
+      const bis = isoVon(tagNr(von) + tage);
+      if (daten(von, bis, breite).length < 2) continue;
+      pruefeStriche(von, bis, breite);
       geprueft += 1;
     }
     expect(geprueft).toBeGreaterThan(150);

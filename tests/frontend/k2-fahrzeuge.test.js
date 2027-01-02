@@ -80,8 +80,8 @@ describe("Detailansicht: laufender Vertrag", () => {
   });
 
   it.each([
-    ["jahr", "15.000 km je Jahr", "in der Laufzeit"],
-    ["laufzeit", "15.000 km in der Laufzeit", "km je Jahr"],
+    ["jahr", "15.000 km je Jahr", "für die Laufzeit"],
+    ["laufzeit", "15.000 km für die Laufzeit", "km je Jahr"],
   ])("test_p10 AB-87 vereinbarte Laufleistung mit Bezug %s", async (bezug, erwartet, anderes) => {
     const besitz = { ...LEASING, ende: "2028-09-30", ende_geplant: 1, vereinbarte_laufleistung_km: 15000, laufleistung_bezug: bezug };
     const { el } = await detail({ fahrzeuge: [benziner(1, {}, besitz)], warteAuf: "Testwagen 1" });

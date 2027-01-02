@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
+from ..kern import material
 from ..kern.daten import (
     berechtigung,
     bild,
@@ -67,6 +68,8 @@ def _speichern(tabelle: str) -> Befehl:
                 raise berechtigung.KeinZugriff
             if eintrag_id is None:
                 raise pruefungen.ungueltig("regel")
+        if tabelle == "besitz":
+            _km_ende_vorbereiten(a, werte, eintrag_id)
         if eintrag_id is None:
             pruefen_aenderung(a, tabelle, "anlegen", None, werte)
             eintrag_id = zugriff.anlegen(a.v, tabelle, werte, a.kontext)
@@ -84,6 +87,8 @@ def _speichern(tabelle: str) -> Befehl:
             _sorte_pruefen(a, datensatz, werte)
         elif tabelle in ("kostenposten", "regel"):
             _unterart_pruefen(a, datensatz, vorher)
+        elif tabelle == "besitz":
+            km_folge.ende_pruefen(a, datensatz, vorher)
         if tabelle == "regel":
             return _regel_gespeichert(a, datensatz, werte)
         if tabelle in ("tankung", "kostenposten"):
@@ -98,6 +103,20 @@ def _speichern(tabelle: str) -> Befehl:
         "kostenposten": "kostenposten_schreiben",
     }.get(tabelle, "stammdaten_schreiben")
     return Befehl(vorgang, schema.speichern(tabelle), ausfuehren)
+
+
+def _km_ende_vorbereiten(a: Anfrage, werte: dict, eintrag_id: str | None) -> None:
+    """Ohne eingetretenes oder gesetztes Ende gibt es keinen Stand dazu."""
+    stand = {} if eintrag_id is None else vorhanden(a, "besitz", eintrag_id)
+    stand = stand | werte
+    if stand.get("km_ende") is None:
+        return
+    if not stand.get("ende") or stand.get("ende_geplant"):
+        werte["km_ende"] = None
+    elif stand["km_ende"] < 0:
+        raise pruefungen.UngueltigeDaten(
+            "Ungültiger Wert in Spalte km_ende.", "km_ende"
+        )
 
 
 def _unterart_pruefen(a: Anfrage, datensatz: dict, vorher: dict | None) -> None:
@@ -251,6 +270,7 @@ _KATEGORIEN = (
     "versicherung",
     "behoerde",
     "wartung",
+    "tuning",
     "pflege",
     "leasing_miete",
     "dienstwagen",
@@ -266,12 +286,23 @@ _STANDARD_UNTERARTEN = {
         "Inspektion",
         "Reparatur",
         "Verschleißteile",
-        "Nachrüstung",
         "Reifen",
         "Motoröl",
         "AdBlue",
         "Kühlmittel",
         "Scheibenwasser",
+    ],
+    "tuning": [
+        "Felgen/Räder",
+        "Fahrwerk",
+        "Abgasanlage",
+        "Motor/Leistung",
+        "Karosserie/Optik",
+        "Interior",
+        "Infotainment/Audio",
+        "Licht",
+        "Elektronik",
+        "Eintragung/Gutachten",
     ],
     "pflege": ["Wäsche", "Aufbereitung", "Pflegemittel"],
     "leasing_miete": ["Rate", "Sonderzahlung", "Abrechnung"],
@@ -284,6 +315,7 @@ _STANDARD_UNTERARTEN = {
 _STANDARD_CHECKHEFT = {
     "wartung": {"an": True, "ausnahmen": ["AdBlue"]},
     "behoerde": {"an": False, "ausnahmen": ["Hauptuntersuchung"]},
+    "tuning": {"an": True, "ausnahmen": []},
 }
 _STANDARD_KRAFTSTOFFSORTEN = {
     "benzin": ["Super E10", "Super E5", "Super Plus", "Premium-Benzin"],
@@ -685,12 +717,13 @@ def _vorschlaege(a: Anfrage, daten: dict) -> dict:
             if feld == "material":
                 quellen += posten["positionen"] or []
             for quelle in quellen:
-                wert = (quelle.get(feld) or "").strip()
-                if not wert or len(wert) > _MAX_VORSCHLAGSLAENGE:
-                    continue
-                eintrag = zaehler.setdefault(wert.casefold(), [{}, ""])
-                eintrag[0][wert] = eintrag[0].get(wert, 0) + 1
-                eintrag[1] = max(eintrag[1], posten["datum"])
+                text = (quelle.get(feld) or "").strip()
+                for wert in material.trenne(text) if feld == "material" else [text]:
+                    if not wert or len(wert) > _MAX_VORSCHLAGSLAENGE:
+                        continue
+                    eintrag = zaehler.setdefault(wert.casefold(), [{}, ""])
+                    eintrag[0][wert] = eintrag[0].get(wert, 0) + 1
+                    eintrag[1] = max(eintrag[1], posten["datum"])
     rangfolge = []
     for schreibweisen, neuestes in zaehler.values():
         haeufig = max(schreibweisen, key=lambda s: schreibweisen[s])

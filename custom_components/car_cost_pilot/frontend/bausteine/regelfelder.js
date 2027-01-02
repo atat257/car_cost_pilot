@@ -5,6 +5,18 @@ import { kilometer } from "../eingabe.js";
 import "./auswahlfeld.js";
 import { mitErklaerung } from "./erklaerung.js";
 
+export const KATEGORIEN = [
+  "behoerde",
+  "versicherung",
+  "leasing_miete",
+  "pflege",
+  "wartung",
+  "tuning",
+  "sonstiges",
+  "dienstwagen",
+  "einnahme",
+  "einnahme_energie",
+];
 export const RHYTHMEN = [1, 3, 6, 12];
 export const MIT_ZEITRAUM = ["behoerde", "versicherung", "leasing_miete", "dienstwagen", "sonstiges"];
 export const EINNAHMEN = ["einnahme", "einnahme_energie"];
@@ -26,6 +38,7 @@ function wahl({ name, label, paare, w, f, t, sprache, bei }) {
     .sprache=${sprache}
     .beschriftung=${label}
     .wert=${w[name]}
+    .fest=${name === "rhythmus"}
     .eintraege=${paare.map(([schluessel, text]) => ({ schluessel, text }))}
     .fehlertext=${f[name]}
     .pflicht=${true}

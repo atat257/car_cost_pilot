@@ -1,6 +1,6 @@
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { verbrauchstext } from "../bausteine/verbrauch.js";
-import { abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, tagMonat, zahl, zustand } from "../format.js";
+import { dezimaltrenner, abweichungstext, betrag, besitzdauer, datum, dezimal, mengeneinheit, tagMonat, zahl, zustand } from "../format.js";
 import { betragZuCent, datumUhrzeitAus } from "../eingabe.js";
 import { eingabefeld, festText, schluesselfeld } from "../formular.js";
 import { aktuellerWert, formular, karten, tabellen } from "../stile.js";
@@ -92,6 +92,7 @@ export class FahrzeugDetail extends DialogeBasis {
     this._w = null;
     this._fe = {};
     this._mitWertverlust = true;
+    this._aufgeklappt = new Map();
   }
 
   /** „Mit/Ohne Wertverlust“ gibt es nur bei Kauf und mit Finanzdetails; sonst gilt „mit“. */
@@ -121,6 +122,8 @@ export class FahrzeugDetail extends DialogeBasis {
     const liste = await this.api.fahrzeuge(true);
     const f = liste.eintraege.find((x) => x.id === this.unterpfad) ?? null;
     if (!f) return { fahrzeug: null, k: null };
+    // „Energie“ und „Kosten“ zeigen danach dieses Fahrzeug.
+    this.dispatchEvent(new CustomEvent("ccp-fahrzeug-gewaehlt", { detail: { id: f.id }, bubbles: true, composed: true }));
     const r = this.rechte;
     const bereich = (schluessel, aufruf) => this._ladeBereich(schluessel, aufruf, nr);
     this._besitzGeholt = false;
@@ -278,10 +281,10 @@ export class FahrzeugDetail extends DialogeBasis {
         ${fin ? html`<section class="karte">${this._kmVerlauf(f)}</section>` : nothing}
         ${fin ? html`<section class="karte">${this._jahre(f)}</section>` : nothing}
         <section class="karte">${this._kmStand()}</section>
-        ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f)}</section>`}
+        ${istElektro(f) ? nothing : html`<section class="karte">${this._preis(f, k)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._verbrauch(f, k)}</section>`}
         ${istElektro(f) ? nothing : html`<section class="karte">${this._abweichungKraftstoff(f, k)}</section>`}
-        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev")}</section>` : nothing}
+        ${laedtStrom(f) ? html`<section class=${f.antrieb === "phev" ? "karte ganz" : "karte"}>${this._strompreis(f.antrieb === "phev", k)}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._stromverbrauch(k)}</section>` : nothing}
         ${istElektro(f) ? html`<section class="karte">${this._abweichungStrom(k)}</section>` : nothing}
         <section class="karte ganz">${this._jahresueberblick(f)}</section>
@@ -304,13 +307,14 @@ export class FahrzeugDetail extends DialogeBasis {
     const zeilen = [
       this._kz(f.besitz && zustand(f.besitz, this.heute) === "zustand_beendet" ? t.besitzdauer : t.in_besitz, besitzdauer(k.zeit.besitzmonate, this.sprache)),
       this._kz(t.kilometerstand, mitEinheit(`${km(k.km.km_aktuell, this.sprache)} km`)),
-      this._kz(t.km_seit_uebernahme, mitEinheit(`${km(k.km.gefahren, this.sprache)} km`)),
+      // Bei fast neu übernommenem Fahrzeug sagt die Strecke nichts über den Kilometerstand hinaus.
+      f.besitz?.km_beginn < 20 ? nothing : this._kz(t.km_seit_uebernahme, mitEinheit(`${km(k.km.gefahren, this.sprache)} km`)),
       this._kz(t.fahrleistung, mitEinheit(k.km.fahrleistung_jahr == null ? "–" : `${km(k.km.fahrleistung_jahr, this.sprache)} ${t.km_jahr}`)),
     ];
     const verbrauch = verbrauchstext(k, f.kraftstoffart, this.sprache);
-    if (verbrauch) {
-      const paar = k.mix?.l_100km != null && k.mix.kwh_100km != null;
-      zeilen.push(this._kz(phev && !paar ? t.kraftstoffverbrauch : t.verbrauch, verbrauch));
+    const mengen = this._mengen(f);
+    if (verbrauch || mengen.length) {
+      zeilen.push(this._kz(t.energiebedarf, html`${verbrauch ?? "–"}${mengen.map((m) => html`<small class="unter">${m}</small>`)}`));
     }
     const energie = k.kosten?.je_km.energie;
     if ((elektro || phev) && energie != null) zeilen.push(this._kz(t.energiekosten, dezimal(energie, 2, 2, this.sprache), "€/100 km"));
@@ -320,10 +324,6 @@ export class FahrzeugDetail extends DialogeBasis {
       zeilen.push(this._kz(t.kosten, mitEinheit(jeMonat == null ? "–" : `${dezimal(jeMonat / 100, 2, 2, this.sprache)} ${t.euro_monat}`)));
     }
     if (k.km.prognose_ende != null) zeilen.push(this._kz(t.prognose, km(k.km.prognose_ende, this.sprache), "km"));
-    if (f.besitz?.vereinbarte_laufleistung_km != null) {
-      const bezug = f.besitz.laufleistung_bezug === "laufzeit" ? t.en_km_laufzeit : f.besitz.laufleistung_bezug === "jahr" ? t.en_km_jahr : "";
-      zeilen.push(this._kz(t.km_vereinbart, km(f.besitz.vereinbarte_laufleistung_km, this.sprache), `km ${bezug}`.trim()));
-    }
     return html`<dl class="kennzahlen">${zeilen}</dl>
       ${this._wertverlustWaehlbar(f)
         ? html`<div class="wertverlustwahl">${umschaltgruppe({
@@ -333,6 +333,18 @@ export class FahrzeugDetail extends DialogeBasis {
             beschriftung: t.kat_wertverlust,
           })}</div>`
         : nothing}`;
+  }
+
+  /** Getankte und geladene Menge seit Übernahme aus den Kalenderjahren; ohne Antwort leer. */
+  _mengen(f) {
+    const jahre = this._b.kalenderjahre?.w?.eintraege ?? [];
+    return [
+      ["liter_ml", this.t.menge_getankt, mengeneinheit(f.kraftstoffart)],
+      ["geladen_wh", this.t.menge_geladen, "kWh"],
+    ].flatMap(([feld, text, einheit]) => {
+      const summe = jahre.reduce((s, j) => s + (j[feld] ?? 0), 0);
+      return summe ? [text.replace("{menge}", `${dezimal(summe / 1000, 0, 0, this.sprache)} ${einheit}`)] : [];
+    });
   }
 
   /** Tag eines Zeitpunkts in der Zeitzone von Home Assistant. */
@@ -509,7 +521,10 @@ export class FahrzeugDetail extends DialogeBasis {
     const hinweise = k.hinweise
       .map((h) => ({ restwert_fehlt: t.hinweis.restwert_fehlt, nachzahlung_nicht_berechnet: t.hinweis.nachzahlung_nicht_berechnet, ladungen_fehlen: t.hinweis.ladungen_fehlen })[h.code])
       .filter(Boolean);
+    // Je Fahrzeug gemerkt, bis die Ansicht verlassen wird.
+    if (!this._aufgeklappt.has(f.id)) this._aufgeklappt.set(f.id, new Set());
     return html`<ccp-kostenband
+      .offen=${this._aufgeklappt.get(f.id)}
       .sprache=${this.sprache}
       ?schmal=${this.schmal}
       .kosten=${k.kosten}
@@ -611,24 +626,32 @@ export class FahrzeugDetail extends DialogeBasis {
     ></ccp-diagramm>`;
   }
 
-  _preis(f) {
+  /** Nach Menge gewichteter Preis seit Übernahme; ohne Wert entfällt der Satz. */
+  _durchschnitt(cent, einheit) {
+    if (cent == null || !this.rechte?.finanzdetails) return nothing;
+    const satz = this.t.abweichung_schnitt.replace("{wert}", dezimal(cent / 100, 3, 3, this.sprache)).replace("{einheit}", einheit);
+    return html`<p class="leise">${mitEinheit(satz)}</p>`;
+  }
+
+  _preis(f, k) {
     const t = this.t;
     return this._bereich(t.kraftstoffpreis, "tankungen", (w) => {
       const p = this._sortiert(w)
         .filter((x) => x.menge_ml > 0 && x.betrag_cent != null)
         .map((x) => ({ tag: this._tag(x.zeitpunkt), wert: (x.betrag_cent * 10) / x.menge_ml }));
-      return this._linie(t.kraftstoffpreis, p, `€/${mengeneinheit(f.kraftstoffart)}`, 3);
+      const einheit = `€/${mengeneinheit(f.kraftstoffart)}`;
+      return html`${this._linie(t.kraftstoffpreis, p, einheit, 3)}${this._durchschnitt(k?.verbrauch?.preis_je_liter_cent, einheit)}`;
     });
   }
 
-  _strompreis(ganz) {
+  _strompreis(ganz, k) {
     const titel = this.t.strompreis;
     return this._bereich(titel, "ladungen", (w) => {
       const punkte = [...w.eintraege]
         .sort((a, b) => String(a.start).localeCompare(String(b.start)))
         .filter((x) => x.cent_je_kwh != null)
         .map((x) => ({ tag: this._tag(x.start), wert: x.cent_je_kwh / 100 }));
-      return this._linie(titel, punkte, "€/kWh", 3, ganz);
+      return html`${this._linie(titel, punkte, "€/kWh", 3, ganz)}${this._durchschnitt(k?.strom?.preis_je_kwh_cent, "€/kWh")}`;
     });
   }
 
@@ -856,6 +879,10 @@ export class FahrzeugDetail extends DialogeBasis {
     add(t.kennzeichen, f.kennzeichen);
     add(t.baujahr, f.baujahr);
     add(t.besitz_seit, b?.beginn ? datum(b.beginn, this.sprache) : t.kein_besitz);
+    if (b?.vereinbarte_laufleistung_km != null) {
+      const bezug = { laufzeit: t.km_fuer_laufzeit, jahr: t.en_km_jahr }[b.laufleistung_bezug] ?? "";
+      add(t.km_vereinbart, `${km(b.vereinbarte_laufleistung_km, this.sprache)} km ${bezug}`.trim());
+    }
     if (!istElektro(f) && f.tankvolumen_ml != null) add(t.tankvolumen, `${zahl(f.tankvolumen_ml / 1000, this.sprache)} ${mengeneinheit(f.kraftstoffart)}`);
     if (f.akku_netto_wh != null) add(t.akku, `${zahl(f.akku_netto_wh / 1000, this.sprache)} kWh`);
     if (fin) {
@@ -898,7 +925,7 @@ export class FahrzeugDetail extends DialogeBasis {
 
   _wertOeffnen(x) {
     this._w = x
-      ? { datum: x.datum, wert: festText(x.wert_cent, 2, ","), quelle: x.quelle_art ?? "schaetzung" }
+      ? { datum: x.datum, wert: festText(x.wert_cent, 2, dezimaltrenner(this.sprache)), quelle: x.quelle_art ?? "schaetzung" }
       : { datum: "", wert: "", quelle: "schaetzung" };
     this._fe = {};
     this.oeffne("restwert", x);
@@ -914,7 +941,7 @@ export class FahrzeugDetail extends DialogeBasis {
     const fe = this._fe;
     return html`<form class="formular" novalidate @submit=${(ev) => this._wertSpeichern(ev, eintrag)}>
       ${eingabefeld({ id: "w-datum", label: t.datum, art: "date", wert: w.datum, bei: (v) => this._setze("datum", v), pflicht: true, fehler: fe.datum })}
-      ${eingabefeld({ id: "w-wert", label: t.wert, modus: "decimal", wert: w.wert, bei: (v) => this._setze("wert", v), pflicht: true, einheit: "€", fehler: fe.wert })}
+      ${eingabefeld({ id: "w-wert", label: t.wert, stellen: 2, modus: "decimal", wert: w.wert, bei: (v) => this._setze("wert", v), pflicht: true, einheit: "€", fehler: fe.wert })}
       ${schluesselfeld({
         id: "w-quelle",
         label: t.quelle,

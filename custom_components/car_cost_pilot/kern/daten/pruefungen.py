@@ -204,6 +204,7 @@ _KATEGORIEN = frozenset(
         "leasing_miete",
         "pflege",
         "wartung",
+        "tuning",
         "sonstiges",
         "dienstwagen",
         "einnahme",

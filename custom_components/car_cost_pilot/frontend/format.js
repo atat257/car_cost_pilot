@@ -116,3 +116,9 @@ export function jeStrecke(ctJeKm, je100, einheit, sprache) {
   const stellen = je100 ? 2 : 3;
   return `${dezimal(je100 ? ctJeKm : ctJeKm / 100, stellen, stellen, sprache)} ${einheit}`;
 }
+
+/** Vergleich nach dem angezeigten Text in der Sprache der Oberfläche: „Ä“ steht bei „A“, Zahlen nach Wert. */
+export function nachText(sprache, text = (x) => x) {
+  const sortierer = new Intl.Collator(sprache, { numeric: true });
+  return (a, b) => sortierer.compare(text(a), text(b));
+}

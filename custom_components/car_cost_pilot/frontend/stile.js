@@ -31,11 +31,13 @@ export const variablen = css`
   --ccp-d-wertverlust: #257de0; --ccp-d-leasing_miete: #257de0; --ccp-d-dienstwagen: #257de0;
   --ccp-d-tanken: #f47230; --ccp-d-laden: #00b894; --ccp-d-versicherung: #6a4ce2;
   --ccp-d-behoerde: #f2a600; --ccp-d-wartung: #ee7fac; --ccp-d-pflege: #008a17; --ccp-d-sonstiges: #8a8a8a;
+  --ccp-d-tuning: #0b5c73;
 }
 :host([dunkel]) {
   --ccp-d-wertverlust: #338ced; --ccp-d-leasing_miete: #338ced; --ccp-d-dienstwagen: #338ced;
   --ccp-d-tanken: #e76624; --ccp-d-laden: #00a888; --ccp-d-versicherung: #9887ef;
   --ccp-d-behoerde: #d28e05; --ccp-d-wartung: #e24d8b; --ccp-d-pflege: #0aac23; --ccp-d-sonstiges: #8f8f8f;
+  --ccp-d-tuning: #8cd3e6;
 }
 :host([schmal]) { --ccp-hoehe: 44px; }
 /* Eigene Farben nur, wenn die Wahl vom Thema abweicht. */
@@ -265,7 +267,7 @@ export const detail = css`
 .diagramm { position: relative; margin-top: 12px; }
 .diagramm svg { display: block; width: 100%; height: auto; overflow: visible; }
 .diagramm text { font-size: 12px; fill: var(--ccp-leise); font-variant-numeric: tabular-nums; }
-.diagramm .gitter { stroke: var(--ccp-rand); stroke-width: 1; }
+.diagramm .gitter, .diagramm .strich { stroke: var(--ccp-rand); stroke-width: 1; }
 .diagramm .linie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .diagramm .ende { stroke: var(--ccp-flaeche); stroke-width: 2; }
 .diagramm .zeiger { stroke: var(--ccp-leise); stroke-width: 1; }

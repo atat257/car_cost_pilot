@@ -215,7 +215,7 @@ describe("Bordcomputer im Ladeformular", () => {
   });
 
   it.each([
-    ["mit beiden Werten", { anzeige_ab_laden: "45.0", anzeige_reset_km: 1800 }, "45.0", "1800"],
+    ["mit beiden Werten", { anzeige_ab_laden: "45.0", anzeige_reset_km: 1800 }, "45.0", "1.800"],
     ["ohne beide Werte", {}, "", ""],
   ])("test_p13_Bearbeiten übernimmt „Ab Laden“ und den Zähler-Reset: %s", async (_n, extra, laden, reset) => {
     const eintraege = [vorher(extra)];

@@ -1,6 +1,9 @@
 // Gemeinsame Bausteine für Eingabefelder: Beschriftung mit `for`, Steuerelement im Rahmen,
 // der Fehlertext steht außerhalb der Beschriftung und wird über aria-describedby verbunden.
-import { html, nothing } from "./vendor/lit/lit-all.min.js";
+import { Directive, directive, html, noChange, nothing } from "./vendor/lit/lit-all.min.js";
+import { ohneTrenner } from "./eingabe.js";
+import { dezimaltrenner, nachText } from "./format.js";
+import { aktiveSprache } from "./texte.js";
 
 /** Ganze Zahl (Cent, Milliliter) als Text mit `stellen` Nachkommastellen. */
 export function festText(n, stellen, trenner, kuerzen = false) {
@@ -11,6 +14,33 @@ export function festText(n, stellen, trenner, kuerzen = false) {
   if (kuerzen) bruch = bruch.replace(/0+$/, "");
   return bruch ? `${ganz}${trenner}${bruch}` : String(ganz);
 }
+
+/** Zahlentext mit Tausender- und Dezimalzeichen der Sprache; Unlesbares bleibt, wie es ist. */
+export function gruppiert(text, stellen, sprache = aktiveSprache()) {
+  const m = /^(-?)(\d+)(?:[.,](\d+))?$/.exec(ohneTrenner(text, stellen) ?? "");
+  if (!m || (m[3]?.length ?? 0) > stellen) return text;
+  const komma = dezimaltrenner(sprache);
+  const ganz = m[2].replace(/\B(?=(\d{3})+$)/g, komma === "," ? "." : ",");
+  return `${m[1]}${ganz}${m[3] ? komma + m[3] : ""}`;
+}
+
+/** Beim Verlassen fallen die getippten Trennzeichen aus dem gehaltenen Wert. */
+function zahlVerlassen(feld, f) {
+  const ohne = ohneTrenner(feld.value, f.stellen) ?? feld.value;
+  if (ohne !== feld.value) f.bei(ohne);
+  feld.value = gruppiert(ohne, f.stellen);
+}
+
+/** Zahlenfeld: ohne Cursor mit Trennzeichen, beim Bearbeiten der gehaltene Text ohne. */
+const zahlwert = directive(
+  class extends Directive {
+    update({ element }, [text, stellen]) {
+      const soll = element.matches(":focus") && !element.readOnly ? text : gruppiert(text, stellen);
+      if (element.value !== soll) element.value = soll;
+      return noChange;
+    }
+  },
+);
 
 function attribute(f) {
   return {
@@ -76,13 +106,15 @@ export function eingabefeld(f) {
       type=${f.art ?? "text"}
       inputmode=${f.modus ?? nothing}
       autocomplete="off"
-      .value=${f.wert}
+      .value=${f.stellen === undefined ? f.wert : zahlwert(f.wert, f.stellen)}
       ?required=${f.pflicht}
       ?readonly=${f.nurLesen}
       aria-required=${a.pflicht}
       aria-invalid=${a.ungueltig}
       aria-describedby=${a.beschrieben}
       @input=${f.bei && ((e) => f.bei(e.target.value))}
+      @focus=${f.stellen === undefined || f.nurLesen ? nothing : ((e) => (e.target.value = f.wert))}
+      @blur=${f.stellen === undefined || f.nurLesen ? nothing : ((e) => zahlVerlassen(e.target, f))}
     />`,
   );
 }
@@ -101,7 +133,9 @@ export function schluesselfeld(f) {
       @change=${(e) => f.bei(e.target.value)}
     >
       ${f.leer === false ? nothing : html`<option value="" .selected=${f.wert === ""}></option>`}
-      ${f.optionen.map((o) => html`<option value=${o.wert} .selected=${o.wert === f.wert}>${o.text}</option>`)}
+      ${[...f.optionen]
+        .sort(nachText(aktiveSprache(), (o) => o.text))
+        .map((o) => html`<option value=${o.wert} .selected=${o.wert === f.wert}>${o.text}</option>`)}
     </select>`,
   );
 }
@@ -120,7 +154,7 @@ export function auswahlfeld(f) {
       @change=${(e) => f.bei(e.target.value)}
     >
       <option value="" .selected=${f.wert === ""}></option>
-      ${f.optionen.map((o) => html`<option value=${o} .selected=${o === f.wert}>${o}</option>`)}
+      ${[...f.optionen].sort(nachText(aktiveSprache())).map((o) => html`<option value=${o} .selected=${o === f.wert}>${o}</option>`)}
     </select>`,
   );
 }

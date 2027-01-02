@@ -3,7 +3,9 @@
 // `mehrfach` (mehrere Schlüssel als Chips).
 import { LitElement, css, html, live, nothing } from "../vendor/lit/lit-all.min.js";
 import { beobachteFenster, fensterMasse } from "../bruecke.js";
+import { nachText } from "../format.js";
 import { symbol } from "../symbole.js";
+import { TRENNER, trenne } from "./material.js";
 import { uebersetzer } from "../texte.js";
 
 const SICHTBAR = 8;
@@ -33,12 +35,15 @@ class CcpAuswahlfeld extends LitElement {
     art: { type: String },
     beschriftung: { type: String },
     eintraege: { attribute: false },
+    fest: { attribute: false },
     wert: { attribute: false },
     sprache: { type: String },
     fehlertext: { attribute: false },
     pflicht: { attribute: false },
     optional: { attribute: false },
     kompakt: { type: Boolean, reflect: true },
+    teile: { type: Boolean },
+    hinweis: { attribute: false },
     _text: { state: true },
     _offen: { state: true },
     _aktiv: { state: true },
@@ -73,6 +78,7 @@ class CcpAuswahlfeld extends LitElement {
     .pfeil .symbol { width: 18px; height: 18px; transform: rotate(90deg); }
     .zeile { min-height: 16px; margin-top: 4px; font-size: 12px; line-height: 16px; }
     .fehler { color: var(--ccp-fehler); }
+    .hinweis { color: var(--ccp-leise); }
     /* Für Werkzeugleisten: so hoch wie die Schaltflächen daneben, Beschriftung nur für Screenreader. */
     :host([kompakt]) label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     :host([kompakt]) .box { flex-wrap: nowrap; height: var(--ccp-hoehe); min-height: var(--ccp-hoehe); padding-block: 0; }
@@ -134,17 +140,37 @@ class CcpAuswahlfeld extends LitElement {
     liste.scrollTop = this._start * liste.querySelector('[role="option"]').offsetHeight;
   }
 
+  /** Anzeigefolge: leerer Eintrag zuerst, beendete zuletzt, sonst nach Text; `fest` lässt die Folge stehen. */
+  _folge(eintraege) {
+    if (this.fest) return eintraege;
+    const nach = nachText(this.sprache, (e) => e.text);
+    return [...eintraege].sort((a, b) => (b.schluessel === "") - (a.schluessel === "") || !!a.ende - !!b.ende || nach(a, b));
+  }
+
   /** Auswählbare Einträge: bei `mehrfach` ohne die gewählten, bei `auswahl` mit einem fremden aktuellen Wert. */
   _alle() {
-    if (this.art === "mehrfach") return this.eintraege.filter((e) => !this.wert.includes(e.schluessel));
+    if (this.art === "mehrfach") return this._folge(this.eintraege.filter((e) => !this.wert.includes(e.schluessel)));
     if (this.art === "auswahl" && this.wert !== "" && !this.eintraege.some((e) => e.schluessel === this.wert)) {
-      return [{ schluessel: this.wert, text: String(this.wert) }, ...this.eintraege];
+      return this._folge([{ schluessel: this.wert, text: String(this.wert) }, ...this.eintraege]);
     }
-    return this.eintraege;
+    return this._folge(this.eintraege);
+  }
+
+  /** Bei `teile`: Grenzen des Teils an der Schreibmarke. */
+  _teil() {
+    const text = this._anzeige();
+    const marke = Math.min(this._marke ?? text.length, text.length);
+    // Das Komma ohne folgende Ziffer trennt erst beim Weiterschreiben, deshalb die Grenzen am ganzen Text.
+    const grenzen = [-1, ...[...text.matchAll(new RegExp(TRENNER, "g"))].map((m) => m.index), text.length];
+    const i = grenzen.findIndex((g) => g >= marke);
+    return { text, von: grenzen[i - 1] + 1, bis: grenzen[i] };
   }
 
   _treffer() {
-    return filtere(this._alle(), this._text ?? "");
+    if (!this.teile) return filtere(this._alle(), this._text ?? "");
+    const { text, von, bis } = this._teil();
+    const da = new Set(trenne(`${text.slice(0, von)}\n${text.slice(bis)}`).map((m) => m.toLowerCase()));
+    return filtere(this._alle().filter((e) => !da.has(e.text.toLowerCase())), text.slice(von, bis));
   }
 
   _textVon(schluessel) {
@@ -163,17 +189,45 @@ class CcpAuswahlfeld extends LitElement {
   }
 
   _waehle(eintrag) {
+    if (this.teile) return this._ersetze(eintrag.text);
     this._text = undefined;
     this._offen = false;
     this._aktiv = -1;
     this._melde(this.art === "mehrfach" ? [...this.wert, eintrag.schluessel] : this.art === "frei" ? eintrag.text : eintrag.schluessel);
   }
 
+  /** Nur den Teil an der Schreibmarke ersetzen, der Rest bleibt zeichengenau. */
+  _ersetze(material) {
+    const { text, von, bis } = this._teil();
+    const teil = text.slice(von, bis);
+    const davor = teil.slice(0, teil.length - teil.trimStart().length);
+    const danach = teil.trim() ? teil.slice(teil.trimEnd().length) : "";
+    const ende = von + davor.length + material.length;
+    this._text = undefined;
+    this._offen = false;
+    this._aktiv = -1;
+    this._marke = ende;
+    this._melde(text.slice(0, von) + davor + material + danach + text.slice(bis));
+    this.updateComplete.then(() => this.renderRoot.querySelector("input").setSelectionRange(ende, ende));
+  }
+
   _entferne(schluessel) {
     this._melde(this.wert.filter((s) => s !== schluessel));
   }
 
+  /** Schreibmarke merken; wandert sie, ändert sich die Liste. */
+  _gemarkt(ereignis) {
+    const marke = ereignis.target.selectionStart;
+    // Die Pfeiltasten auf und ab bewegen die Liste, nicht die Schreibmarke.
+    if (!this.teile || ereignis.key === "ArrowUp" || ereignis.key === "ArrowDown" || marke === this._marke) return;
+    this._marke = marke;
+    this._aktiv = -1;
+    this._start = 0;
+    this.requestUpdate();
+  }
+
   _eingabe(ereignis) {
+    this._marke = ereignis.target.selectionStart;
     this._text = ereignis.target.value;
     this._offen = true;
     this._aktiv = -1;
@@ -294,10 +348,15 @@ class CcpAuswahlfeld extends LitElement {
           aria-controls="${this._kennung}-liste"
           aria-activedescendant=${hatListe && this._aktiv >= 0 ? `${this._kennung}-o${this._aktiv}` : nothing}
           aria-invalid=${this._fehler || this.fehlertext ? "true" : "false"}
-          aria-describedby=${[this._fehler && `${this._kennung}-liste-fehler`, this.fehlertext && `${this._kennung}-fehler`].filter(Boolean).join(" ") || nothing}
+          aria-describedby=${[this._fehler && `${this._kennung}-liste-fehler`, this.fehlertext && `${this._kennung}-fehler`, this.hinweis && `${this._kennung}-hinweis`].filter(Boolean).join(" ") || nothing}
           .value=${live(this._anzeige())}
           @focus=${() => (this._offen = true)}
-          @click=${() => (this._offen = true)}
+          @click=${(e) => {
+            this._gemarkt(e);
+            this._offen = true;
+          }}
+          @keyup=${(e) => this._gemarkt(e)}
+          @select=${(e) => this._gemarkt(e)}
           @input=${(e) => this._eingabe(e)}
           @keydown=${(e) => this._taste(e)}
           @blur=${() => this._verlassen()}
@@ -312,6 +371,7 @@ class CcpAuswahlfeld extends LitElement {
       ${this.kompakt
         ? nothing
         : html`<div class="zeile">
+            ${this.hinweis ? html`<div class="hinweis" id="${this._kennung}-hinweis">${this.hinweis}</div>` : nothing}
             ${this._fehler ? html`<div class="fehler" id="${this._kennung}-liste-fehler" role="alert">${t("bitte_aus_liste")}</div>` : nothing}
             ${this.fehlertext ? html`<div class="fehler" id="${this._kennung}-fehler">${this.fehlertext}</div>` : nothing}
           </div>`}

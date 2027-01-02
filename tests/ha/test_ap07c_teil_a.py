@@ -16,6 +16,7 @@ import pytest
 from .hilfen_ap05 import datei, fahrzeugzeile, hochladen, kennung
 from .hilfen_ws import (
     BESITZ,
+    FAHRZEUG,
     FEHLENDE_ID,
     PROFILE,
     Umgebung,
@@ -27,7 +28,13 @@ from .hilfen_ws import (
 )
 
 UNGUELTIG = ("invalid_format", "ungueltige_daten")
-STANDARD = {"darstellung": "auto", "jahre_zusammenfassen": "aus"}
+STANDARD = {
+    "darstellung": "auto",
+    "jahre_zusammenfassen": "aus",
+    "start_mobil": "tanken",
+    "checkheft_sortierung": "alt_neu",
+}
+
 WURZEL = Path(__file__).resolve().parents[2]
 
 
@@ -314,9 +321,9 @@ async def test_p3_jahre_zusammenfassen_speichern_und_abweisen(umgebung, hass_cli
     await speichern("admin", "an")
     await speichern("admin", "aus")
     erwartet = {
-        "erfassen": {"darstellung": "auto", "jahre_zusammenfassen": "an"},
-        "finanz": {"darstellung": "dunkel", "jahre_zusammenfassen": "aus"},
-        "admin": {"darstellung": "auto", "jahre_zusammenfassen": "aus"},
+        "erfassen": STANDARD | {"jahre_zusammenfassen": "an"},
+        "finanz": STANDARD | {"darstellung": "dunkel"},
+        "admin": STANDARD,
     }
     assert await alle() == erwartet
     assert "jahre_zusammenfassen" in json.dumps(await umgebung.ok("protokoll"))
@@ -593,3 +600,157 @@ def test_p6_frontend_ohne_kleinschreibung_erzwingen():
             if re.search(muster, text):
                 treffer.append((pfad.name, muster))
     assert not treffer, treffer
+
+
+# ------------------------------------------------------------ Startansicht mobil
+async def test_p4_start_mobil_werte_und_ablehnung(umgebung, hass_client):
+    async def lesen(profil="erfassen"):
+        return (await umgebung.ok("eigene_einstellungen", profil))["start_mobil"]
+
+    async def speichern(wert):
+        await umgebung.ok(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel="start_mobil",
+            wert=wert,
+        )
+
+    assert await lesen() == "tanken"
+    for wert in ("fahrzeuge", "tankungen", "tanken", "kosten"):
+        await speichern(wert)
+        assert await lesen() == wert
+    assert await lesen("admin") == "tanken"
+    vorher = await umgebung.dump()
+    for wert in ("uebersicht", "", None, 1, ["kosten"]):
+        fehler = await umgebung.fehler(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel="start_mobil",
+            wert=wert,
+        )
+        assert fehler["code"] in UNGUELTIG, (wert, fehler)
+    assert await umgebung.dump() == vorher
+    client = await hass_client(umgebung.token["admin"])
+    assert "start_mobil" not in json.dumps(await _export(umgebung, client))
+
+
+# ------------------------------------------------------------ Sortierung Checkheft
+async def test_p20_checkheft_sortierung_werte_und_ablehnung(umgebung, hass_client):
+    schluessel = "checkheft_sortierung"
+
+    async def lesen(profil="erfassen"):
+        return (await umgebung.ok("eigene_einstellungen", profil))[schluessel]
+
+    async def speichern(befehl, wert):
+        return await befehl(
+            "eigene_einstellung_speichern",
+            "erfassen",
+            schluessel=schluessel,
+            wert=wert,
+        )
+
+    assert await lesen() == "alt_neu"
+    for wert in ("neu_alt", "alt_neu", "neu_alt"):
+        await speichern(umgebung.ok, wert)
+        assert await lesen() == wert
+    assert await lesen("admin") == "alt_neu"
+    vorher = await umgebung.dump()
+    for wert in ("neu", "", None, 1, ["neu_alt"]):
+        fehler = await speichern(umgebung.fehler, wert)
+        assert fehler["code"] in UNGUELTIG, (wert, fehler)
+    assert await umgebung.dump() == vorher
+    client = await hass_client(umgebung.token["admin"])
+    assert schluessel not in json.dumps(await _export(umgebung, client))
+
+
+# ------------------------------------------------------------ Trennen der Materialien
+TRENNFAELLE = json.loads(
+    (Path(__file__).parents[1] / "material_trennfaelle.json").read_text("utf-8")
+)
+
+
+async def _materialwagen(umgebung, *texte: str, positionen=()) -> str:
+    """Fahrzeug mit je einem Kostenposten pro Materialtext."""
+    fz = (await umgebung.ok("fahrzeug_speichern", werte=dict(FAHRZEUG)))["id"]
+    await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz})
+    for text in texte:
+        await _posten(umgebung, fz, "2025-07-01", material=text)
+    if positionen:
+        await _posten(
+            umgebung,
+            fz,
+            "2025-07-02",
+            betrag_cent=100 * len(positionen),
+            positionen=[
+                {"bezeichnung": "Teil", "betrag_cent": 100, "material": m}
+                for m in positionen
+            ],
+        )
+    return fz
+
+
+async def _materialien(umgebung, fz, profil="admin") -> list[str]:
+    antwort = await umgebung.ok(
+        "kostenposten_vorschlaege", profil, feld="material", fahrzeug_id=fz
+    )
+    return antwort["werte"]
+
+
+def _gleich(werte) -> list[str]:
+    return sorted(w.casefold() for w in werte)
+
+
+async def test_p19_vorschlaege_trennen_posten_und_positionen(umgebung):
+    abweichungen = []
+    for fall in TRENNFAELLE:
+        if not fall["text"].strip():
+            continue
+        for ort in ("posten", "position"):
+            texte = (fall["text"],) if ort == "posten" else ()
+            positionen = (fall["text"],) if ort == "position" else ()
+            fz = await _materialwagen(umgebung, *texte, positionen=positionen)
+            werte = await _materialien(umgebung, fz)
+            if _gleich(werte) != _gleich(fall["teile"]):
+                abweichungen.append((ort, fall["text"], fall["teile"], werte))
+    assert not abweichungen, abweichungen
+
+
+async def test_p19_teile_zaehlen_einzeln_und_text_bleibt(umgebung):
+    rang = await _materialwagen(umgebung, "Alpha, Beta", "Beta")
+    assert await _materialien(umgebung, rang) == ["Beta", "Alpha"]
+
+    lang = ", ".join(f"Dichtring Nr {n:02d}" for n in range(10))
+    assert len(lang) > 120
+    zu_lang = "x" * 121
+    fz = await _materialwagen(umgebung, lang, f"{zu_lang}, kurz")
+    werte = await _materialien(umgebung, fz)
+    assert _gleich(werte) == _gleich([*lang.split(", "), "kurz"])
+    gespeichert = await umgebung.db(
+        lambda v: [
+            z[0]
+            for z in v.execute(
+                "SELECT material FROM kostenposten WHERE fahrzeug_id = ?", (fz,)
+            )
+        ]
+    )
+    assert sorted(gespeichert) == sorted([lang, f"{zu_lang}, kurz"])
+
+
+async def test_p19_rechte_und_werkstatt_ungeteilt(umgebung):
+    fz = umgebung.ids["a"]
+    await _posten(
+        umgebung,
+        fz,
+        "2025-07-01",
+        material="Fremd A, Fremd B",
+        durchgefuehrt_von="Werkstatt A, Ort",
+    )
+    eigener = umgebung.benutzer["erfassen"].id
+    await _posten(umgebung, fz, "2025-07-02", eigener, material="Eigen A, Eigen B")
+    eigene = set(await _materialien(umgebung, fz, "erfassen"))
+    assert {"Eigen A", "Eigen B"} <= eigene
+    assert not [w for w in eigene if "Fremd" in w or "," in w]
+    alle = set(await _materialien(umgebung, fz))
+    assert {"Eigen A", "Eigen B", "Fremd A", "Fremd B"} <= alle
+    antwort = await umgebung.ok("kostenposten_vorschlaege", feld="durchgefuehrt_von")
+    assert "Werkstatt A, Ort" in antwort["werte"]
