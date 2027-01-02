@@ -4,6 +4,7 @@ import { betrag, datum, zahl, zustand } from "../format.js";
 import { normal } from "../bausteine/auswahlfeld.js";
 import { SEITE, Jahresstand, jahresbalken, jahresStile } from "../bausteine/jahresgruppen.js";
 import { symbol } from "../symbole.js";
+import { materialschilder, materialStile } from "../bausteine/material.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { DialogeBasis } from "./dialoge-basis.js";
 import { fahrzeugwahl, inaktivSchalter, waehlbareFahrzeuge } from "../bausteine/wahl.js";
@@ -31,6 +32,7 @@ export class Kosten extends DialogeBasis {
   static styles = [
     DialogeBasis.styles,
     jahresStile,
+    materialStile,
     css`
       .werkzeuge {
         align-items: flex-end;
@@ -273,7 +275,7 @@ export class Kosten extends DialogeBasis {
       [t.kilometerstand, w.km],
       [t.leistung_von, w.zeitraum],
       [t.durchgefuehrt_von, w.von],
-      [t.material, e.material ?? ""],
+      [t.material, e.material ? materialschilder(e.material) : ""],
       [t.tags, (e.tags ?? []).join(", ")],
       [t.spalte_betrag, w.betrag],
     ].filter(([, wert]) => wert !== "");
@@ -286,7 +288,7 @@ export class Kosten extends DialogeBasis {
             <h3>${t.positionen}</h3>
             <ul class="positionsliste">
               ${positionen.map(
-                (p) => html`<li><span>${p.bezeichnung}${p.material ? html` <small>${p.material}</small>` : nothing}</span><span class="zahl">${betrag(p.betrag_cent, this.sprache)}</span></li>`,
+                (p) => html`<li><span>${p.bezeichnung}${p.material ? materialschilder(p.material) : nothing}</span><span class="zahl">${betrag(p.betrag_cent, this.sprache)}</span></li>`,
               )}
               <li><b>${t.gesamtbetrag}</b><b class="zahl">${w.betrag}</b></li>
             </ul>

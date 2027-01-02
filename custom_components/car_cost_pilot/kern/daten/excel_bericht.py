@@ -44,7 +44,7 @@ TEXTE = frozenset(
             " datum durchgefuehrt_von ende fahrleistung fin"
             " fuellstand gefahren gesamt gesamt_ohne gezahlt hersteller hinweis"
             " ja jahr je_100km je_jahr je_monat kategorie kaufpreis kennzeichen"
-            " km km_beginn kommentar kraftstoffart kurs land leistung_bis"
+            " km km_beginn km_ende kommentar kraftstoffart kurs land leistung_bis"
             " leistung_von material menge modell nummer original position"
             " preis rate soc_nach soc_vor sorte stand tags uhrzeit unterart"
             " verbrauch verbrauch_strom verkaufspreis voll vor_uebernahme noch_nicht"
@@ -204,6 +204,7 @@ def _uebersicht(m: _Mappe, d: Mapping[str, Any], einheit: str) -> None:
     paar("beginn", (_tag(b["beginn"]), _DATUM))
     paar("ende", (_tag(b.get("ende")), _DATUM))
     paar("km_beginn", (b["km_beginn"], _KM))
+    paar("km_ende", (b["km_ende"], _KM))
     paar("kaufpreis", (_cent(b.get("kaufpreis_cent")), _EURO))
     paar("verkaufspreis", (_cent(b.get("verkaufspreis_cent")), _EURO))
     paar("rate", (_cent(b.get("rate_cent")), _EURO))

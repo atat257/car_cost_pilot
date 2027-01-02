@@ -17,11 +17,13 @@ def _teile(
 ) -> tuple[list[Messpunkt], list[Messpunkt]]:
     """Messpunkte nach Datum und Stand in zählende und zu niedrige teilen.
 
-    Der Beginn (ohne Kennung) steht an seinem Tag vor allen Belegen.
+    Der Beginn (ohne Kennung) steht an seinem Tag vor allen Belegen, das Ende danach.
     """
     zaehlende: list[Messpunkt] = []
     zu_niedrige: list[Messpunkt] = []
-    for punkt in sorted(messpunkte, key=lambda p: (p.datum, p.id is not None, p.km)):
+    for punkt in sorted(
+        messpunkte, key=lambda p: (p.datum, p.ende, p.id is not None, p.km)
+    ):
         if zaehlende and punkt.km < zaehlende[-1].km:
             zu_niedrige.append(punkt)
         else:

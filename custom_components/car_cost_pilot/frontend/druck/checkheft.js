@@ -31,11 +31,11 @@ tr.summe td { font-weight: 600; border-bottom: 0; }
 const zelle = (name, wert) => (wert == null || wert === "" ? nothing : html`<div><dt>${name}</dt><dd>${wert}</dd></div>`);
 
 /** Positionen mit Material; Beträge nur, wenn Kosten gezeigt werden. */
-export function positionen(e, kosten, sprache) {
+export function positionen(e, kosten, sprache, material = (m) => html` (${m})`) {
   if (!e.positionen.length) return nothing;
   return html`<ul>
     ${e.positionen.map(
-      (p) => html`<li>${p.bezeichnung}${p.material ? html` (${p.material})` : nothing}${kosten ? html`, ${betrag(p.betrag_cent, sprache)}` : nothing}</li>`,
+      (p) => html`<li>${p.bezeichnung}${p.material ? material(p.material) : nothing}${kosten ? html`, ${betrag(p.betrag_cent, sprache)}` : nothing}</li>`,
     )}
   </ul>`;
 }

@@ -717,6 +717,8 @@ export class KostenFormular extends LitElement {
       .beschriftung=${t.material_position}
       .wert=${p.material}
       .eintraege=${this._vorschlaege.material.map((x) => ({ schluessel: x, text: x }))}
+      .teile=${true}
+      .hinweis=${t.material_hinweis}
       .optional=${t.optional}
       @input=${(e) => this._setzePosition(i, "material", e.composedPath()[0].value)}
       @ccp-geaendert=${(e) => this._setzePosition(i, "material", e.detail.wert)}

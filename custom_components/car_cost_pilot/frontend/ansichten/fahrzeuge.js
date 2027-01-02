@@ -60,6 +60,16 @@ export class Fahrzeuge extends AnsichtBasis {
         object-fit: cover;
         border-radius: 12px 12px 0 0;
       }
+      .karte .werte {
+        row-gap: 4px;
+        align-items: baseline;
+      }
+      .seit {
+        display: inline-block;
+        white-space: nowrap;
+        font-size: 12px;
+        color: var(--ccp-leise);
+      }
       h2.gruppe {
         margin: 24px 0 8px;
         font-size: 14px;
@@ -231,9 +241,12 @@ export class Fahrzeuge extends AnsichtBasis {
         <dt>${zst === "zustand_beendet" ? t.besitzdauer : t.in_besitz}</dt>
         <dd>${besitzdauer(k.zeit.besitzmonate, this.sprache)}</dd>
         <dt>${t.kilometerstand}</dt>
-        <dd>${this._km(k.km.km_aktuell)}</dd>
-        <dt>${t.km_seit_uebernahme}</dt>
-        <dd>${this._km(k.km.gefahren)}</dd>
+        <dd>
+          ${this._km(k.km.km_aktuell)}
+          ${f.besitz.km_beginn >= 20 && typeof k.km.gefahren === "number"
+            ? html`<span class="seit">(${this._km(k.km.gefahren)} ${t.seit_uebernahme})</span>`
+            : nothing}
+        </dd>
       </dl>
       ${this._hinweise(k)}`;
   }

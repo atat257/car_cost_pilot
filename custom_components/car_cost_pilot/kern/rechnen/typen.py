@@ -86,6 +86,7 @@ class Besitz:
     kaufpreis_cent: int | None
     verkaufspreis_cent: int | None
     km_modell: str | None
+    km_ende: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +157,7 @@ class Messpunkt:
     datum: date
     km: int
     id: str | None = None
+    ende: bool = False  # Stand am Ende des Besitzes, nach allen Belegen des Tages
 
 
 # ------------------------------------------------------------------ Ergebnisse

@@ -67,6 +67,7 @@ export class Verwaltung extends AnsichtBasis {
     _gespeichert: { state: true },
     _aufFehler: { state: true },
     _start: { state: true },
+    _checkheft: { state: true },
   };
 
   static styles = [
@@ -272,6 +273,7 @@ export class Verwaltung extends AnsichtBasis {
     this._darstellung = "auto";
     this._jahre = false;
     this._start = "tanken";
+    this._checkheft = "alt_neu";
     this._land = "";
     this._waehrung = "";
     this._kat = null;
@@ -303,6 +305,7 @@ export class Verwaltung extends AnsichtBasis {
       this._darstellung = DARSTELLUNGEN.includes(eigene?.darstellung) ? eigene.darstellung : "auto";
       this._jahre = eigene?.jahre_zusammenfassen === "an";
       this._start = eigene?.start_mobil ?? "tanken";
+      this._checkheft = eigene?.checkheft_sortierung ?? "alt_neu";
       if (!einst) return;
       this._land = einst.standard_land;
       this._waehrung = einst.standard_waehrung;
@@ -516,6 +519,32 @@ export class Verwaltung extends AnsichtBasis {
     this.dispatchEvent(new CustomEvent("ccp-start", { detail: { wert }, bubbles: true, composed: true }));
   }
 
+  /** Reihenfolge im Checkheft; wirkt sofort wie die Darstellung. */
+  async _waehleCheckheft(wert) {
+    const alt = this._checkheft;
+    this._meldung = null;
+    this._checkheft = wert;
+    try {
+      await this.api.eigeneEinstellungSpeichern("checkheft_sortierung", wert);
+    } catch (fehler) {
+      this._checkheft = alt;
+      this._fehlerMelden(fehler);
+    }
+  }
+
+  _checkheftKarte() {
+    const t = this.t;
+    return html`<section class="karte">
+      <h3>${t.checkheft}</h3>
+      <label for="checkheft_sortierung">${t.checkheft_sortierung}</label>
+      <div class="eingabe">
+        <select id="checkheft_sortierung" @change=${(ev) => this._waehleCheckheft(ev.target.value)}>
+          ${["alt_neu", "neu_alt"].map((w) => html`<option value=${w} .selected=${w === this._checkheft}>${t[`checkheft_${w}`]}</option>`)}
+        </select>
+      </div>
+    </section>`;
+  }
+
   /** Startseite am Handy; angeboten wird nur, was der Benutzer sehen darf. */
   _startKarte() {
     const t = this.t;
@@ -568,6 +597,7 @@ export class Verwaltung extends AnsichtBasis {
         })}
       </section>
       ${this._startKarte()}
+      ${this._checkheftKarte()}
       <section class="karte">
         <h3>${t.listen_titel}</h3>
         <label class="schalter">

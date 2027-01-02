@@ -6,12 +6,13 @@ import { betrag, datum, dezimaltrenner, mengeneinheit, nachText, zustand } from 
 import { fotoLesen, fotoZuschneiden, inSpeicher } from "../bausteine/foto.js";
 import "../bausteine/foto-zuschnitt.js";
 import { symbol } from "../symbole.js";
+import { kmEndeMeldung, kmMeldung } from "../bausteine/kilometer.js";
 import { VerwaltungBasis } from "./verwaltung-basis.js";
 
 const ANTRIEBE = ["verbrenner", "hev", "phev", "elektro"];
 const KRAFTSTOFFE = ["benzin", "diesel", "lpg", "cng"];
 const BESITZ_FELDER = [
-  "art", "bezugsweg", "finanzierung", "beginn", "anmeldedatum", "ende", "ende_geplant", "km_beginn",
+  "art", "bezugsweg", "finanzierung", "beginn", "anmeldedatum", "ende", "ende_geplant", "km_beginn", "km_ende",
   "kaufpreis_cent", "verkaufspreis_cent", "rate_cent", "sonderzahlung_cent", "versicherung_inklusive",
   "vereinbarte_laufleistung_km", "laufleistung_bezug", "km_modell", "satz_mehr_eur_km", "satz_minder_eur_km",
   "bruttolistenpreis_cent", "zinssatz",
@@ -23,6 +24,8 @@ const WEGE = {
   leasing_miete: ["firmenangehoerige", "freier_markt"],
   dienstwagen: ["firmenangehoerige", "freier_markt"],
 };
+const kmEndeLabel = (t, art) => (art === "kauf" ? t.vw.km_ende_verkauf : t.vw.km_ende_rueckgabe);
+const vomKmEnde = (err) => !!err?.text?.includes("km_ende");
 /** Alter Kauf mit freiem Anbieter: gültig, aber noch nicht festgelegt. */
 const wegOffen = (b) => b?.art === "kauf" && b.bezugsweg === "freier_markt";
 const PROFIL = {
@@ -429,6 +432,12 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       return true;
     } catch (err) {
       if (err?.code === "unauthorized" || err?.code === "not_found") throw err;
+      if (vomKmEnde(err)) {
+        const meldung = await kmEndeMeldung(this.api, fahrzeug_id, daten.ende, daten.km_ende, this.sprache);
+        this._besitzOeffnen(this._dialog.eintrag);
+        this.zeigeFehlerfelder({ km_ende: meldung });
+        return false;
+      }
       this._meldeFehler({ ...err, text: `${this.t.vw.besitz}: ${this.grundText(err) ?? err.text}` });
       return false;
     }
@@ -472,6 +481,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       ende: b.ende ?? "",
       ende_geplant: !!b.ende_geplant,
       km_beginn: text(b.km_beginn),
+      km_ende: text(b.km_ende),
       kaufpreis_cent: geld(b.kaufpreis_cent),
       verkaufspreis_cent: geld(b.verkaufspreis_cent),
       rate_cent: geld(b.rate_cent),
@@ -509,7 +519,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
   }
 
   /** Prüft die Felder und legt die Angaben im Fahrzeugdialog ab; gesendet wird erst mit dem Fahrzeug. */
-  _besitzUebernehmen() {
+  async _besitzUebernehmen() {
     const t = this.t;
     const w = this._w;
     const fehler = {};
@@ -532,6 +542,12 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
     };
     const satz = (s) => dezimalText(s, 4);
     zahl("km_beginn", kilometer, t.fehler_km, true);
+    werte.km_ende = null;
+    if (w.ende && !w.ende_geplant) zahl("km_ende", kilometer, t.fehler_km);
+    if (werte.km_ende !== null && werte.km_ende < werte.km_beginn) {
+      const unten = { km: werte.km_beginn, datum: w.beginn, art: "uebernahme" };
+      fehler.km_ende = await kmMeldung(this.api, null, werte.km_ende, this.sprache, { unten });
+    }
     zahl("kaufpreis_cent", betragZuCent, t.fehler_betrag, w.art === "kauf");
     zahl("verkaufspreis_cent", betragZuCent, t.fehler_betrag);
     zahl("rate_cent", betragZuCent, t.fehler_betrag, w.art === "leasing_miete");
@@ -580,6 +596,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
         ${this.textFeld("km_beginn", t.vw.km_beginn, { stellen: 0, pflicht: true, modus: "numeric", einheit: "km" })}
         ${datumFeld("anmeldedatum", t.vw.anmeldedatum)} ${datumFeld("ende", t.vw.ende)}
         ${schalter("ende_geplant", t.vw.ende_geplant)}
+        ${w.ende && !w.ende_geplant
+          ? this.textFeld("km_ende", kmEndeLabel(t, w.art), { stellen: 0, modus: "numeric", einheit: "km" })
+          : nothing}
         ${this.wahlFeld("finanzierung", t.vw.finanzierung, paare(t.vw.finanzierungsart))}
         ${w.art === "kauf"
           ? html`${geld("kaufpreis_cent", t.kaufpreis, true)} ${geld("verkaufspreis_cent", t.verkaufspreis)}`
@@ -718,7 +737,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
         @click=${(e) => {
           e.preventDefault();
           const aktiv = zustand(b, this.heute) !== "zustand_beendet";
-          this._aktiv = { f, ein: !aktiv, datum: this.heute, preis: "", fehler: {}, meldung: null };
+          this._aktiv = { f, ein: !aktiv, datum: this.heute, km: "", preis: "", fehler: {}, meldung: null };
         }}
       />
       <span>${t.vw.ist_aktiv}${grund ? html` <span class="leise">(${grund})</span>` : nothing}</span>
@@ -755,6 +774,7 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
           : nothing
         : html`<div class="formular">
             ${feld("datum", t.vw.ende, { art: "date" })}
+            ${feld("km", kmEndeLabel(t, b.art), { stellen: 0, optional: t.optional, modus: "numeric", einheit: "km" })}
             ${b.art === "kauf"
               ? feld("preis", t.verkaufspreis, { stellen: 2, optional: t.optional, modus: "decimal", einheit: "€" })
               : nothing}
@@ -771,13 +791,18 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
 
   async _aktivSpeichern() {
     const t = this.t;
-    const { f, ein, datum: tag, preis } = this._aktiv;
+    const { f, ein, datum: tag, km, preis } = this._aktiv;
     const werte = { fahrzeug_id: f.id, ende: ein ? null : tag, ende_geplant: 0 };
     const fehler = {};
     if (ein) {
       if (f.besitz.verkaufspreis_cent != null) werte.verkaufspreis_cent = null;
+      if (f.besitz.km_ende != null) werte.km_ende = null;
     } else {
       if (!tag) fehler.datum = t.fehler_pflicht;
+      if (km.trim()) {
+        werte.km_ende = kilometer(km.trim());
+        if (werte.km_ende === null) fehler.km = t.fehler_km;
+      }
       if (preis.trim()) {
         werte.verkaufspreis_cent = betragZuCent(preis.trim());
         if (werte.verkaufspreis_cent === null) fehler.preis = t.fehler_betrag;
@@ -795,7 +820,9 @@ export class VerwaltungFahrzeuge extends VerwaltungBasis {
       this._datenGeaendert();
       await this.lade();
     } catch (err) {
-      this._aktiv = { ...this._aktiv, meldung: this.grundText(err) ?? err.text };
+      this._aktiv = vomKmEnde(err)
+        ? { ...this._aktiv, fehler: { km: await kmEndeMeldung(this.api, f.id, tag, werte.km_ende, this.sprache) } }
+        : { ...this._aktiv, meldung: this.grundText(err) ?? err.text };
       if (err?.code === "unauthorized") this._meldeFehler(err);
     } finally {
       this._beschaeftigt = false;

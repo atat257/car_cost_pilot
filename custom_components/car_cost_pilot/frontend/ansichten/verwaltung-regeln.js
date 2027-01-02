@@ -1,5 +1,5 @@
 // Verwaltungsbereich Regeln: wiederkehrende Kosten je Fahrzeug.
-import { html, nothing } from "../vendor/lit/lit-all.min.js";
+import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
 import { eingabefeld, festText } from "../formular.js";
 import { betragZuCent } from "../eingabe.js";
 import { betrag, datum, dezimaltrenner } from "../format.js";
@@ -9,6 +9,17 @@ import { EINNAHMEN, KATEGORIEN, MIT_ZEITRAUM, RHYTHMEN, regelPruefen, regelfelde
 
 export class VerwaltungRegeln extends VerwaltungBasis {
   static properties = { ...VerwaltungBasis.properties, _info: { state: true } };
+
+  /* Je Fahrzeug eine Tabelle, alle mit denselben Spaltenbreiten. */
+  static styles = [
+    ...VerwaltungBasis.styles,
+    css`
+      :host(:not([schmal])) h3 { margin: 16px 0 8px; }
+      table { table-layout: fixed; width: 100%; }
+      td { overflow-wrap: anywhere; }
+      td .zeilenknopf { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+    `,
+  ];
 
   async laden() {
     const [regeln, fahrzeuge, listen] = await Promise.all([
@@ -235,6 +246,9 @@ export class VerwaltungRegeln extends VerwaltungBasis {
   _tabellenform(regeln, takt) {
     const t = this.t;
     return html`<table class="tabelle">
+      <colgroup>
+        ${[26, 19, 13, 14, 14, 14].map((breite) => html`<col style=${`width:${breite}%`} />`)}
+      </colgroup>
       <thead>
         <tr>
           <th>${t.bezeichnung}</th>

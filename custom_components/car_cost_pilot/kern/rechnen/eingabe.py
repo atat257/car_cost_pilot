@@ -70,6 +70,7 @@ def _besitz(z: Zeile) -> Besitz:
         kaufpreis_cent=z["kaufpreis_cent"],
         verkaufspreis_cent=z["verkaufspreis_cent"],
         km_modell=z["km_modell"],
+        km_ende=z.get("km_ende"),
     )
 
 

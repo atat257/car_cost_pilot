@@ -1,5 +1,6 @@
 // Checkheft eines Fahrzeugs: die in den Einstellungen gewählten Kosten in zeitlicher Folge, am PC mit Druckansicht.
 import { css, html, nothing } from "../vendor/lit/lit-all.min.js";
+import { materialschilder, materialStile } from "../bausteine/material.js";
 import { mitEinheit } from "../bausteine/wert.js";
 import { druckeCheckheft, positionen } from "../druck/checkheft.js";
 import { betrag, datum, zahl } from "../format.js";
@@ -26,6 +27,7 @@ export class Checkheft extends AnsichtBasis {
     tabellen,
     formular,
     rueckmeldung,
+    materialStile,
     css`
       .kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
       .kopf h1 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -63,9 +65,11 @@ export class Checkheft extends AnsichtBasis {
     if (!f) return { fahrzeug: null };
     this.dispatchEvent(new CustomEvent("ccp-fahrzeug-gewaehlt", { detail: { id: f.id }, bubbles: true, composed: true }));
     const beginn = f.besitz?.beginn;
-    const eintraege = (await this.api.checkheft(f.id)).eintraege
+    const [antwort, eigene] = await Promise.all([this.api.checkheft(f.id), this.api.eigeneEinstellungen().catch(() => null)]);
+    const eintraege = antwort.eintraege
       .map((e) => ({ ...e, vorbesitzer: beginn != null && e.datum < beginn }))
       .sort((a, b) => a.datum.localeCompare(b.datum) || (a.km ?? 0) - (b.km ?? 0));
+    if (eigene?.checkheft_sortierung === "neu_alt") eintraege.reverse();
     return { fahrzeug: f, eintraege };
   }
 
@@ -117,7 +121,8 @@ export class Checkheft extends AnsichtBasis {
   _massnahme(e, kosten) {
     const t = this.t;
     return html`<b>${e.bezeichnung}</b>${e.unterart && e.unterart !== e.bezeichnung ? html`<small>${e.unterart}</small>` : nothing}
-      ${e.material ? html`<small>${t.material}: ${e.material}</small>` : nothing} ${positionen(e, kosten, this.sprache)}
+      ${e.material ? html`<small>${t.material}:</small>${materialschilder(e.material)}` : nothing}
+      ${positionen(e, kosten, this.sprache, materialschilder)}
       ${e.bemerkung ? html`<small>${e.bemerkung}</small>` : nothing}`;
   }
 

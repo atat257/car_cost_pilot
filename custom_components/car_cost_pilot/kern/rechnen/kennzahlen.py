@@ -106,6 +106,10 @@ class _Auswertung:
             + [Messpunkt(lv.datum, lv.km, lv.id) for lv in self.ladungen]
             + [Messpunkt(p.datum, p.km, p.id) for p in self.posten if p.km is not None],
         )
+        if besitz.km_ende is not None and beendet(besitz, heute):
+            self.kilometer.messpunkte.append(
+                Messpunkt(besitz.ende, besitz.km_ende, besitz.id, ende=True)
+            )
         self.kurve = None
         if besitz.art == "kauf":
             self.kurve = Restwertkurve(

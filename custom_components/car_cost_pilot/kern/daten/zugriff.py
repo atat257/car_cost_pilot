@@ -83,7 +83,7 @@ TABELLEN = {
     "besitz": _tabelle(
         "beginn",
         "fahrzeug_id art bezugsweg finanzierung beginn anmeldedatum km_beginn ende"
-        " ende_geplant kaufpreis_cent verkaufspreis_cent rate_cent"
+        " km_ende ende_geplant kaufpreis_cent verkaufspreis_cent rate_cent"
         " sonderzahlung_cent versicherung_inklusive vereinbarte_laufleistung_km"
         " laufleistung_bezug km_modell staffel_id satz_mehr_eur_km satz_minder_eur_km"
         " bruttolistenpreis_cent zinssatz",
@@ -398,6 +398,7 @@ BENUTZER_EINSTELLUNGEN = {
     "darstellung": ("auto", "hell", "dunkel"),
     "jahre_zusammenfassen": ("aus", "an"),
     "start_mobil": ("tanken", "fahrzeuge", "tankungen", "kosten"),
+    "checkheft_sortierung": ("alt_neu", "neu_alt"),
 }
 
 
