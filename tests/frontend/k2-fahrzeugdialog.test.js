@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bildErsatz, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler } from "./hilfen.js";
+import { bildErsatz, aufraeumen, aufrufeVon, RECHTE, ruhe, suche, text, wirfFehler, wirfOhneCode } from "./hilfen.js";
 import { benziner, feld, fehlertext, knopf, schalter, setze, uhr, uhrZurueck, umschalten, waehle } from "./hilfen-erfassung.js";
 import { adr, rahmen, sende, setzeSteuer, vorbereiten } from "./hilfen-ap7b.js";
 
@@ -585,6 +585,39 @@ describe("Kilometerstand am Ende des Besitzes", () => {
     await ruhe(5);
     await speichern(r.el);
     expect(gesendet(r.aufrufe).km_ende).toBeNull();
+  });
+
+  it("test_p16_ein Stand unter dem bei Beginn steht am Feld und wird nicht gespeichert", async () => {
+    const r = await starte(BEENDET);
+    await besitzDialog(r.el);
+    setze(r.el, VERKAUF, "50");
+    await druecke(r.el, "Übernehmen");
+    const meldung = fehlertext(feld(r.el, VERKAUF));
+    expect(meldung).toContain("100 km");
+    expect(meldung).toContain("Übernahme");
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(0);
+  });
+
+  it("test_p16_beim Inaktivsetzen wird eine unlesbare Angabe am Feld gemeldet und nichts gespeichert", async () => {
+    const r = await starte({ art: "kauf", km_beginn: 100 });
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "abc");
+    await druecke(r.el, "Inaktiv setzen");
+    expect(fehlertext(feld(r.el, VERKAUF))).toBeTruthy();
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(0);
+  });
+
+  it.each([
+    ["am Enddatum", wirfFehler("ungueltige_daten", "ende")],
+    ["mit bekanntem Grund", wirfFehler("ungueltige_daten", "fahrzeug_geloescht")],
+    ["ohne Fehlercode", wirfOhneCode()],
+  ])("test_p16_eine andere Ablehnung (%s) beim Inaktivsetzen steht nicht am Kilometerfeld", async (_fall, antwort) => {
+    const r = await starte({ art: "kauf", km_beginn: 100 }, { antworten: { besitz_speichern: antwort } });
+    await inaktivDialog(r);
+    setze(r.el, VERKAUF, "63000");
+    await druecke(r.el, "Inaktiv setzen");
+    expect(aufrufeVon(r.aufrufe, "besitz_speichern")).toHaveLength(1);
+    expect(fehlertext(feld(r.el, VERKAUF)) || "").toBe("");
   });
 
   it("test_p16_Ablehnung des Servers steht am Feld und nennt den Stand", async () => {

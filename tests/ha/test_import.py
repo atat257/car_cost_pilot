@@ -1568,3 +1568,52 @@ async def test_p16_export_und_import_mit_und_ohne_km_ende(umgebung, hass_client)
         assert {k for k, n in staende.items() if n} == {"unveraendert"}, staende
         await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
         assert await umgebung.db(stand) == 23_457
+
+
+async def test_p16_import_leert_unpassendes_km_ende(umgebung, hass_client):
+    # N1: eine von Hand geänderte Datei darf keinen Stand am Ende unterschieben
+    client = await hass_client(umgebung.token["admin"])
+    endtag = "2025-06-30"
+    ende = {"ende": endtag, "ende_geplant": False}
+    # Name, Angaben zum Besitz in der Datei, erwarteter Stand nach dem Import
+    faelle = [
+        ("ohne Ende", {"ende": None, "ende_geplant": False, "km_ende": 20_000}, None),
+        ("geplantes Ende", ende | {"ende_geplant": True, "km_ende": 20_000}, None),
+        ("unter Beginn", ende | {"km_ende": 9_999}, None),
+        ("unter Tankung", ende | {"km_ende": 13_999}, None),
+        ("unter Kostenposten", ende | {"km_ende": 14_499}, None),
+        ("gleich höchstem Stand", ende | {"km_ende": 14_500}, 14_500),
+        ("darüber", ende | {"km_ende": 14_600}, 14_600),
+    ]
+    wagen = {}
+    for name, _, _ in faelle:
+        werte = FAHRZEUG | {"name": name}
+        fz = wagen[name] = (await umgebung.ok("fahrzeug_speichern", werte=werte))["id"]
+        await umgebung.ok("besitz_speichern", werte=BESITZ | {"fahrzeug_id": fz})
+        # der spätere Beleg nach dem Ende zählt nicht
+        for tag, km in ((endtag, 14_000), ("2025-08-01", 15_000)):
+            await umgebung.ok("tankung_speichern", werte=tankung(fz, tag, km))
+    for name in ("unter Kostenposten", "gleich höchstem Stand"):
+        werte = posten(wagen[name], endtag, km=14_500)
+        await umgebung.ok("kostenposten_speichern", werte=werte)
+
+    export = await _export(umgebung, client)
+    for name, angaben, _ in faelle:
+        for zeile in export["tabellen"]["besitz"]:
+            if zeile["fahrzeug_id"] == wagen[name]:
+                zeile.update(angaben)
+
+    await _neue_datenbank(umgebung)
+    antwort = await vorschau(client, export)
+    assert antwort["pruefbericht"]["gueltig"], antwort["pruefbericht"]["meldungen"]
+    await umgebung.ok("import_ausfuehren", import_id=antwort["import_id"])
+    gespeichert = dict(
+        await umgebung.db(
+            lambda v: [
+                tuple(z)
+                for z in v.execute("SELECT fahrzeug_id, km_ende FROM besitz").fetchall()
+            ]
+        )
+    )
+    ist = {name: gespeichert[wagen[name]] for name, _, _ in faelle}
+    assert ist == {name: erwartet for name, _, erwartet in faelle}

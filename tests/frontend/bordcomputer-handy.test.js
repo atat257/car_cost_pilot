@@ -14,6 +14,25 @@ afterEach(() => {
   aufraeumen();
 });
 
+describe("Tanken am Handy", () => {
+  it("test_p13_AB01: kein leerer Platzhalter vor „Datum“ und „Uhrzeit“", async () => {
+    const { el } = await rahmen({ route: adr("tanken"), fahrzeuge: [benziner(1)], narrow: true });
+    await ruhe(8);
+    for (const voll of [true, false]) {
+      const schalt = schalter(el, "Vollgetankt");
+      const an = schalt.checked ?? schalt.getAttribute("aria-checked") === "true";
+      if (an !== voll) {
+        umschalten(schalt);
+        await ruhe(6);
+      }
+      // Eine leere Zelle nimmt in der zweispaltigen Anordnung eine halbe Zeile ein
+      const zellen = [...feld(el, "Datum").closest("form").children];
+      const leer = zellen.filter((z) => z.tagName === "DIV" && !z.childElementCount && !z.textContent.trim());
+      expect(leer).toHaveLength(0);
+    }
+  });
+});
+
 describe("Bordcomputer beim Laden am Handy", () => {
   it.each([
     ["Elektro", ELEKTRISCH],

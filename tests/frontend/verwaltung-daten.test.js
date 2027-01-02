@@ -457,6 +457,14 @@ describe("Export einzelner Fahrzeuge", () => {
     expect(aufrufeVon(aufrufe, "export_vorbereiten").map((a) => a.fahrzeuge)).toEqual([["f1"]]);
   });
 
+  it("test_p12_einzelne Fahrzeuge: bei gleichem Zustand nach Namen geordnet", async () => {
+    const { el } = await oeffnen({ antworten: { fahrzeuge: { eintraege: [wagen(1, "2025-01-01"), wagen(3), wagen(2)] } } });
+    knopf(el, "Einzelne Fahrzeuge").click();
+    await ruhe(6);
+    const namen = kaesten(el).map((c) => glatt(c.labels[0].textContent).match(/Testwagen \d/)[0]);
+    expect(namen).toEqual(["Testwagen 2", "Testwagen 3", "Testwagen 1"]);
+  });
+
   it("test_p12_Häkchen entfernt sperrt wieder; zurück auf „Alle“ ohne Schlüssel „fahrzeuge“", async () => {
     const { el, aufrufe } = await export_();
     knopf(el, "Einzelne Fahrzeuge").click();

@@ -507,3 +507,28 @@ async def test_p16_km_ende_begrenzt_belege_bis_zum_ende(umgebung):
     await umgebung.ok("besitz_speichern", eintrag_id=besitz_id, werte={"ende": None})
     a.pruefe("ohne Ende leer", "admin", None, await _gespeichert(umgebung, besitz_id))
     a.melden()
+
+
+async def test_p16_km_ende_ohne_ende_begrenzt_nichts(umgebung):
+    # N1: ein Stand am Ende ohne Ende (Bestand aus einem Import) stört nicht
+    a = Abweichungen()
+    fz, besitz_id = await _besessen(umgebung, ("2025-03-01", 12_000))
+
+    def setzen(v):
+        v.execute(
+            "UPDATE besitz SET km_ende = 13000, ende = NULL, ende_geplant = 0"
+            " WHERE id = ?",
+            (besitz_id,),
+        )
+        v.commit()
+
+    await umgebung.db(setzen)
+    antwort = await umgebung.ws(
+        "admin", "km_rahmen", fahrzeug_id=fz, zeit="2025-05-01T12:00:00+02:00"
+    )
+    a.pruefe("Rahmen", "admin", "ok", ergebnis(antwort))
+    if antwort["success"]:
+        a.pruefe("Rahmen oben", "admin", None, antwort["result"]["oben"])
+    daten = _neu("tankung_speichern", fz, "2025-05-01", 20_000)
+    await _angenommen(umgebung, a, "Beleg mit Stand", "tankung_speichern", **daten)
+    a.melden()

@@ -931,6 +931,25 @@ describe("Material mit Trennzeichen", () => {
     expect(trenne(wert)).toEqual(teile);
   });
 
+  it("test_p19_ohne Text gibt es keine Materialien", () => {
+    expect(trenne(null)).toEqual([]);
+    expect(trenne(undefined)).toEqual([]);
+  });
+
+  it.each([
+    ["Pfeiltaste", () => new KeyboardEvent("keyup", { key: "ArrowLeft", bubbles: true, composed: true })],
+    ["Markieren", () => new Event("select", { bubbles: true, composed: true })],
+  ])("test_p19_wandert die Schreibmarke (%s), gelten die Vorschläge dem Teil an der Marke", async (_, ereignis) => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "10W, Mah");
+    const e = eingabeVon(feldEl);
+    e.setSelectionRange(2, 2);
+    e.dispatchEvent(ereignis());
+    await ruhe(6);
+    await klickeAn(feldEl, "10W-40");
+    expect(e.value).toBe("10W-40, Mah");
+  });
+
   it.each([
     ["am Anfang", "Mah, Dichtung", 3, "Mahle OC 47", "Mahle OC 47, Dichtung"],
     ["in der Mitte", "Ring, 10W, Dichtung", 9, "10W-40", "Ring, 10W-40, Dichtung"],
@@ -942,6 +961,13 @@ describe("Material mit Trennzeichen", () => {
     expect(optionTexte(feldEl)).toEqual([vorschlag]);
     await klickeAn(feldEl, vorschlag);
     expect(eingabeVon(feldEl).value).toBe(erwartet);
+  });
+
+  it("test_p19_Auswahl hinter dem Komma ohne Text hängt das Material an", async () => {
+    const { feldEl } = await mitPosition();
+    await tippeAn(feldEl, "Ring, ");
+    await klickeAn(feldEl, "Mahle OC 47");
+    expect(eingabeVon(feldEl).value).toBe("Ring, Mahle OC 47");
   });
 
   it("test_p19_Auswahl mit der Tastatur ersetzt nur den Teil am Cursor", async () => {

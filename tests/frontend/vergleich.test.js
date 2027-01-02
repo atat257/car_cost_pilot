@@ -356,6 +356,14 @@ describe("Vergleich: Nebeneinander", () => {
     expect(abschnitt(block, "Pflege", "Einnahme")).toContain("1,10");
   });
 
+  it("test_p07 unbekannter Wertverlust steht in seiner Zeile als „–“, nicht als Null", async () => {
+    const ohne = { ...K.f2, kosten: { ...K.f2.kosten, wertverlust: { restwert_cent: null, wertverlust_cent: null, schaetzung: false } } };
+    const { t } = await auf({ pfad: "vergleich/f1/f2", antworten: { vergleich: vergleich([K.f1, ohne]) } });
+    const zeile = abschnitt(abschnitt(t(), "Kosten nach Kategorie", "Nutzung"), "Wertverlust", "Kraftstoff");
+    expect(zahlen(zeile)).toHaveLength(1);
+    expect(zeile).toContain("–");
+  });
+
   it("test_p07 ohne Finanzdetails bleibt nur „Nutzung“", async () => {
     const { t } = await auf({ pfad: "vergleich/f1/f2", rechte: RECHTE.erfassen });
     for (const teil of ["Nutzung", "Alpha", "Bravo", "km seit Übernahme"]) expect(t()).toContain(teil);

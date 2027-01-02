@@ -2219,6 +2219,12 @@ describe("Kopfkarte: Energiebedarf und Kilometer seit Übernahme", () => {
     for (const muster of fehlt) expect(glatt(el)).not.toMatch(muster);
   });
 
+  it("test_p5_ein Jahr ohne Mengenangabe zählt nicht mit", async () => {
+    const eintraege = jahreswerte(2, { liter_ml: 617000 }).map((j, i) => (i ? { ...j, liter_ml: null } : j));
+    const el = await kopf({ antworten: { kalenderjahre: { eintraege } } });
+    expect(glatt(el)).toContain("617 L getankt");
+  });
+
   it("test_p5_Menge ohne Verbrauch: groß steht ein Strich", async () => {
     const el = await kopf({ fz: ELEKTRISCH, jahre: STROM, k: elektroKennzahlen({ real_kwh_100km: null }) });
     expect(glatt(el)).toMatch(/Energiebedarf ?–/);
