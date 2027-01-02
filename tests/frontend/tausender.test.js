@@ -45,6 +45,28 @@ describe("Anzeige beim Tippen und Verlassen", () => {
     expect(feld(el, name).value).toBe(roh);
   });
 
+  it.each([
+    ["Kilometerstand", "145.230", "145230"],
+    ["Gesamtpreis", "1.234,50", "1234,50"],
+  ])("test_p8_%s: getippte Trennzeichen fallen beim Verlassen aus dem gehaltenen Wert", async (name, getippt, roh) => {
+    const { el } = await rahmen({ route: adr("tanken"), fahrzeuge: [benziner(1)] });
+    await ruhe(8);
+    await tippe(feld(el, name), getippt);
+    await verlasse(feld(el, name));
+    expect(feld(el, name).value).toBe(getippt);
+    feld(el, name).focus();
+    await ruhe(3);
+    expect(feld(el, name).value).toBe(roh);
+  });
+
+  it("test_p8_eine unlesbare Eingabe bleibt beim Verlassen stehen", async () => {
+    const { el } = await rahmen({ route: adr("tanken"), fahrzeuge: [benziner(1)] });
+    await ruhe(8);
+    await tippe(feld(el, "Gesamtpreis"), "12.34,5");
+    await verlasse(feld(el, "Gesamtpreis"));
+    expect(feld(el, "Gesamtpreis").value).toBe("12.34,5");
+  });
+
   it("test_p8_die errechnete Summe der Positionen zeigt Trennzeichen", async () => {
     const { el } = await kostenDialog();
     await posAnlegen(el, [
