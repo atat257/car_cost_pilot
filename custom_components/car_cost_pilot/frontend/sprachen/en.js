@@ -189,7 +189,7 @@ export default {
   "kat.leasing_miete": "Leasing/Rent",
   "kat.pflege": "Car care",
   "kat.wartung": "Maintenance/Repair",
-  "kat.tuning": "Tuning",
+  "kat.tuning": "Tuning/Retrofits",
   "kat.sonstiges": "Other",
   "kat.laden": "Charging",
   "kat.dienstwagen": "Company car",

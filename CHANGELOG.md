@@ -6,7 +6,7 @@ Updating changes the database. Your data is migrated automatically, but please c
 
 ### New
 
-- New cost category "Tuning" with subcategories
+- New cost category "Tuning/Retrofits" with subcategories
 - Cost breakdown by subcategory in the vehicle view and in the vehicle comparison
 - Costs by category in the comparison per distance, month or year
 - Subtotal in the cost list when you filter or search
@@ -22,6 +22,7 @@ Updating changes the database. Your data is migrated automatically, but please c
 - Selection lists are sorted alphabetically and can no longer be reordered by hand
 - Number fields show thousands separators
 - Time axes in charts have tick marks
+- Retrofits now belong to the new category and are no longer a default subcategory of maintenance and repair
 
 ### Fixed
 
