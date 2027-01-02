@@ -496,8 +496,14 @@ async def test_p16_km_ende_begrenzt_belege_bis_zum_ende(umgebung):
     await umgebung.ok(
         "besitz_speichern",
         eintrag_id=geplant_id,
-        werte=MIT_ENDE | {"fahrzeug_id": geplant, "ende_geplant": True},
+        werte=MIT_ENDE
+        | {"fahrzeug_id": geplant, "ende_geplant": True, "km_ende": 20_000},
     )
+    a.pruefe("geplant leert", "admin", None, await _gespeichert(umgebung, geplant_id))
     daten = _neu("tankung_speichern", geplant, "2025-05-01", 30_000)
     await _angenommen(umgebung, a, "geplantes Ende", "tankung_speichern", **daten)
+
+    # wird das Ende entfernt, verschwindet auch der Stand dazu
+    await umgebung.ok("besitz_speichern", eintrag_id=besitz_id, werte={"ende": None})
+    a.pruefe("ohne Ende leer", "admin", None, await _gespeichert(umgebung, besitz_id))
     a.melden()
