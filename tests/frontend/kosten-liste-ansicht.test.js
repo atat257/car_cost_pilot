@@ -412,6 +412,17 @@ describe("Bearbeiten (Dialog, nur Geändertes)", () => {
     expect(suche(r.el, "input").filter((i) => i.value === "A" || i.value === "B")).toHaveLength(2);
   });
 
+  it("test_am04_eine entfallene Unterart bleibt beim Bearbeiten erhalten", async () => {
+    // Wartung verlangt einen Kilometerstand.
+    const r = await bearbeiten(posten(1, { kategorie: "wartung", unterart: "Nachrüstung", km: 51000 }));
+    expect(feld(r.el, "Unterart").value).toBe("Nachrüstung");
+    setze(r.el, "Bezeichnung", "Neu");
+    await sichern(r);
+    const a = aufrufeVon(r.aufrufe, "kostenposten_speichern");
+    expect(a).toHaveLength(1);
+    expect(a[0].werte).toEqual({ bezeichnung: "Neu" });
+  });
+
   it("eine Erstattung mit Positionen zeigt positive Beträge", async () => {
     const r = await bearbeiten(
       posten(1, { kategorie: "einnahme", betrag_cent: -3000, positionen: [{ bezeichnung: "A", betrag_cent: -3000 }] }),

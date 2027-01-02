@@ -39,7 +39,6 @@ VORGABEN_UNTERARTEN = {
         "Inspektion",
         "Reparatur",
         "Verschleißteile",
-        "Nachrüstung",
         "Reifen",
         "Motoröl",
         "AdBlue",
@@ -53,9 +52,9 @@ VORGABEN_UNTERARTEN = {
         "Motor/Leistung",
         "Karosserie/Optik",
         "Interior",
-        "Infotainment",
+        "Infotainment/Audio",
         "Licht",
-        "Audio/Elektronik",
+        "Elektronik",
         "Eintragung/Gutachten",
     ],
     "pflege": ["Wäsche", "Aufbereitung", "Pflegemittel"],
@@ -1066,6 +1065,44 @@ async def test_p1_posten_und_regel_mit_tuning(umgebung):
     )
     assert fehler["code"] in UNGUELTIG, fehler
     assert await umgebung.dump() == vorher
+
+
+async def test_am04_entfallene_unterart_bleibt_an_vorhandenen_eintraegen(umgebung):
+    """„Nachrüstung“ ist keine Vorgabe mehr, gespeicherte Werte gelten weiter."""
+    kennung = await _neuer_posten(umgebung, unterart="Nachrüstung")
+    await umgebung.ok(
+        "kostenposten_speichern",
+        eintrag_id=kennung,
+        werte={"unterart": "Nachrüstung", "bezeichnung": "Anhängerkupplung"},
+    )
+    assert (await umgebung.lesen("kostenposten", kennung))["unterart"] == "Nachrüstung"
+
+    werte = regel(
+        umgebung.ids["a"],
+        kategorie="wartung",
+        unterart="Nachrüstung",
+        bezeichnung="Nachrüstung Rate",
+        erzeugt_bis=None,
+    )
+    await umgebung.ok("regel_speichern", werte=werte)
+    await umgebung.hass.async_block_till_done(wait_background_tasks=True)
+    offen = await umgebung.db(
+        lambda v: v.execute(
+            "SELECT id FROM kostenposten "
+            "WHERE bezeichnung = 'Nachrüstung Rate' AND status = 'offen'"
+        ).fetchall()
+    )
+    assert offen
+    await umgebung.ok("posten_bestaetigen", eintrag_id=offen[0][0])
+    gebucht = await umgebung.lesen("kostenposten", offen[0][0])
+    assert (gebucht["status"], gebucht["unterart"]) == ("gebucht", "Nachrüstung")
+
+    eigene = ["Nachrüstung", "Eigene"]
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="unterarten", werte={"wartung": eigene}
+    )
+    listen = await umgebung.ok("auswahllisten")
+    assert listen["unterarten"]["wartung"] == eigene
 
 
 async def test_p2_nur_material_aendern_laesst_positionen_und_betrag(umgebung):

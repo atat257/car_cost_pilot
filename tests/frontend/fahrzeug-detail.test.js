@@ -2063,6 +2063,15 @@ describe("Checkheft und Excel-Bericht in der Detailansicht", () => {
     expect(bericht(el).disabled).toBe(false);
   });
 
+  it.each([
+    ["de", "Tuning/Nachrüstung"],
+    ["en", "Tuning/Retrofits"],
+  ])("test_am04_Excel-Bericht und Oberfläche in %s nennen die Kategorie „%s“", (sprache, name) => {
+    const t = texte(sprache);
+    expect(excelTexte(t, AUSWAHL.kategorien).kat_tuning).toBe(name);
+    expect(t.kat.tuning).toBe(name);
+  });
+
   it.each(["de", "en"])("test_p8_Überschriften in %s: Schlüssel wie im Server, Längen und Blattnamen nach A4", (sprache) => {
     for (const kategorien of [AUSWAHL.kategorien, AUSWAHL.kategorien.map((k) => ({ ...k, name: "x".repeat(200) }))]) {
       const t = excelTexte(texte(sprache), kategorien);
