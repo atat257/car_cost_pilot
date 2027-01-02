@@ -372,6 +372,33 @@ def _kopf_pruefen(
     return tabellen if bericht.gueltig else None
 
 
+def _km_ende_leeren(v: sqlite3.Connection, ids: list[str], zone: tzinfo) -> None:
+    """Neue Besitze behalten den Stand am Ende nur, wenn er zu Ende und Belegen passt."""
+    for eintrag_id in ids:
+        besitz = zugriff.lesen(v, "besitz", eintrag_id)
+        if besitz["km_ende"] is None:
+            continue
+        if besitz["ende"] and not besitz["ende_geplant"]:
+            staende = [besitz["km_beginn"] or 0]
+            for tabelle, feld in (
+                ("tankung", "zeitpunkt"),
+                ("ladung", "start"),
+                ("kostenposten", "datum"),
+            ):
+                for satz in zugriff.auflisten(v, tabelle, besitz["fahrzeug_id"]):
+                    wann = satz[feld]
+                    # Ein reines Datum gilt ohne Umrechnung in die Zeitzone.
+                    if len(wann) > 10:
+                        wann = datetime.fromisoformat(wann).astimezone(zone).isoformat()
+                    if satz["km"] is not None and (
+                        besitz["beginn"] <= wann[:10] <= besitz["ende"]
+                    ):
+                        staende.append(satz["km"])
+            if besitz["km_ende"] >= max(staende):
+                continue
+        v.execute("UPDATE besitz SET km_ende = NULL WHERE id = ?", (eintrag_id,))
+
+
 def _einspielen(
     v: sqlite3.Connection,
     inhalt: Mapping[str, Any],
@@ -398,6 +425,7 @@ def _einspielen(
     for nummer, eintrag_id in plan.unklar:
         text = "Das Fahrzeug lässt sich nicht eindeutig zuordnen."
         bericht.meldung("fahrzeug", "ziel", text, zeile=nummer, id=eintrag_id)
+    neue_besitze = []
     for tabelle in _EINSPIELFOLGE:
         for nummer, zeile in enumerate(plan.zeilen.get(tabelle, ()), start=1):
             if (tabelle, nummer) in ohne_fahrzeug:
@@ -442,9 +470,13 @@ def _einspielen(
                 )
                 continue
             bericht.tabellen[tabelle][ergebnis] += 1
+            if tabelle == "besitz" and ergebnis == "neu":
+                neue_besitze.append(zeile["id"])
             if ergebnis == "konflikt":
                 angaben = {"zeile": nummer, "id": import_erkennung.kennung(zeile)}
                 bericht.meldung(tabelle, "konflikt", _KONFLIKT, **angaben)
+    # Erst jetzt stehen alle Belege da.
+    _km_ende_leeren(v, neue_besitze, zone)
     return bericht.als_dict()
 
 

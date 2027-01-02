@@ -397,10 +397,10 @@ export class Kosten extends DialogeBasis {
     const t = this.t;
     const s = this.sprache;
     const gebucht = treffer.filter((e) => e.status !== "offen");
-    const summe = (posten) => betrag(posten.reduce((cent, e) => cent + (e.betrag_cent ?? 0), 0), s);
+    const summe = (posten) => betrag(posten.reduce((cent, e) => cent + e.betrag_cent, 0), s);
     const text = (schluessel, n) => t[`${schluessel}_${n === 1 ? "eins" : "viele"}`].replace("{n}", zahl(n, s));
-    const beginn = fahrzeug.besitz?.beginn;
-    const vorher = beginn ? gebucht.filter((e) => e.datum < beginn) : [];
+    // Ohne Besitz ist der Vergleich immer falsch.
+    const vorher = gebucht.filter((e) => e.datum < fahrzeug.besitz?.beginn);
     const offen = treffer.length - gebucht.length;
     return html`<p class="zwischensumme">
       <b class="zahl">${t.zwischensumme.replace("{betrag}", summe(gebucht))}</b>

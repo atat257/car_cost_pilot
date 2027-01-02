@@ -57,7 +57,11 @@ def grenzen(
     unten, oben = rahmen(staende, uebernahme, *_wann(a, wann))
     # Der Stand am eingetretenen Ende begrenzt alle Belege bis zu diesem Tag.
     letzter = besitze[-1] if besitze else {}
-    if letzter.get("km_ende") is not None and not letzter.get("ende_geplant"):
+    if (
+        letzter.get("km_ende") is not None
+        and letzter.get("ende")
+        and not letzter.get("ende_geplant")
+    ):
         ende = date.fromisoformat(letzter["ende"])
         if kalendertag(a, wann) <= ende <= a.heute and (
             oben is None or letzter["km_ende"] < oben.km

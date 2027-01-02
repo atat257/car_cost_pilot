@@ -39,10 +39,6 @@ const zahlwert = directive(
       if (element.value !== soll) element.value = soll;
       return noChange;
     }
-
-    render(text) {
-      return text;
-    }
   },
 );
 

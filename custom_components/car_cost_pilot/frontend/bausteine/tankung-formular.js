@@ -1067,7 +1067,7 @@ export class TankungFormular extends LitElement {
           ? this._anzeige(w, h.verbrauch)
           : this._paar(w, h.menge_fuellstand)}
       ${!this._strom && this.fahrzeug?.kraftstoffart === "diesel" && !this.eintrag
-        ? html`<div class="schalterzelle">
+        ? html`<div class=${this.schmal ? "ganz" : "schalterzelle"}>
               ${schalterfeld({ label: t.adblue_mit, an: w.adblue, bei: (v) => this._setze("adblue", v) })}
             </div>
             ${w.adblue
@@ -1095,7 +1095,7 @@ export class TankungFormular extends LitElement {
                   bei: (v) => this._setze("adblueBetrag", v),
                 })}`
               : nothing}`
-        : this._strom
+        : this._strom || this.schmal
           ? nothing
           : html`<div></div>`}
       ${zeitFelder()}
