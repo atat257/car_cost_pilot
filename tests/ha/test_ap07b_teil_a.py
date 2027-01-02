@@ -1068,15 +1068,15 @@ async def test_p1_posten_und_regel_mit_tuning(umgebung):
 
 
 async def test_am04_entfallene_unterart_bleibt_an_vorhandenen_eintraegen(umgebung):
-    """„Nachrüstung“ ist keine Vorgabe mehr, gespeicherte Werte gelten weiter."""
-    kennung = await _neuer_posten(umgebung, unterart="Nachrüstung")
+    """„Nachrüstung“ ist keine Vorgabe mehr, vorhandene Einträge behalten sie."""
+    # Bestand herstellen: Posten und Regel entstehen, solange die Liste sie führt.
+    eigene = ["Nachrüstung", "Eigene"]
     await umgebung.ok(
-        "kostenposten_speichern",
-        eintrag_id=kennung,
-        werte={"unterart": "Nachrüstung", "bezeichnung": "Anhängerkupplung"},
+        "auswahlliste_speichern", liste="unterarten", werte={"wartung": eigene}
     )
-    assert (await umgebung.lesen("kostenposten", kennung))["unterart"] == "Nachrüstung"
-
+    listen = await umgebung.ok("auswahllisten")
+    assert listen["unterarten"]["wartung"] == eigene
+    kennung = await _neuer_posten(umgebung, unterart="Nachrüstung")
     werte = regel(
         umgebung.ids["a"],
         kategorie="wartung",
@@ -1093,16 +1093,19 @@ async def test_am04_entfallene_unterart_bleibt_an_vorhandenen_eintraegen(umgebun
         ).fetchall()
     )
     assert offen
+
+    await umgebung.ok(
+        "auswahlliste_speichern", liste="unterarten", werte={"wartung": ["Eigene"]}
+    )
+    await umgebung.ok(
+        "kostenposten_speichern",
+        eintrag_id=kennung,
+        werte={"unterart": "Nachrüstung", "bezeichnung": "Anhängerkupplung"},
+    )
+    assert (await umgebung.lesen("kostenposten", kennung))["unterart"] == "Nachrüstung"
     await umgebung.ok("posten_bestaetigen", eintrag_id=offen[0][0])
     gebucht = await umgebung.lesen("kostenposten", offen[0][0])
     assert (gebucht["status"], gebucht["unterart"]) == ("gebucht", "Nachrüstung")
-
-    eigene = ["Nachrüstung", "Eigene"]
-    await umgebung.ok(
-        "auswahlliste_speichern", liste="unterarten", werte={"wartung": eigene}
-    )
-    listen = await umgebung.ok("auswahllisten")
-    assert listen["unterarten"]["wartung"] == eigene
 
 
 async def test_p2_nur_material_aendern_laesst_positionen_und_betrag(umgebung):
