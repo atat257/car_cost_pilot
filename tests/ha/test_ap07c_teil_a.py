@@ -745,15 +745,12 @@ async def test_p19_rechte_und_werkstatt_ungeteilt(umgebung):
         material="Fremd A, Fremd B",
         durchgefuehrt_von="Werkstatt A, Ort",
     )
-    await _posten(
-        umgebung, fz, "2025-07-02", benutzer="erfassen", material="Eigen A, Eigen B"
-    )
+    eigener = umgebung.benutzer["erfassen"].id
+    await _posten(umgebung, fz, "2025-07-02", eigener, material="Eigen A, Eigen B")
     eigene = set(await _materialien(umgebung, fz, "erfassen"))
     assert {"Eigen A", "Eigen B"} <= eigene
     assert not [w for w in eigene if "Fremd" in w or "," in w]
     alle = set(await _materialien(umgebung, fz))
     assert {"Eigen A", "Eigen B", "Fremd A", "Fremd B"} <= alle
-    antwort = await umgebung.ok(
-        "kostenposten_vorschlaege", feld="durchgefuehrt_von", fahrzeug_id=fz
-    )
+    antwort = await umgebung.ok("kostenposten_vorschlaege", feld="durchgefuehrt_von")
     assert "Werkstatt A, Ort" in antwort["werte"]

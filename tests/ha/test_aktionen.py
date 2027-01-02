@@ -138,8 +138,8 @@ async def test_zuruecksetzen_und_freigeben(hass, hass_ws_client, monkeypatch):
     await umgebung.ok("fahrzeuge")
 
 
-async def test_p3_zuruecksetzen_fuehrt_auf_stand_6(hass, hass_ws_client):
-    """Aus Stand 6 gehoben; Zurücksetzen holt die Sicherungskopie zurück."""
+async def test_p16_zuruecksetzen_fuehrt_einen_stand_zurueck(hass, hass_ws_client):
+    """Aus Stand 6 gehoben; Zurücksetzen holt die letzte Sicherungskopie (Stand 7)."""
     pfad = db_pfad(hass)
 
     def stand_6() -> None:
@@ -157,11 +157,13 @@ async def test_p3_zuruecksetzen_fuehrt_auf_stand_6(hass, hass_ws_client):
     await hass.async_block_till_done(wait_background_tasks=True)
     assert umgebung.eintrag.state is ConfigEntryState.SETUP_ERROR
     assert umgebung.eintrag.error_reason_translation_key == "migration_angehalten"
-    assert await roh(hass, "PRAGMA user_version") == [(6,)]
+    assert await roh(hass, "PRAGMA user_version") == [(7,)]
+    spalten = await roh(hass, "SELECT name FROM pragma_table_info('besitz')")
+    assert ("km_ende",) not in spalten
     ((sql,),) = await roh(
         hass, "SELECT sql FROM sqlite_master WHERE name = 'kostenposten'"
     )
-    assert "'tuning'" not in sql
+    assert "'tuning'" in sql
 
 
 async def test_zuruecksetzen_ohne_sicherungskopie(umgebung):

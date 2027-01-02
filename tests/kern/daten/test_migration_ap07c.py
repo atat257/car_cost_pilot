@@ -412,6 +412,9 @@ def test_p26_zeile_fuer_zeile_zwei_fahrzeuge_ohne_bild(pfad_v3):
     zusatz = roh(pfad_v3, "SELECT aktion FROM protokoll ORDER BY rowid")[len(alt) :]
     assert zusatz
     assert {z[0] for z in zusatz} == {"migration"}
+    # km_ende kommt als letzte Spalte hinzu und bleibt leer.
+    assert {z[-1] for z in nachher["besitz"]} == {None}
+    nachher["besitz"] = [z[:-1] for z in nachher["besitz"]]
     assert nachher == vorher
     ohne_bild = roh(
         pfad_v3,

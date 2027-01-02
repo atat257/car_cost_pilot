@@ -47,15 +47,39 @@ describe("Inhalt der Kachel", () => {
     expect(suche(el, ".kennzeichen")).toHaveLength(0);
   });
 
-  it("test_p12_zeigt Kilometerstand und km seit Übernahme mit Einheit und lässt Übernahme und Kaufpreis weg", async () => {
+  it("test_p17_zeigt den Kilometerstand mit den km seit Übernahme in Klammern und lässt Übernahme und Kaufpreis weg", async () => {
     const { el } = await kachel();
-    const t = text(el);
+    const t = text(el).replace(/\s+/g, " ");
     expect(t).toContain("Kilometerstand");
-    expect(t).toMatch(/62\.000\s?km/);
-    expect(t).toContain("km seit Übernahme");
-    expect(t).toMatch(/20\.000\s?km/);
+    expect(t).toMatch(/62\.000 km ?\( ?20\.000 km seit Übernahme ?\)/);
+    expect(t.match(/seit Übernahme/g)).toHaveLength(1);
     expect(t).not.toMatch(/Kaufpreis|Übernahme:|25\.999/);
     expect(t).not.toMatch(/\bnull\b|undefined|NaN/);
+  });
+
+  const SPRACHEN = { de: ["de-DE", "5.000 km seit Übernahme"], en: ["en-US", "5,000 km since acquisition"] };
+
+  it.each(
+    Object.keys(SPRACHEN).flatMap((sprache) =>
+      [0, 19, 20, 35000].flatMap((km_beginn) => [false, true].map((inaktiv) => [sprache, km_beginn, inaktiv])),
+    ),
+  )("test_p17_%s: Übernahme bei %i km, inaktiv %s", async (sprache, km_beginn, inaktiv) => {
+    const [format, seit] = SPRACHEN[sprache];
+    const k = kennzahlen("f1", { beendet: inaktiv, km: { ...kennzahlen().km, km_beginn, km_aktuell: km_beginn + 5000, gefahren: 5000 } });
+    const { el } = await kachel({
+      fahrzeuge: [benziner(1, {}, { km_beginn, ...(inaktiv ? { ende: "2026-03-01" } : {}) })],
+      vergleichAntwort: vergleich([k]),
+      hass: { language: sprache },
+    });
+    if (inaktiv) {
+      suche(el, "input[type=checkbox], [role=switch]")[0].click();
+      await ruhe(8);
+    }
+    const t = suche(el, "a").find((a) => a.textContent.includes("Testwagen 1")).textContent.replace(/\s+/g, " ");
+    const stand = `${new Intl.NumberFormat(format).format(km_beginn + 5000)} km`;
+    expect(t).toContain(stand);
+    if (km_beginn >= 20) expect(t).toContain(`${stand} (${seit})`);
+    else expect(t).not.toContain(seit.slice(seit.indexOf("km ") + 3));
   });
 
   it("zeigt die Kosten je Kilometer mit einer Nachkommastelle, aus je_km und nicht aus der Summe der Anteile", async () => {
